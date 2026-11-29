@@ -1001,12 +1001,13 @@ function buildDrakemar(): LandDefinition {
       // the training yard. The trigger sits on the path in front of it (painting y ~487; the door's base is ~452), not on it.
       { id: "entry", x: 50.5, y: 58.5, label: { ar: "بوابة الحصن", en: "Fort Gate" }, to: { scene: "interior" } },
     ],
-    // the castle guard and the black guard dog stand watch on the open causeway approaching the fort gate
+    // the castle guard and the black guard dog stand watch right at the fort gate (entry trigger is 50.5, 58.5),
+    // one pair either side of the path so they flank the door rather than block it
     sprites: [
-      { id: "drakemar-guard-1", type: "drakemar-guard", x: 42, y: 80, scale: 1, coreSize: 48, direction: "south" },
-      { id: "drakemar-guard-2", type: "drakemar-guard", x: 60, y: 85, scale: 1, coreSize: 48, direction: "south-west" },
-      { id: "drakemar-dog-1", type: "drakemar-dog", x: 58, y: 78, scale: 0.8, coreSize: 48, direction: "south-west" },
-      { id: "drakemar-dog-2", type: "drakemar-dog", x: 38, y: 86, scale: 0.8, coreSize: 48, direction: "south-east" },
+      { id: "drakemar-guard-1", type: "drakemar-guard", x: 38, y: 57, scale: 1, coreSize: 48, direction: "south-east" },
+      { id: "drakemar-guard-2", type: "drakemar-guard", x: 63, y: 60, scale: 1, coreSize: 48, direction: "south-west" },
+      { id: "drakemar-dog-1", type: "drakemar-dog", x: 44, y: 55, scale: 0.8, coreSize: 48, direction: "south-east" },
+      { id: "drakemar-dog-2", type: "drakemar-dog", x: 57, y: 63, scale: 0.8, coreSize: 48, direction: "south-west" },
     ],
     ambience: {
       birds: [
