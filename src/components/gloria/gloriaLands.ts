@@ -112,7 +112,14 @@ export interface LandSprite {
     | "boss-drakemar"
     | "boss-frostfell"
     | "boss-throne"
-    | "npc";
+    | "solmara-trader"
+    | "solmara-woman"
+    | "aurelia-priest"
+    | "heartlands-fisherman"
+    | "drakemar-guard"
+    | "drakemar-dog"
+    | "frostfell-prisoner"
+    | "throne-guard";
   x: number;
   y: number;
   /** Size multiplier: 1 draws one sprite pixel per painting pixel. */
@@ -598,8 +605,13 @@ function buildSolmara(): LandDefinition {
       // at the foot of the gatehouse arch (its solid box ends at y 214, so the hero can stand right below it)
       { id: "exit", x: 51, y: 24, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
     ],
-    // the masked desert warrior boss, standing in the battle arena just south of the boss gate marker (51, 34)
-    sprites: [{ id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" }],
+    // the masked desert warrior boss, standing in the battle arena just south of the boss gate marker (51, 34);
+    // the market trader and the veiled woman stand near the entry path (open ground between x 475-810, y 640-790)
+    sprites: [
+      { id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" },
+      { id: "solmara-trader", type: "solmara-trader", x: 48, y: 88, scale: 1, direction: "south" },
+      { id: "solmara-woman", type: "solmara-woman", x: 57, y: 86, scale: 1, direction: "south-west" },
+    ],
     bossBarrier: [bossFootprint(51, 37)],
     obstacles: SOLMARA_OBSTACLES,
     ambience: {
@@ -788,8 +800,12 @@ function buildHeartlands(): LandDefinition {
       { id: "boss", x: 51, y: 40, label: { ar: "ساحة المعركة", en: "Battle Arena" } },
       { id: "exit", x: 51, y: 17, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
     ],
-    // the drowned pirate captain boss, standing in the battle arena just south of the boss gate marker (51, 40)
-    sprites: [{ id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" }],
+    // the drowned pirate captain boss, standing in the battle arena just south of the boss gate marker (51, 40);
+    // the fisherman stands by the harbour's open bay. The city guard art hasn't arrived yet -- added once it has.
+    sprites: [
+      { id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" },
+      { id: "heartlands-fisherman", type: "heartlands-fisherman", x: 6, y: 68, scale: 1, direction: "east" },
+    ],
     bossBarrier: [bossFootprint(51, 43)],
     obstacles: HEARTLANDS_OBSTACLES,
     ambience: {
@@ -906,8 +922,12 @@ function buildAurelia(): LandDefinition {
           // at the pharaoh's feet: the throne's solid box ends at y 208, so the hero can stand right below it
           { id: "exit", x: 50, y: 23.5, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
-        // the mummy pharaoh king boss, standing in the battle arena just south of the boss gate marker (50, 30)
-        sprites: [{ id: "boss-aurelia", type: "boss-aurelia", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" }],
+        // the mummy pharaoh king boss, standing in the battle arena just south of the boss gate marker (50, 30);
+        // the priest stands in the open central corridor (x ~545-705 of 1248, entirely clear), between the maze chambers
+        sprites: [
+          { id: "boss-aurelia", type: "boss-aurelia", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
+          { id: "aurelia-priest", type: "aurelia-priest", x: 50, y: 55, scale: 1, direction: "south" },
+        ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: AURELIA_INTERIOR_OBSTACLES,
       },
@@ -977,7 +997,11 @@ function buildDrakemar(): LandDefinition {
       // the training yard. The trigger sits on the path in front of it (painting y ~487; the door's base is ~452), not on it.
       { id: "entry", x: 50.5, y: 58.5, label: { ar: "بوابة الحصن", en: "Fort Gate" }, to: { scene: "interior" } },
     ],
-    sprites: [],
+    // the castle guard and the black guard dog stand watch on the open causeway approaching the fort gate
+    sprites: [
+      { id: "drakemar-guard", type: "drakemar-guard", x: 42, y: 80, scale: 1, direction: "south" },
+      { id: "drakemar-dog", type: "drakemar-dog", x: 58, y: 78, scale: 0.8, direction: "south-west" },
+    ],
     ambience: {
       birds: [
         { y: 5, duration: 11, delay: 3, dir: 1 },
@@ -1091,8 +1115,12 @@ function buildFrostfell(): LandDefinition {
           // throne's own solid base ends ~y 165, so the hero can stand right below it)
           { id: "exit", x: 50, y: 23, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
-        // the golden temple guardian boss, standing in the battle arena just south of the boss gate marker (50, 30)
-        sprites: [{ id: "boss-frostfell", type: "boss-frostfell", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" }],
+        // the golden temple guardian boss, standing in the battle arena just south of the boss gate marker (50, 30);
+        // the chained prisoner stands in the open central corridor (x ~572-712 of 1248, clear floor), below the stair
+        sprites: [
+          { id: "boss-frostfell", type: "boss-frostfell", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
+          { id: "frostfell-prisoner", type: "frostfell-prisoner", x: 50, y: 70, scale: 1, direction: "south" },
+        ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: FROSTFELL_INTERIOR_OBSTACLES,
       },
@@ -1191,7 +1219,12 @@ function buildThroneOfGloria(): LandDefinition {
           { id: "exit", x: 50, y: 19, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the frozen king boss (final boss), standing in the battle arena just south of the boss gate marker (50, 27)
-        sprites: [{ id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" }],
+        // the frozen king boss, with the royal guard standing on the open hall floor off to the side (clear of the
+        // pillars, torch pedestals and north-west alcove furniture)
+        sprites: [
+          { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
+          { id: "throne-guard", type: "throne-guard", x: 20, y: 55, scale: 1, direction: "south" },
+        ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,
       },

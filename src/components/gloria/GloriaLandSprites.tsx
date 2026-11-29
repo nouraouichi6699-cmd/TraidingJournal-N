@@ -86,6 +86,15 @@ const SHEETS: Partial<Record<LandSprite["type"], SpriteSheet>> = {
   "boss-drakemar": { idle: idleFrames("boss-drakemar"), animations: {} },
   "boss-frostfell": { idle: idleFrames("boss-frostfell"), animations: {} },
   "boss-throne": { idle: idleFrames("boss-throne"), animations: {} },
+  // ambient NPCs added across the zones: idle-only, 8-direction rotations, no walk/patrol animation yet
+  "solmara-trader": { idle: idleFrames("solmara-trader"), animations: {} },
+  "solmara-woman": { idle: idleFrames("solmara-woman"), animations: {} },
+  "aurelia-priest": { idle: idleFrames("aurelia-priest"), animations: {} },
+  "heartlands-fisherman": { idle: idleFrames("heartlands-fisherman"), animations: {} },
+  "drakemar-guard": { idle: idleFrames("drakemar-guard"), animations: {} },
+  "drakemar-dog": { idle: idleFrames("drakemar-dog"), animations: {} },
+  "frostfell-prisoner": { idle: idleFrames("frostfell-prisoner"), animations: {} },
+  "throne-guard": { idle: idleFrames("throne-guard"), animations: {} },
 };
 
 /** A direction's frames from a per-direction table: as is, mirrored from the opposite side, or (with
