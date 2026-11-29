@@ -609,8 +609,10 @@ function buildSolmara(): LandDefinition {
     // the market trader and the veiled woman stand near the entry path (open ground between x 475-810, y 640-790)
     sprites: [
       { id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" },
-      { id: "solmara-trader", type: "solmara-trader", x: 48, y: 88, scale: 1, direction: "south" },
-      { id: "solmara-woman", type: "solmara-woman", x: 57, y: 86, scale: 1, direction: "south-west" },
+      { id: "solmara-trader-1", type: "solmara-trader", x: 45, y: 90, scale: 1, coreSize: 48, direction: "south" },
+      { id: "solmara-trader-2", type: "solmara-trader", x: 52, y: 78, scale: 1, coreSize: 48, direction: "east" },
+      { id: "solmara-woman-1", type: "solmara-woman", x: 58, y: 88, scale: 1, coreSize: 48, direction: "south-west" },
+      { id: "solmara-woman-2", type: "solmara-woman", x: 40, y: 80, scale: 1, coreSize: 48, direction: "south" },
     ],
     bossBarrier: [bossFootprint(51, 37)],
     obstacles: SOLMARA_OBSTACLES,
@@ -804,7 +806,8 @@ function buildHeartlands(): LandDefinition {
     // the fisherman stands by the harbour's open bay. The city guard art hasn't arrived yet -- added once it has.
     sprites: [
       { id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" },
-      { id: "heartlands-fisherman", type: "heartlands-fisherman", x: 6, y: 68, scale: 1, direction: "east" },
+      { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 6, y: 68, scale: 1, coreSize: 48, direction: "east" },
+      { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 10, y: 90, scale: 1, coreSize: 48, direction: "south" },
     ],
     bossBarrier: [bossFootprint(51, 43)],
     obstacles: HEARTLANDS_OBSTACLES,
@@ -926,7 +929,8 @@ function buildAurelia(): LandDefinition {
         // the priest stands in the open central corridor (x ~545-705 of 1248, entirely clear), between the maze chambers
         sprites: [
           { id: "boss-aurelia", type: "boss-aurelia", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "aurelia-priest", type: "aurelia-priest", x: 50, y: 55, scale: 1, direction: "south" },
+          { id: "aurelia-priest-1", type: "aurelia-priest", x: 50, y: 55, scale: 1, coreSize: 48, direction: "south" },
+          { id: "aurelia-priest-2", type: "aurelia-priest", x: 48, y: 42, scale: 1, coreSize: 48, direction: "north" },
         ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: AURELIA_INTERIOR_OBSTACLES,
@@ -999,8 +1003,10 @@ function buildDrakemar(): LandDefinition {
     ],
     // the castle guard and the black guard dog stand watch on the open causeway approaching the fort gate
     sprites: [
-      { id: "drakemar-guard", type: "drakemar-guard", x: 42, y: 80, scale: 1, direction: "south" },
-      { id: "drakemar-dog", type: "drakemar-dog", x: 58, y: 78, scale: 0.8, direction: "south-west" },
+      { id: "drakemar-guard-1", type: "drakemar-guard", x: 42, y: 80, scale: 1, coreSize: 48, direction: "south" },
+      { id: "drakemar-guard-2", type: "drakemar-guard", x: 60, y: 85, scale: 1, coreSize: 48, direction: "south-west" },
+      { id: "drakemar-dog-1", type: "drakemar-dog", x: 58, y: 78, scale: 0.8, coreSize: 48, direction: "south-west" },
+      { id: "drakemar-dog-2", type: "drakemar-dog", x: 38, y: 86, scale: 0.8, coreSize: 48, direction: "south-east" },
     ],
     ambience: {
       birds: [
@@ -1119,7 +1125,8 @@ function buildFrostfell(): LandDefinition {
         // the chained prisoner stands in the open central corridor (x ~572-712 of 1248, clear floor), below the stair
         sprites: [
           { id: "boss-frostfell", type: "boss-frostfell", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "frostfell-prisoner", type: "frostfell-prisoner", x: 50, y: 70, scale: 1, direction: "south" },
+          { id: "frostfell-prisoner-1", type: "frostfell-prisoner", x: 50, y: 70, scale: 1, coreSize: 48, direction: "south" },
+          { id: "frostfell-prisoner-2", type: "frostfell-prisoner", x: 48, y: 85, scale: 1, coreSize: 48, direction: "north" },
         ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: FROSTFELL_INTERIOR_OBSTACLES,
@@ -1223,7 +1230,8 @@ function buildThroneOfGloria(): LandDefinition {
         // pillars, torch pedestals and north-west alcove furniture)
         sprites: [
           { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "throne-guard", type: "throne-guard", x: 20, y: 55, scale: 1, direction: "south" },
+          { id: "throne-guard-1", type: "throne-guard", x: 20, y: 55, scale: 1, coreSize: 48, direction: "south" },
+          { id: "throne-guard-2", type: "throne-guard", x: 80, y: 55, scale: 1, coreSize: 48, direction: "south" },
         ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,
