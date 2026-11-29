@@ -236,6 +236,21 @@
   will-change: transform;
 }
 
+/* snow: falls the scene's full height while swaying gently side to side, fading in/out at each end of the loop */
+@keyframes gloria-snow-fall {
+  0% { transform: translate(0, -10px); opacity: 0; }
+  8% { opacity: 0.85; }
+  50% { transform: translate(var(--gz-snow-sway, 12px), calc(var(--gz-snow-fall, 400px) * 0.5)); }
+  92% { opacity: 0.85; }
+  100% { transform: translate(0, var(--gz-snow-fall, 400px)); opacity: 0; }
+}
+.gz-snowflake {
+  fill: #ffffff;
+  opacity: 0;
+  animation: gloria-snow-fall linear infinite both;
+  will-change: transform, opacity;
+}
+
 @keyframes gloria-windmill-spin { to { transform: rotate(360deg); } }
 .gz-windmill {
   fill: #8b6914;

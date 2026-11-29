@@ -178,7 +178,7 @@ const SMOKE_PUFFS = 2;
 function AmbientLayer({ ambience, w, h, wheatFill }: { ambience: LandAmbience; w: number; h: number; wheatFill: string }) {
   const X = (pct: number) => (pct / 100) * w;
   const Y = (pct: number) => (pct / 100) * h;
-  const { smoke = [], wheat = [], birds = [], windmill } = ambience;
+  const { smoke = [], wheat = [], birds = [], windmill, snow } = ambience;
   return (
     <g className="gz-ambient" aria-hidden="true">
       {/* wheat: faint golden sheens over the fields, each swaying on its own beat */}
@@ -251,6 +251,33 @@ function AmbientLayer({ ambience, w, h, wheatFill }: { ambience: LandAmbience; w
           </g>
         );
       })}
+
+      {/* snow: slow drifting flakes falling the full height of the scene, each on its own fall+sway loop */}
+      {snow &&
+        Array.from({ length: snow.count ?? 24 }, (_, i) => {
+          const x = (i * 37 + 11) % 100;
+          const dur = 6 + (i % 5) * 1.3;
+          const delay = -((i * 2.7) % dur);
+          const r = 1.3 + (i % 3) * 0.5;
+          const sway = 10 + (i % 4) * 6;
+          return (
+            <circle
+              key={`snow-${i}`}
+              className="gz-snowflake"
+              cx={X(x)}
+              cy={0}
+              r={r}
+              style={
+                {
+                  animationDuration: `${dur.toFixed(1)}s`,
+                  animationDelay: `${delay.toFixed(2)}s`,
+                  "--gz-snow-fall": `${h + 20}px`,
+                  "--gz-snow-sway": `${sway}px`,
+                } as VarStyle
+              }
+            />
+          );
+        })}
     </g>
   );
 }

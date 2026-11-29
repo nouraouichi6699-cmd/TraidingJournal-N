@@ -80,6 +80,8 @@ export interface LandAmbience {
   birds?: { y: number; duration: number; delay: number; dir: 1 | -1 }[];
   /** Windmill hub and sail length (size, % of the image width). */
   windmill?: { x: number; y: number; size: number };
+  /** A gentle snowfall drifting down over the whole scene -- just a headcount, no positions needed. */
+  snow?: { count?: number };
 }
 
 /** One of the eight facings PixelLab renders a character in. */
@@ -600,6 +602,12 @@ function buildSolmara(): LandDefinition {
     sprites: [{ id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" }],
     bossBarrier: [bossFootprint(51, 37)],
     obstacles: SOLMARA_OBSTACLES,
+    ambience: {
+      birds: [
+        { y: 6, duration: 14, delay: 1, dir: 1 },
+        { y: 10, duration: 11, delay: 6, dir: -1 },
+      ],
+    },
   };
 }
 
@@ -784,6 +792,12 @@ function buildHeartlands(): LandDefinition {
     sprites: [{ id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" }],
     bossBarrier: [bossFootprint(51, 43)],
     obstacles: HEARTLANDS_OBSTACLES,
+    ambience: {
+      birds: [
+        { y: 7, duration: 12, delay: 2, dir: -1 },
+        { y: 11, duration: 16, delay: 7, dir: 1 },
+      ],
+    },
   };
 }
 
@@ -871,6 +885,12 @@ function buildAurelia(): LandDefinition {
       { id: "entry", x: 50, y: 76, label: { ar: "مدخل المعبد", en: "Temple Entrance" }, to: { scene: "interior" } },
     ],
     sprites: [],
+    ambience: {
+      birds: [
+        { y: 8, duration: 13, delay: 0, dir: 1 },
+        { y: 13, duration: 17, delay: 5, dir: -1 },
+      ],
+    },
     scenes: {
       interior: {
         image: AURELIA_INTERIOR_IMAGE,
@@ -958,6 +978,12 @@ function buildDrakemar(): LandDefinition {
       { id: "entry", x: 50.5, y: 58.5, label: { ar: "بوابة الحصن", en: "Fort Gate" }, to: { scene: "interior" } },
     ],
     sprites: [],
+    ambience: {
+      birds: [
+        { y: 5, duration: 11, delay: 3, dir: 1 },
+        { y: 9, duration: 15, delay: 8, dir: -1 },
+      ],
+    },
     scenes: {
       interior: {
         image: DRAKEMAR_INTERIOR_IMAGE,
@@ -1046,6 +1072,9 @@ function buildFrostfell(): LandDefinition {
     ],
     sprites: [],
     obstacles: FROSTFELL_EXTERIOR_OBSTACLES,
+    ambience: {
+      birds: [{ y: 4, duration: 10, delay: 2, dir: 1 }],
+    },
     scenes: {
       interior: {
         image: FROSTFELL_INTERIOR_IMAGE,
@@ -1144,6 +1173,7 @@ function buildThroneOfGloria(): LandDefinition {
     ],
     sprites: [],
     obstacles: THRONE_EXTERIOR_OBSTACLES,
+    ambience: { snow: { count: 28 } },
     scenes: {
       interior: {
         image: THRONE_INTERIOR_IMAGE,
