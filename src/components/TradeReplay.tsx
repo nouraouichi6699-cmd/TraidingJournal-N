@@ -159,7 +159,14 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
         {r.candles.map((c, i) => (i % every === 0 ? (
           <text key={c.t} x={i === 0 ? L : x(i)} y={H - 7} fontSize={10} fill="var(--muted)" textAnchor={anchor(i)}>{r.minutes >= 1440 || (i > 0 && hhmm(c.t) < hhmm(r.candles[Math.max(0, i - every)].t)) || i === 0 ? `${df(c.t)}${r.minutes < 1440 ? ` ${hhmm(c.t)}` : ""}` : hhmm(c.t)}</text>
         ) : null))}
-        {shown && <rect x={bandA} y={TOP} width={Math.max(0, bandZ - bandA)} height={ph} fill="var(--primary-tint)" opacity={0.55} />}
+        {/* TradingView-style position box: a green zone from entry to target, a red zone from entry to stop, both
+            growing with the reveal (bandA..bandZ) the same way the old single-color band used to */}
+        {shown && inPlot(trade.tp) && (
+          <rect x={bandA} y={Math.min(y(trade.entryPrice), y(trade.tp!))} width={Math.max(0, bandZ - bandA)} height={Math.abs(y(trade.entryPrice) - y(trade.tp!))} fill="var(--profit)" opacity={0.18} />
+        )}
+        {shown && inPlot(trade.sl) && (
+          <rect x={bandA} y={Math.min(y(trade.entryPrice), y(trade.sl!))} width={Math.max(0, bandZ - bandA)} height={Math.abs(y(trade.entryPrice) - y(trade.sl!))} fill={DOWN} opacity={0.18} />
+        )}
         {level(trade.tp, "var(--profit)", `TP ${trade.tp?.toFixed(digits)}`)}
         {level(trade.sl, DOWN, `SL ${trade.sl?.toFixed(digits)}`)}
         {p >= r.iIn && <line x1={bandA} x2={exited ? x(r.iOut) : x(p)} y1={y(trade.entryPrice)} y2={y(trade.entryPrice)} stroke="var(--text)" strokeWidth={1.2} strokeDasharray="2 3" opacity={0.7} />}
@@ -172,7 +179,8 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
             </g>
           );
         })}
-        {p >= r.iIn && <polygon points={dir > 0 ? `${x(r.iIn)},${y(trade.entryPrice) + 5} ${x(r.iIn) - 5},${y(trade.entryPrice) + 13} ${x(r.iIn) + 5},${y(trade.entryPrice) + 13}` : `${x(r.iIn)},${y(trade.entryPrice) - 5} ${x(r.iIn) - 5},${y(trade.entryPrice) - 13} ${x(r.iIn) + 5},${y(trade.entryPrice) - 13}`} fill="var(--text)" />}
+        {/* the entry point itself: a plain white dot where the entry line meets the entry time, TradingView-style */}
+        {p >= r.iIn && <circle cx={x(r.iIn)} cy={y(trade.entryPrice)} r={4.5} fill="#fff" stroke="var(--text)" strokeWidth={1.5} />}
         {best && <circle cx={best.cx} cy={best.cy} r={4} fill="none" stroke={UP} strokeWidth={1.8}><title>best</title></circle>}
         {worst && <circle cx={worst.cx} cy={worst.cy} r={4} fill="none" stroke={DOWN} strokeWidth={1.8}><title>worst</title></circle>}
         {exited && trade.exitPrice != null && <circle cx={x(r.iOut)} cy={y(trade.exitPrice)} r={5.5} fill={(trade.pnl ?? 0) >= 0 ? UP : DOWN} stroke="var(--bg)" strokeWidth={2} />}
