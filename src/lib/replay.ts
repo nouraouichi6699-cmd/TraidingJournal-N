@@ -21,8 +21,14 @@ export function sourceFor(ageDays: number, durMin: number): Source {
   if (ageDays <= 58 && fits(5)) return "5m";
   return ageDays <= 728 ? "60m" : "1d";
 }
-/** The window shown around a trade (wall ms): a lead before the entry, a longer tail after the exit. */
-export const windowOf = (s: number, e: number, minutes: number): [number, number] => [s - Math.max(0.5 * (e - s), LEAD_BARS * minutes * MIN), e + Math.max(e - s, TAIL_BARS * minutes * MIN)];
+/** The window shown around a trade (wall ms): a lead before the entry, a longer tail after the exit. For an
+ *  ordinary trade the lead/tail are the usual fixed bar counts (40/60), same as always; for a very short scalp
+ *  (where that fixed count would dwarf the trade itself, shrinking its position box to a sliver), the lead/tail
+ *  are capped to a multiple of the trade's own length instead, so the trade still reads clearly on the chart. */
+export const windowOf = (s: number, e: number, minutes: number): [number, number] => [
+  s - Math.max(0.5 * (e - s), Math.min(LEAD_BARS * minutes * MIN, 3 * (e - s))),
+  e + Math.max(e - s, Math.min(TAIL_BARS * minutes * MIN, 4 * (e - s))),
+];
 
 /** Candle size (minutes): the smallest step, not finer than the data, that fits `spanMin` into `max` candles. */
 export function candleMinutes(spanMin: number, srcMin: number, max = MAX_CANDLES): number {
