@@ -1031,8 +1031,13 @@ function buildDrakemar(): LandDefinition {
           // on the sparring stage, up the steps: a dead end, with no separate exit door painted
           { id: "exit", x: 50, y: 5, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
-        // the dark knight boss, standing in the battle arena just south of the boss gate marker (50, 28)
-        sprites: [{ id: "boss-drakemar", type: "boss-drakemar", x: 50, y: 34, scale: 1.5, coreSize: 48, direction: "south" }],
+        // the dark knight boss, standing in the battle arena just south of the boss gate marker (50, 28);
+        // a second guard+dog pair stand just inside the same gate (entry trigger 50, 78), flanking it from indoors
+        sprites: [
+          { id: "boss-drakemar", type: "boss-drakemar", x: 50, y: 34, scale: 1.5, coreSize: 48, direction: "south" },
+          { id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1, coreSize: 48, direction: "north-east" },
+          { id: "drakemar-dog-in", type: "drakemar-dog", x: 60, y: 72, scale: 0.8, coreSize: 48, direction: "north-west" },
+        ],
         bossBarrier: [bossFootprint(50, 31)],
         obstacles: DRAKEMAR_INTERIOR_OBSTACLES,
       },
