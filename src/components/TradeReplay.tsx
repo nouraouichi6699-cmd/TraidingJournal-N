@@ -111,7 +111,6 @@ function niceStep(range: number, n = 5) {
 function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Trade; digits: number; lang: Lang }) {
   const [ref, W] = useWidth();
   const H = W < 640 ? 250 : 340, L = 6, R = 72, TOP = 12, B = 24, n = r.candles.length;
-  const dir = trade.side === "long" ? 1 : -1;
   const { lo, hi } = useMemo(() => {
     let lo = Infinity, hi = -Infinity;
     for (const c of r.candles) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
@@ -132,17 +131,6 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
   const df = (ms: number) => { const d = new Date(ms); return lang === "ar" ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}` : new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(d); };
   const bandA = x(r.iIn) - step / 2, bandZ = x(Math.min(p, r.iOut)) + step / 2;
   const cur = r.candles[p], exited = p >= r.iOut;
-  const mark = (t: number, move: number) => ({ cx: x(idxAt(r, t)), cy: y(trade.entryPrice + move * dir) });
-  // a best/worst marker this close to the entry or exit dot just restates it -- on a trade that's only a candle or
-  // two long (a scalp), they'd otherwise land right on top of each other and turn into a blob
-  const entryDot = { cx: x(r.iIn), cy: y(trade.entryPrice) };
-  const exitDot = exited && trade.exitPrice != null ? { cx: x(r.iOut), cy: y(trade.exitPrice) } : null;
-  const near = (m: { cx: number; cy: number }, o: { cx: number; cy: number } | null) => !!o && Math.hypot(m.cx - o.cx, m.cy - o.cy) < 9;
-  const clearOfDots = (m: { cx: number; cy: number } | null) => !!m && !near(m, entryDot) && !near(m, exitDot);
-  const best0 = r.best.move > 0 && r.best.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.best.t, r.best.move) : null;
-  const worst0 = r.worst.move > 0 && r.worst.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.worst.t, -r.worst.move) : null;
-  const best = clearOfDots(best0) ? best0 : null;
-  const worst = clearOfDots(worst0) ? worst0 : null;
   const shown = p >= r.iIn;
   const level = (v: number | null | undefined, color: string, label: string) => (inPlot(v) && shown ? (
     <g>
@@ -189,8 +177,6 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
         })}
         {/* the entry point itself: a plain white dot where the entry line meets the entry time, TradingView-style */}
         {p >= r.iIn && <circle cx={x(r.iIn)} cy={y(trade.entryPrice)} r={4.5} fill="#fff" stroke="var(--text)" strokeWidth={1.5} />}
-        {best && <circle cx={best.cx} cy={best.cy} r={4} fill="none" stroke={UP} strokeWidth={1.8}><title>best</title></circle>}
-        {worst && <circle cx={worst.cx} cy={worst.cy} r={4} fill="none" stroke={DOWN} strokeWidth={1.8}><title>worst</title></circle>}
         {exited && trade.exitPrice != null && <circle cx={x(r.iOut)} cy={y(trade.exitPrice)} r={5.5} fill={(trade.pnl ?? 0) >= 0 ? UP : DOWN} stroke="var(--bg)" strokeWidth={2} />}
         <line x1={x(p)} x2={x(p)} y1={TOP} y2={TOP + ph} stroke="var(--icon)" strokeWidth={1} opacity={0.45} />
         {cur && (
