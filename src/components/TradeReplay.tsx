@@ -133,8 +133,16 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
   const bandA = x(r.iIn) - step / 2, bandZ = x(Math.min(p, r.iOut)) + step / 2;
   const cur = r.candles[p], exited = p >= r.iOut;
   const mark = (t: number, move: number) => ({ cx: x(idxAt(r, t)), cy: y(trade.entryPrice + move * dir) });
-  const best = r.best.move > 0 && r.best.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.best.t, r.best.move) : null;
-  const worst = r.worst.move > 0 && r.worst.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.worst.t, -r.worst.move) : null;
+  // a best/worst marker this close to the entry or exit dot just restates it -- on a trade that's only a candle or
+  // two long (a scalp), they'd otherwise land right on top of each other and turn into a blob
+  const entryDot = { cx: x(r.iIn), cy: y(trade.entryPrice) };
+  const exitDot = exited && trade.exitPrice != null ? { cx: x(r.iOut), cy: y(trade.exitPrice) } : null;
+  const near = (m: { cx: number; cy: number }, o: { cx: number; cy: number } | null) => !!o && Math.hypot(m.cx - o.cx, m.cy - o.cy) < 9;
+  const clearOfDots = (m: { cx: number; cy: number } | null) => !!m && !near(m, entryDot) && !near(m, exitDot);
+  const best0 = r.best.move > 0 && r.best.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.best.t, r.best.move) : null;
+  const worst0 = r.worst.move > 0 && r.worst.t <= (r.candles[p].t + r.minutes * 6e4) ? mark(r.worst.t, -r.worst.move) : null;
+  const best = clearOfDots(best0) ? best0 : null;
+  const worst = clearOfDots(worst0) ? worst0 : null;
   const shown = p >= r.iIn;
   const level = (v: number | null | undefined, color: string, label: string) => (inPlot(v) && shown ? (
     <g>
