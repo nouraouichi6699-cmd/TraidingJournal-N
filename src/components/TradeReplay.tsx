@@ -120,7 +120,7 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
     return { lo: lo - pad, hi: hi + pad };
   }, [r, trade]);
   if (!W) return <div ref={ref} style={{ height: H }} />;
-  const pw = W - L - R, ph = H - TOP - B, step = pw / n, body = Math.max(1, Math.min(16, step * 0.86));
+  const pw = W - L - R, ph = H - TOP - B, step = pw / n, body = Math.max(1, Math.min(10, step * 0.62));
   const x = (i: number) => L + step * (i + 0.5), y = (v: number) => TOP + ((hi - v) / (hi - lo)) * ph;
   const inPlot = (v: number | null | undefined): v is number => v != null && v >= lo && v <= hi;
   const ticks: number[] = [];
