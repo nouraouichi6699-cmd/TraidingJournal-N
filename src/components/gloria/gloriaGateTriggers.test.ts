@@ -6,7 +6,7 @@
 // the entry zone is reachable from the start, and the exit zone from the inside spawn. Multi-scene lands (Aurelia)
 // are checked scene by scene: a portal gate must be reachable and lead to a real scene whose start is free, and a
 // scene entered through a portal starts at its own `start` and must reach its boss and exit from there.
-import { FIRST_SCENE_ID, getLandScene, getZoneLand, type LandDefinition } from "./gloriaLands";
+import { FIRST_SCENE_ID, getLandScene, getZoneLand, solidObstacles, type LandDefinition } from "./gloriaLands";
 import type { ZoneTheme } from "./gloriaZones";
 import { footprintBlocked, stepHero } from "./GloriaHeroSprite";
 import { findInsideSpawn, findOutsideStart, GATE_REARM_FACTOR, gateRadiusPx, inGateZone, isTriggerGate, type Pt } from "./gloriaGateTriggers";
@@ -33,7 +33,7 @@ const check = (ok: boolean, msg: string) => {
  *  reached, which absorbs the 3px lattice's offset from the probe). */
 function reachableFrom(land: LandDefinition, from: Pt): (p: Pt) => boolean {
   const { w, h } = land.imageSize;
-  const obstacles = land.obstacles ?? [];
+  const obstacles = solidObstacles(land); // scenery plus the land's people
   const cell = 3;
   const key = (p: Pt) => `${Math.round(((p.x / 100) * w) / cell)},${Math.round(((p.y / 100) * h) / cell)}`;
   const seen = new Set<string>([key(from)]);
@@ -63,7 +63,7 @@ function reachableFrom(land: LandDefinition, from: Pt): (p: Pt) => boolean {
 
 for (const { base, land, sceneId } of SCENES) {
   const { w, h } = land.imageSize;
-  const obstacles = land.obstacles ?? [];
+  const obstacles = solidObstacles(land); // scenery plus the land's people
   const blocked = (p: Pt) => footprintBlocked(p.x, p.y, obstacles, w, h);
   const entry = land.gates.find((g) => g.id === "entry")!;
   const exit = land.gates.find((g) => g.id === "exit");
@@ -122,7 +122,7 @@ for (const { base, land, sceneId } of SCENES) {
     check(isFirst ? tl === base : tl !== base, `${tag}: "${targetId}" resolves to the expected scene`);
     const tEntry = tl.gates.find((g) => g.id === "entry")!;
     const arrival = { x: tEntry.x, y: tEntry.y };
-    check(!footprintBlocked(arrival.x, arrival.y, tl.obstacles ?? [], tl.imageSize.w, tl.imageSize.h), `${tag}: arrival (${arrival.x}, ${arrival.y}) is on open ground`);
+    check(!footprintBlocked(arrival.x, arrival.y, solidObstacles(tl), tl.imageSize.w, tl.imageSize.h), `${tag}: arrival (${arrival.x}, ${arrival.y}) is on open ground`);
     // the way back: the target's entry is itself a portal that leads straight back to this scene
     const back = tEntry.to?.scene;
     const thisId = sceneId ?? FIRST_SCENE_ID;
@@ -131,7 +131,7 @@ for (const { base, land, sceneId } of SCENES) {
     check(inGateZone(arrival, tEntry, tl.imageSize), `${tag}: arrival sits on the target's entry trigger`);
     // and from the arrival point the hero can walk clear of that zone, then back onto it
     const out = { x: arrival.x, y: arrival.y - ((gateRadiusPx(tl.imageSize) * (GATE_REARM_FACTOR + 0.1)) / tl.imageSize.h) * 100 };
-    check(!inGateZone(out, tEntry, tl.imageSize, GATE_REARM_FACTOR) && !footprintBlocked(out.x, out.y, tl.obstacles ?? [], tl.imageSize.w, tl.imageSize.h),
+    check(!inGateZone(out, tEntry, tl.imageSize, GATE_REARM_FACTOR) && !footprintBlocked(out.x, out.y, solidObstacles(tl), tl.imageSize.w, tl.imageSize.h),
       `${tag}: the target's entry zone can be left (and so re-armed) by walking inward`);
   }
 }
@@ -159,7 +159,7 @@ for (const { base, land, sceneId } of SCENES) {
 {
   const land = getLandScene(getZoneLand("mountain")!, "interior");
   const { w, h } = land.imageSize;
-  const obstacles = land.obstacles ?? [];
+  const obstacles = solidObstacles(land); // scenery plus the land's people
   const pt = (x: number, y: number): Pt => ({ x: (x / w) * 100, y: (y / h) * 100 }); // painting px -> image %
   const blockedPx = (x: number, y: number) => footprintBlocked(pt(x, y).x, pt(x, y).y, obstacles, w, h);
   const canReach = reachableFrom(land, land.start!);

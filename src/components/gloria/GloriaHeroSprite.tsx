@@ -105,7 +105,7 @@ const heroLookFor = (character?: GloriaCharacterId | null): HeroLook =>
   (character && HERO_LOOKS[character]) || DEFAULT_HERO_LOOK;
 
 const HERO_SPEED = 90; // painting px/sec -- the player's primary control, so it should feel brisk and immediate
-const HERO_SCALE = 1.2; // ~1.3x the guard/farmer's own 0.9-1.2 scale -- noticeably the lead character, not oversized
+const HERO_SCALE = 1.4; // the same size as the zones' people (NPCs are drawn at ~1.4 too), so the player never looks smaller than them
 
 const ARROW_TO_AXIS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],

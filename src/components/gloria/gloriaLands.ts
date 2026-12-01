@@ -337,28 +337,28 @@ const VERDANTIA_SPRITES: LandSprite[] = [
   // reaper patrolling the dirt yard beside the stable, bordering the wheat field, from the stable's fence corner
   // down the field-edge path toward the thatched house (292, 350 -> 308, 350 -> 308, 500 -> 292, 500)
   {
-    id: "farmer-wheat", type: "farmer", x: 23.4, y: 42.1, scale: 1.2, direction: "south-east", animation: "walk", frameDuration: 150,
+    id: "farmer-wheat", type: "farmer", x: 23.4, y: 42.1, scale: 1.68, direction: "south-east", animation: "walk", frameDuration: 150,
     patrol: [{ x: 23.4, y: 42.1 }, { x: 24.7, y: 42.1 }, { x: 24.7, y: 60.1 }, { x: 23.4, y: 60.1 }],
   },
   // gardener patrolling the dirt path along the vegetable garden's west fence, with a longer round trip west
   // toward the village center before heading back (925, 505 -> 935, 505 -> 935, 620 -> 750, 620 -> 925, 620)
   {
-    id: "farmer-fence", type: "farmer", x: 74.1, y: 60.7, scale: 1.2, direction: "south-east", animation: "walk", frameDuration: 150,
+    id: "farmer-fence", type: "farmer", x: 74.1, y: 60.7, scale: 1.68, direction: "south-east", animation: "walk", frameDuration: 150,
     patrol: [{ x: 74.1, y: 60.7 }, { x: 74.9, y: 60.7 }, { x: 74.9, y: 74.5 }, { x: 60.1, y: 74.5 }, { x: 74.1, y: 74.5 }],
   },
   // horse in the stable yard, rearing up every 6-8s (200, 291)
-  { id: "horse", type: "horse", x: 16, y: 35, scale: 1.3, direction: "east", animation: "rear", frameDuration: 120, animationInterval: 6000 },
+  { id: "horse", type: "horse", x: 16, y: 35, scale: 1.82, direction: "east", animation: "rear", frameDuration: 120, animationInterval: 6000 },
   // guard pacing the dirt path right at the castle doors, clear of the boss gate's ring marker below (602, 233 -> 641, 233);
   // re-measured against the live painting: the path there runs ~555-680px wide at this height, well clear of the
   // grass edges and the flanking buildings, so a straight back-and-forth segment stays on it
   {
-    id: "guard-gate", type: "guard", x: 48.2, y: 28, scale: 0.9, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+    id: "guard-gate", type: "guard", x: 48.2, y: 28, scale: 1.26, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
     patrol: [{ x: 48.2, y: 28 }, { x: 51.4, y: 28 }], pathMode: "pingpong",
   },
   // guard pacing the path junction just south-west of the windmill (918, 316 -> 973, 316); re-measured: the open
   // dirt yard there runs ~895-990px wide, clear of the house wall above and the fence gate below
   {
-    id: "guard-windmill", type: "guard", x: 73.5, y: 38, scale: 0.9, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+    id: "guard-windmill", type: "guard", x: 73.5, y: 38, scale: 1.26, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
     patrol: [{ x: 73.5, y: 38 }, { x: 78, y: 38 }], pathMode: "pingpong",
   },
   // the forest guardian boss, standing in the battle arena just south of the boss gate marker (50, 35)
@@ -607,13 +607,14 @@ function buildSolmara(): LandDefinition {
       { id: "exit", x: 51, y: 24, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
     ],
     // the masked desert warrior boss, standing in the battle arena just south of the boss gate marker (51, 34);
-    // the market trader and the veiled woman stand near the entry path (open ground between x 475-810, y 640-790)
+    // a trader and a veiled woman by the west market stalls, another pair by the east tents, all on open sand clear of
+    // the pond (NPCs are solid: see spriteObstacles)
     sprites: [
       { id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" },
-      { id: "solmara-trader-1", type: "solmara-trader", x: 45, y: 90, scale: 1, coreSize: 48, direction: "south" },
-      { id: "solmara-trader-2", type: "solmara-trader", x: 52, y: 78, scale: 1, coreSize: 48, direction: "east" },
-      { id: "solmara-woman-1", type: "solmara-woman", x: 58, y: 88, scale: 1, coreSize: 48, direction: "south-west" },
-      { id: "solmara-woman-2", type: "solmara-woman", x: 40, y: 80, scale: 1, coreSize: 48, direction: "south" },
+      { id: "solmara-trader-1", type: "solmara-trader", x: 25.6, y: 54.5, scale: 1.4, coreSize: 48, direction: "south" },
+      { id: "solmara-trader-2", type: "solmara-trader", x: 75.3, y: 60, scale: 1.4, coreSize: 48, direction: "south-west" },
+      { id: "solmara-woman-1", type: "solmara-woman", x: 20, y: 67, scale: 1.4, coreSize: 48, direction: "south-east" },
+      { id: "solmara-woman-2", type: "solmara-woman", x: 71.4, y: 72.8, scale: 1.4, coreSize: 48, direction: "south-west" },
     ],
     bossBarrier: [bossFootprint(51, 37)],
     obstacles: SOLMARA_OBSTACLES,
@@ -804,11 +805,12 @@ function buildHeartlands(): LandDefinition {
       { id: "exit", x: 51, y: 17, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
     ],
     // the drowned pirate captain boss, standing in the battle arena just south of the boss gate marker (51, 40);
-    // the fisherman stands by the harbour's open bay. The city guard art hasn't arrived yet -- added once it has.
+    // the two fishermen sell at the market, either side of the fountain (the harbour itself is out of the hero's
+    // reach). The city guard art hasn't arrived yet -- added once it has.
     sprites: [
       { id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" },
-      { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 6, y: 68, scale: 1, coreSize: 48, direction: "east" },
-      { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 10, y: 90, scale: 1, coreSize: 48, direction: "south" },
+      { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 41.4, y: 59.5, scale: 1.4, coreSize: 48, direction: "south-east" },
+      { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 58.6, y: 59.5, scale: 1.4, coreSize: 48, direction: "south-west" },
     ],
     bossBarrier: [bossFootprint(51, 43)],
     obstacles: HEARTLANDS_OBSTACLES,
@@ -927,11 +929,12 @@ function buildAurelia(): LandDefinition {
           { id: "exit", x: 50, y: 23.5, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the mummy pharaoh king boss, standing in the battle arena just south of the boss gate marker (50, 30);
-        // the priest stands in the open central corridor (x ~545-705 of 1248, entirely clear), between the maze chambers
+        // the two priests stand in the upper hall either side of the corridor, by the Anubis statues, so the corridor
+        // itself stays clear
         sprites: [
           { id: "boss-aurelia", type: "boss-aurelia", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "aurelia-priest-1", type: "aurelia-priest", x: 50, y: 55, scale: 1, coreSize: 48, direction: "south" },
-          { id: "aurelia-priest-2", type: "aurelia-priest", x: 48, y: 42, scale: 1, coreSize: 48, direction: "north" },
+          { id: "aurelia-priest-1", type: "aurelia-priest", x: 36, y: 28.5, scale: 1.4, coreSize: 48, direction: "south-east" },
+          { id: "aurelia-priest-2", type: "aurelia-priest", x: 64, y: 28.5, scale: 1.4, coreSize: 48, direction: "south-west" },
         ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: AURELIA_INTERIOR_OBSTACLES,
@@ -1002,13 +1005,13 @@ function buildDrakemar(): LandDefinition {
       // the training yard. The trigger sits on the path in front of it (painting y ~487; the door's base is ~452), not on it.
       { id: "entry", x: 50.5, y: 58.5, label: { ar: "بوابة الحصن", en: "Fort Gate" }, to: { scene: "interior" } },
     ],
-    // the castle guard and the black guard dog stand watch right at the fort gate (entry trigger is 50.5, 58.5),
-    // one pair either side of the path so they flank the door rather than block it
+    // the castle guards and the black guard dogs stand watch at the top of the stairs, flanking the fort gate (entry
+    // trigger 50.5, 58.5) on either side of the path rather than blocking it
     sprites: [
-      { id: "drakemar-guard-1", type: "drakemar-guard", x: 38, y: 57, scale: 1, coreSize: 48, direction: "south-east" },
-      { id: "drakemar-guard-2", type: "drakemar-guard", x: 63, y: 60, scale: 1, coreSize: 48, direction: "south-west" },
-      { id: "drakemar-dog-1", type: "drakemar-dog", x: 44, y: 55, scale: 0.8, coreSize: 48, direction: "south-east" },
-      { id: "drakemar-dog-2", type: "drakemar-dog", x: 57, y: 63, scale: 0.8, coreSize: 48, direction: "south-west" },
+      { id: "drakemar-guard-1", type: "drakemar-guard", x: 46.9, y: 56.5, scale: 1.4, coreSize: 48, direction: "south-east" },
+      { id: "drakemar-guard-2", type: "drakemar-guard", x: 53.5, y: 56.5, scale: 1.4, coreSize: 48, direction: "south-west" },
+      { id: "drakemar-dog-1", type: "drakemar-dog", x: 44.3, y: 58, scale: 1.12, coreSize: 48, direction: "south-east" },
+      { id: "drakemar-dog-2", type: "drakemar-dog", x: 56.2, y: 58, scale: 1.12, coreSize: 48, direction: "south-west" },
     ],
     ambience: {
       birds: [
@@ -1037,10 +1040,10 @@ function buildDrakemar(): LandDefinition {
         sprites: [
           { id: "boss-drakemar", type: "boss-drakemar", x: 50, y: 34, scale: 1.5, coreSize: 48, direction: "south" },
           {
-            id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
             patrol: [{ x: 37.5, y: 70 }, { x: 42.5, y: 70 }], pathMode: "pingpong",
           },
-          { id: "drakemar-dog-in", type: "drakemar-dog", x: 60, y: 72, scale: 0.8, coreSize: 48, direction: "north-west" },
+          { id: "drakemar-dog-in", type: "drakemar-dog", x: 60, y: 72, scale: 1.12, coreSize: 48, direction: "north-west" },
         ],
         bossBarrier: [bossFootprint(50, 31)],
         obstacles: DRAKEMAR_INTERIOR_OBSTACLES,
@@ -1132,11 +1135,12 @@ function buildFrostfell(): LandDefinition {
           { id: "exit", x: 50, y: 23, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the golden temple guardian boss, standing in the battle arena just south of the boss gate marker (50, 30);
-        // the chained prisoner stands in the open central corridor (x ~572-712 of 1248, clear floor), below the stair
+        // the chained prisoners stand on the stone platforms either side of the central corridor, near its foot, so
+        // the corridor itself stays clear
         sprites: [
           { id: "boss-frostfell", type: "boss-frostfell", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "frostfell-prisoner-1", type: "frostfell-prisoner", x: 50, y: 70, scale: 1, coreSize: 48, direction: "south" },
-          { id: "frostfell-prisoner-2", type: "frostfell-prisoner", x: 48, y: 85, scale: 1, coreSize: 48, direction: "north" },
+          { id: "frostfell-prisoner-1", type: "frostfell-prisoner", x: 37.7, y: 83, scale: 1.4, coreSize: 48, direction: "south-east" },
+          { id: "frostfell-prisoner-2", type: "frostfell-prisoner", x: 64, y: 83, scale: 1.4, coreSize: 48, direction: "south-west" },
         ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: FROSTFELL_INTERIOR_OBSTACLES,
@@ -1241,17 +1245,17 @@ function buildThroneOfGloria(): LandDefinition {
         sprites: [
           { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
           {
-            id: "throne-guard-1", type: "throne-guard", x: 30, y: 45, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            id: "throne-guard-1", type: "throne-guard", x: 30, y: 45, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
             patrol: [{ x: 27.5, y: 45 }, { x: 32.5, y: 45 }], pathMode: "pingpong",
           },
           {
-            id: "throne-guard-2", type: "throne-guard", x: 70, y: 45, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            id: "throne-guard-2", type: "throne-guard", x: 70, y: 45, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
             patrol: [{ x: 67.5, y: 45 }, { x: 72.5, y: 45 }], pathMode: "pingpong",
           },
           // a blindfolded, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
           // painting x ~400-627), breathing in place
-          { id: "throne-prisoner-1", type: "throne-prisoner", x: 42, y: 60, scale: 1, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
-          { id: "throne-prisoner-2", type: "throne-prisoner", x: 58, y: 60, scale: 1, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
+          { id: "throne-prisoner-1", type: "throne-prisoner", x: 42, y: 60, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
+          { id: "throne-prisoner-2", type: "throne-prisoner", x: 58, y: 60, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
         ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,
@@ -1269,6 +1273,35 @@ const LANDS: Partial<Record<ZoneTheme, LandDefinition>> = {
   volcano: buildFrostfell(),
   throne: buildThroneOfGloria(),
 };
+
+/**
+ * The ground the land's people and animals stand on, as solid obstacles so the hero can't walk through them: a box
+ * around each one's feet (about its body's width, a little depth up from the feet), stretched over the whole path
+ * for one that paces. Bosses are left out -- their own `bossBarrier` handles them, and only while undefeated.
+ */
+export function spriteObstacles(land: Pick<LandDefinition, "sprites" | "imageSize">): LandObstacle[] {
+  const { w: W, h: H } = land.imageSize;
+  return (land.sprites ?? [])
+    .filter((sp) => !sp.type.startsWith("boss-"))
+    .map((sp) => {
+      const core = (sp.coreSize ?? 32) * (sp.scale ?? 1); // painting px
+      const halfW = core * 0.22;
+      const depth = core * 0.18;
+      const pts = [{ x: sp.x, y: sp.y }, ...(sp.patrol ?? [])];
+      const xs = pts.map((p) => (p.x / 100) * W);
+      const ys = pts.map((p) => (p.y / 100) * H);
+      const x0 = Math.min(...xs) - halfW;
+      const x1 = Math.max(...xs) + halfW;
+      const y0 = Math.min(...ys) - depth;
+      const y1 = Math.max(...ys);
+      return { x: (x0 / W) * 100, y: (y0 / H) * 100, w: ((x1 - x0) / W) * 100, h: ((y1 - y0) / H) * 100 };
+    });
+}
+
+/** Everything the hero can't walk through in this land/scene: its scenery obstacles plus its people (above). */
+export function solidObstacles(land: Pick<LandDefinition, "sprites" | "imageSize" | "obstacles">): LandObstacle[] {
+  return [...(land.obstacles ?? []), ...spriteObstacles(land)];
+}
 
 /** The land for a zone theme, or null when that zone's land hasn't been built yet. */
 export function getZoneLand(theme: ZoneTheme): LandDefinition | null {

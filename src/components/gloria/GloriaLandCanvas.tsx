@@ -24,6 +24,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import type { Lang } from "../../types";
 import type { LandAmbience, LandDefinition, LandGate, LandGateId, LandSceneId } from "./gloriaLands";
+import { solidObstacles } from "./gloriaLands";
 import GloriaHeroSprite, { footprintBlocked, type HeroGateZone } from "./GloriaHeroSprite";
 import { findInsideSpawn, findOutsideStart, isTriggerGate, type TriggerGateId } from "./gloriaGateTriggers";
 import GloriaLandSprites from "./GloriaLandSprites";
@@ -288,10 +289,10 @@ export default function GloriaLandCanvas({
   const { w, h } = land.imageSize;
   // The boss barrier (gloriaLands) only blocks while the zone's boss is still undefeated; once bossDefeated flips
   // true it drops out of the active obstacle list, same as any other obstacle disappearing.
-  const effectiveObstacles = useMemo(
-    () => (!bossDefeated && land.bossBarrier ? [...(land.obstacles ?? []), ...land.bossBarrier] : (land.obstacles ?? [])),
-    [land.obstacles, land.bossBarrier, bossDefeated],
-  );
+  const effectiveObstacles = useMemo(() => {
+    const solid = solidObstacles(land); // scenery plus the land's people, who the hero can't walk through
+    return !bossDefeated && land.bossBarrier ? [...solid, ...land.bossBarrier] : solid;
+  }, [land, bossDefeated]);
   const imgRef = useRef<HTMLImageElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [loaded, setLoaded] = useState(false);
