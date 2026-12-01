@@ -129,7 +129,7 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
   const tickDigits = Math.max(0, Math.min(digits, -Math.floor(Math.log10(st) + 1e-9)));
   const every = Math.max(1, Math.ceil(n / Math.max(3, Math.floor(pw / 90))));
   const df = (ms: number) => { const d = new Date(ms); return lang === "ar" ? `${d.getUTCDate()}/${d.getUTCMonth() + 1}` : new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(d); };
-  const bandA = x(r.iIn) - step / 2, bandZ = x(Math.min(p, r.iOut)) + step / 2;
+  const bandA = x(r.iIn) - step / 2, bandZ = x(r.iOut) + step / 2;
   const cur = r.candles[p], exited = p >= r.iOut;
   const shown = p >= r.iIn;
   const level = (v: number | null | undefined, color: string, label: string) => (inPlot(v) && shown ? (
@@ -156,8 +156,8 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
         {r.candles.map((c, i) => (i % every === 0 ? (
           <text key={c.t} x={i === 0 ? L : x(i)} y={H - 7} fontSize={10} fill="var(--muted)" textAnchor={anchor(i)}>{r.minutes >= 1440 || (i > 0 && hhmm(c.t) < hhmm(r.candles[Math.max(0, i - every)].t)) || i === 0 ? `${df(c.t)}${r.minutes < 1440 ? ` ${hhmm(c.t)}` : ""}` : hhmm(c.t)}</text>
         ) : null))}
-        {/* TradingView-style position box: a green zone from entry to target, a red zone from entry to stop, both
-            growing with the reveal (bandA..bandZ) the same way the old single-color band used to */}
+        {/* TradingView-style position box: a green zone from entry to target, a red zone from entry to stop.
+            Fixed at the trade's full entry->exit width from the moment it appears, not growing with replay. */}
         {shown && inPlot(trade.tp) && (
           <rect x={bandA} y={Math.min(y(trade.entryPrice), y(trade.tp!))} width={Math.max(0, bandZ - bandA)} height={Math.abs(y(trade.entryPrice) - y(trade.tp!))} fill="var(--profit)" opacity={0.18} />
         )}
