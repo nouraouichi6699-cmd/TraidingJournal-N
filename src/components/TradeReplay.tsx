@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Pause, Play, RotateCcw, SkipForward, StepBack, StepForward, X } from "lucide-react";
 import type { Lang, Trade } from "../types";
 import { fmtMoney, ltrNumbers } from "../lib/money";
+import { numberLocale } from "../lib/numberFormat";
 import { pointValues } from "../lib/portfolio";
 import { loadReplay, type ReplayLoad, type ReplayWhy } from "../lib/replayData";
 import type { Replay } from "../lib/replay";
@@ -298,7 +299,7 @@ export default function TradeReplay({ lang, trade, trades, currency, onClose, on
   /** A move as money (and R when the trade has a stop); `plain` drops the signs (amounts given back / still to come). */
   const money = (move: number, net?: number, plain = false) => {
     const rv = risk ? Math.round((move / risk) * 10) / 10 || 0 : null, sg = (v: number) => (!plain && v > 0 ? "+" : "");
-    const rr = rv != null ? `${sg(rv)}${(plain ? Math.abs(rv) : rv).toFixed(1)}R` : null;
+    const rr = rv != null ? `${sg(rv)}${(plain ? Math.abs(rv) : rv).toLocaleString(numberLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}R` : null;
     const m = net != null ? net : k != null ? move * k : null;
     if (m == null || hidden) return rr ?? `${sg(move)}${price(plain ? Math.abs(move) : move)}`;
     return `${fmtMoney(plain ? Math.abs(m) : m, { cents: true, sign: !plain, currency })}${rr ? ` (${rr})` : ""}`;
