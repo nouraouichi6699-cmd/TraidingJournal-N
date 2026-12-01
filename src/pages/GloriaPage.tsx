@@ -311,6 +311,7 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
           onTabChange={(tab) => setGuide((g) => (g ? { ...g, tab } : g))}
           heroData={heroData}
           initialCharacter={guide.character}
+          player={{ totalXp, rank, elfMeter: live.elfMeter, zones: mapZones, character: hero.character }}
         />
       )}
 

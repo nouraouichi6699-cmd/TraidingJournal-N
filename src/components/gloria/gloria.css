@@ -440,3 +440,34 @@
 [data-reduce-motion="1"] .gz-qb-in, [data-reduce-motion="1"] .gz-qb-card--active, [data-reduce-motion="1"] .gz-qb-seal,
 [data-reduce-motion="1"] .gz-qb-stamp, [data-reduce-motion="1"] .gz-qb-pip, [data-reduce-motion="1"] .gz-qb-float,
 [data-reduce-motion="1"] .gz-qb-aura { animation: none !important; }
+
+/* ---- rules tome (GloriaRulesTome): the guide's Rules tab ------------------------------------------------ */
+
+/* the level-up flow: each step and the arrow after it light up in turn, round and round */
+@keyframes gz-tome-step { 0%, 70%, 100% { transform: none; box-shadow: none; } 15% { transform: translateY(-3px); box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.7), 0 4px 10px rgba(217, 119, 6, 0.35); } }
+.gz-tome-step { animation: gz-tome-step 1.4s ease-in-out infinite; }
+@keyframes gz-tome-arrow { 0%, 70%, 100% { opacity: 0.35; transform: none; } 20% { opacity: 1; transform: translateX(3px); } }
+.gz-tome-arrow { animation: gz-tome-arrow 1.4s ease-in-out infinite; }
+@keyframes gz-tome-arrow-rtl { 0%, 70%, 100% { opacity: 0.35; transform: none; } 20% { opacity: 1; transform: translateX(-3px); } }
+.gz-tome-arrow--rtl { animation-name: gz-tome-arrow-rtl; }
+/* the land the player is in: a ring pulsing out of it */
+.gz-tome-here { animation: gz-active-ring 1.6s ease-out infinite; }
+/* the player's own hero portrait breathes a little */
+@keyframes gz-tome-mine { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.gz-tome-mine { display: inline-block; animation: gz-tome-mine 1.8s ease-in-out infinite; }
+/* bars grow from empty; the rank steps rise one after another */
+@keyframes gz-tome-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.gz-tome-fill { transform-origin: left center; animation: gz-tome-fill 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s both; }
+[dir="rtl"] .gz-tome-fill { transform-origin: right center; }
+@keyframes gz-tome-stair { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.gz-tome-stair { transform-origin: bottom center; animation: gz-tome-stair 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.gz-tome-stair--mine { box-shadow: 0 0 14px rgba(251, 191, 36, 0.55); }
+/* "you are here" bounces over the player's step */
+.gz-tome-marker { animation: gz-marker 1.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gz-tome-step, .gz-tome-arrow, .gz-tome-arrow--rtl, .gz-tome-here, .gz-tome-mine, .gz-tome-fill, .gz-tome-stair, .gz-tome-marker { animation: none !important; }
+}
+[data-reduce-motion="1"] .gz-tome-step, [data-reduce-motion="1"] .gz-tome-arrow, [data-reduce-motion="1"] .gz-tome-here,
+[data-reduce-motion="1"] .gz-tome-mine, [data-reduce-motion="1"] .gz-tome-fill, [data-reduce-motion="1"] .gz-tome-stair,
+[data-reduce-motion="1"] .gz-tome-marker { animation: none !important; }

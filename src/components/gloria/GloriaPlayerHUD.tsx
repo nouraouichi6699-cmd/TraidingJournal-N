@@ -11,7 +11,7 @@ import { HERO_TEXT } from "./gloriaHeroText";
 import type { GloriaBadge } from "./gloriaBadges";
 import "./gloria.css";
 
-const RANK_COLOR: Record<GloriaRank, string> = {
+export const RANK_COLOR: Record<GloriaRank, string> = {
   beginner: "#a8a29e",
   intermediate: "#4ade80",
   advanced: "#38bdf8",

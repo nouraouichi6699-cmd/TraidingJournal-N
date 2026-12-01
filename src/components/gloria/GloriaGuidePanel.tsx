@@ -9,13 +9,12 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
 import { X } from "lucide-react";
 import type { Lang } from "../../types";
-import type { GloriaRank } from "../../types/gloria";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
-import { GLORIA_RANK_THRESHOLDS } from "../../types/gloria";
 import type { MapZone } from "./gloriaZones";
-import { gt, RANK_TEXT } from "./gloriaText";
+import { gt } from "./gloriaText";
 import CharactersTab, { type GloriaHeroPanelData } from "./GloriaCharactersTab";
 import GloriaQuestBoard from "./GloriaQuestBoard";
+import GloriaRulesTome, { type GloriaTomePlayer } from "./GloriaRulesTome";
 
 type L = Record<Lang, string>;
 export type GuideTab = "challenges" | "rules" | "characters";
@@ -38,54 +37,6 @@ const TEXT = {
 
 // ── Rules ────────────────────────────────────────────────────────────────────────────────────────────
 
-const RULES: { title: L; body: L }[] = [
-  {
-    title: { en: "How to level up", ar: "كيف تتقدم", fr: "Comment progresser" },
-    body: {
-      en: "Complete trading challenges to earn XP. Every zone's challenges are checked against your real trading data.",
-      ar: "أنجز تحديات التداول لتكسب نقاط الخبرة. تُقاس تحديات كل منطقة على بيانات تداولك الحقيقية.",
-      fr: "Relevez des défis de trading pour gagner de l'XP. Les défis de chaque zone sont vérifiés sur vos vraies données de trading.",
-    },
-  },
-  {
-    title: { en: "Zones", ar: "المناطق", fr: "Zones" },
-    body: {
-      en: "Seven zones, from Solmara (beginner) to the Throne (legendary). Defeat a zone's boss to unlock the next one.",
-      ar: "سبع مناطق، من سولمارا (للمبتدئين) حتى العرش (أسطوري). اهزم زعيم المنطقة لتفتح المنطقة التالية.",
-      fr: "Sept zones, de Solmara (débutant) au Trône (légendaire). Battez le boss d'une zone pour débloquer la suivante.",
-    },
-  },
-  {
-    title: { en: "Characters", ar: "الشخصيات", fr: "Personnages" },
-    body: {
-      en: "Your hero is chosen from how you actually traded, and re-assessed every Saturday (after the trading week closes) and at the start of each month; it stays fixed in between. 9 characters across 4 tiers: Fallen, Neutral, Hero and Legendary. New players start as the free Savage.",
-      ar: "يُختار بطلك حسب طريقة تداولك الفعلية، ويُعاد تقييمه كل سبت (بعد إغلاق أسبوع التداول) وعند بداية كل شهر، ويبقى ثابتاً بين التحديثين. 9 شخصيات في 4 مستويات: ساقط، محايد، بطل، وأسطوري. يبدأ اللاعبون الجدد بالهمجي المجاني.",
-      fr: "Votre héros est choisi selon votre façon réelle de trader, puis réévalué chaque samedi (après la clôture de la semaine de trading) et au début de chaque mois ; il reste fixe entre-temps. 9 personnages sur 4 niveaux : Déchu, Neutre, Héros et Légendaire. Les nouveaux joueurs commencent avec le Sauvage gratuit.",
-    },
-  },
-  {
-    title: { en: "Elf Meter", ar: "مقياس الإلف", fr: "Jauge Elfe" },
-    body: {
-      en: "Tracks your overall evolution as a trader: the average of your seven trader stats. Good habits keep it high; push every stat above 70 to become the Elf.",
-      ar: "يقيس تطورك العام كمتداول: متوسط إحصاءاتك السبع. العادات الجيدة تبقيه مرتفعاً؛ ارفع كل إحصائية فوق 70 لتصبح الإلف.",
-      fr: "Mesure votre évolution globale de trader : la moyenne de vos sept stats. De bonnes habitudes la gardent haute ; dépassez 70 partout pour devenir l'Elfe.",
-    },
-  },
-  {
-    title: { en: "XP & ranks", ar: "الخبرة والرتب", fr: "XP et rangs" },
-    body: {
-      en: "Each completed challenge adds its XP reward. Your total XP sets your rank:",
-      ar: "كل تحدٍّ مكتمل يضيف مكافأته من الخبرة. مجموع خبرتك يحدد رتبتك:",
-      fr: "Chaque défi terminé ajoute sa récompense d'XP. Votre XP totale fixe votre rang :",
-    },
-  },
-];
-
-/** Rank ladder from the real thresholds, so the guide never drifts from what the HUD awards. */
-const RANK_LADDER = (Object.entries(GLORIA_RANK_THRESHOLDS) as [GloriaRank, number][])
-  .sort((a, b) => a[1] - b[1])
-  .map(([rank, from], i, all) => ({ rank, from, to: all[i + 1]?.[1] ?? null }));
-
 // ── Panel ────────────────────────────────────────────────────────────────────────────────────────────
 
 interface Props {
@@ -100,12 +51,14 @@ interface Props {
   heroData: GloriaHeroPanelData;
   /** Open the Characters tab on this character's page instead of the roster. */
   initialCharacter?: GloriaCharacterId | null;
+  /** The player's own state for the Rules tab's pictures (rank, lands, Elf Meter, hero). */
+  player: GloriaTomePlayer;
 }
 
 /** Arrow keys the walking hero listens for on window; swallowed while the guide covers the land. */
 const HERO_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 
-export default function GloriaGuidePanel({ mz, lang, onClose, tab, onTabChange: setTab, heroData, initialCharacter }: Props) {
+export default function GloriaGuidePanel({ mz, lang, onClose, tab, onTabChange: setTab, heroData, initialCharacter, player }: Props) {
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ challenges: null, rules: null, characters: null });
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -214,7 +167,7 @@ export default function GloriaGuidePanel({ mz, lang, onClose, tab, onTabChange: 
           )}
           {tab === "rules" && (
             <div className="mx-auto max-w-2xl">
-              <RulesTab lang={lang} />
+              <GloriaRulesTome lang={lang} player={player} />
             </div>
           )}
           {tab === "characters" && <CharactersTab lang={lang} data={heroData} initialCharacter={initialCharacter} />}
@@ -228,28 +181,3 @@ function ChallengesTab({ mz, lang }: { mz: MapZone; lang: Lang }) {
   return <GloriaQuestBoard mz={mz} lang={lang} />;
 }
 
-function RulesTab({ lang }: { lang: Lang }) {
-  return (
-    <div className="divide-y divide-amber-500/15">
-      {RULES.map((r, i) => (
-        <section key={i} className="py-4 first:pt-1 last:pb-1">
-          <h3 className="mb-1.5 text-sm font-bold text-amber-300">{r.title[lang]}</h3>
-          <p className="text-[13px] leading-relaxed text-stone-200/85">{r.body[lang]}</p>
-          {i === RULES.length - 1 && (
-            <ul className="mt-2.5 space-y-1">
-              {RANK_LADDER.map(({ rank, from, to }) => (
-                <li key={rank} className="flex items-center justify-between gap-3 rounded-md bg-black/25 px-2.5 py-1.5 text-xs">
-                  <span className="font-semibold text-amber-100">{RANK_TEXT[rank][lang]}</span>
-                  <span dir="ltr" className="font-mono tabular-nums text-stone-300">
-                    {from.toLocaleString("en-US")}
-                    {to != null ? ` → ${to.toLocaleString("en-US")}` : "+"} {TEXT.xp[lang]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
-    </div>
-  );
-}
