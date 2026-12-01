@@ -361,7 +361,9 @@ interface Props {
 export default function GloriaLandSprites({ sprites, w, h, view, children }: Props) {
   if (sprites.length === 0 && !children) return null;
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+    // `isolate`: the sprites' depth z-indexes (GloriaSprite) only order them among themselves; the layer as a whole
+    // stays where it always was, under the land view's overlays (the cloud transition, mini-map, guide, toasts)
+    <div className="pointer-events-none absolute inset-0 isolate overflow-hidden" aria-hidden="true">
       <div
         className="absolute"
         style={{ left: -view.ox * view.s, top: -view.oy * view.s, width: w * view.s, height: h * view.s }}
