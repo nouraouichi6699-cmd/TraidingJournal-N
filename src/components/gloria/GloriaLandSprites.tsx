@@ -91,10 +91,12 @@ const SHEETS: Partial<Record<LandSprite["type"], SpriteSheet>> = {
   "solmara-woman": { idle: idleFrames("solmara-woman"), animations: {} },
   "aurelia-priest": { idle: idleFrames("aurelia-priest"), animations: {} },
   "heartlands-fisherman": { idle: idleFrames("heartlands-fisherman"), animations: {} },
-  "drakemar-guard": { idle: idleFrames("drakemar-guard"), animations: {} },
+  // east walk only; west is mirrored from it via pick()'s MIRROR fallback
+  "drakemar-guard": { idle: idleFrames("drakemar-guard"), animations: { walk: { east: numbered("/sprites/drakemar-guard/walk-e", 8) } } },
   "drakemar-dog": { idle: idleFrames("drakemar-dog"), animations: {} },
   "frostfell-prisoner": { idle: idleFrames("frostfell-prisoner"), animations: {} },
-  "throne-guard": { idle: idleFrames("throne-guard"), animations: {} },
+  // east walk only; west is mirrored from it via pick()'s MIRROR fallback
+  "throne-guard": { idle: idleFrames("throne-guard"), animations: { walk: { east: numbered("/sprites/throne-guard/walk-e", 8) } } },
   // idle rotations plus a south-only 4-frame breathing loop (64x64, centred on the 48px core)
   "throne-prisoner": { idle: idleFrames("throne-prisoner"), animations: { breathe: { south: numbered("/sprites/throne-prisoner/breathe", 4) } } },
 };

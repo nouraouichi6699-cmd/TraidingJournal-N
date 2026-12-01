@@ -49,11 +49,11 @@ export const HERO_SHEETS: Partial<Record<GloriaCharacterId, SpriteSheet>> = Obje
 /** Each class's combat frames next to its sheet (public/sprites/<id>/): the attack is drawn facing north and south
  *  (attack-n-*, attack-s-*), the death facing south only (death-*). A class without one of them simply skips that
  *  moment: no attack sprite, or the plain fade-out. Savage has no attack ON PURPOSE (by the story he already lost
- *  his fight with the boss) -- don't add one. Mage, Elf and Tank have no death set yet. */
+ *  his fight with the boss) -- don't add one. Elf and Tank have no death set yet. */
 const ATTACK_FRAME_COUNT: Partial<Record<GloriaCharacterId, number>> = {
   warrior: 13, healer: 13, rogue: 9, assassin: 9, tank: 9, sniper: 9, elf: 9, mage: 9,
 };
-const HAS_DEATH: ReadonlySet<GloriaCharacterId> = new Set(["warrior", "sniper", "assassin", "rogue", "savage", "healer"]);
+const HAS_DEATH: ReadonlySet<GloriaCharacterId> = new Set(["warrior", "sniper", "assassin", "rogue", "savage", "healer", "mage"]);
 
 interface HeroCombat {
   attack: { north: string[]; south: string[] } | null;

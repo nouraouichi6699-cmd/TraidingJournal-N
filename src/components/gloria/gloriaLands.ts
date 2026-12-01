@@ -1036,7 +1036,10 @@ function buildDrakemar(): LandDefinition {
         // a second guard+dog pair stand just inside the same gate (entry trigger 50, 78), flanking it from indoors
         sprites: [
           { id: "boss-drakemar", type: "boss-drakemar", x: 50, y: 34, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1, coreSize: 48, direction: "north-east" },
+          {
+            id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            patrol: [{ x: 37.5, y: 70 }, { x: 42.5, y: 70 }], pathMode: "pingpong",
+          },
           { id: "drakemar-dog-in", type: "drakemar-dog", x: 60, y: 72, scale: 0.8, coreSize: 48, direction: "north-west" },
         ],
         bossBarrier: [bossFootprint(50, 31)],
@@ -1233,12 +1236,18 @@ function buildThroneOfGloria(): LandDefinition {
           { id: "exit", x: 50, y: 19, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the frozen king boss (final boss), standing in the battle arena just south of the boss gate marker (50, 27)
-        // the frozen king boss, with the royal guard standing on the open hall floor off to the side (clear of the
-        // pillars, torch pedestals and north-west alcove furniture)
+        // the frozen king boss, with the royal guard pacing the open stone floor just above the side arches (painting
+        // ~282-333 and ~691-742 px across at y ~461), clear of the pillars, pedestals, alcove furniture and the arches
         sprites: [
           { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "throne-guard-1", type: "throne-guard", x: 20, y: 55, scale: 1, coreSize: 48, direction: "south" },
-          { id: "throne-guard-2", type: "throne-guard", x: 80, y: 55, scale: 1, coreSize: 48, direction: "south" },
+          {
+            id: "throne-guard-1", type: "throne-guard", x: 30, y: 45, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            patrol: [{ x: 27.5, y: 45 }, { x: 32.5, y: 45 }], pathMode: "pingpong",
+          },
+          {
+            id: "throne-guard-2", type: "throne-guard", x: 70, y: 45, scale: 1, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            patrol: [{ x: 67.5, y: 45 }, { x: 72.5, y: 45 }], pathMode: "pingpong",
+          },
           // a blindfolded, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
           // painting x ~400-627), breathing in place
           { id: "throne-prisoner-1", type: "throne-prisoner", x: 42, y: 60, scale: 1, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
