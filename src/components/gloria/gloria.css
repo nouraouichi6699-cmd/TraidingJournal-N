@@ -384,3 +384,59 @@
 [data-reduce-motion="1"] .gz-land * { animation: none !important; transition: none !important; }
 /* the land's ambient life only exists as motion: frozen, it would just be stray shapes */
 [data-reduce-motion="1"] .gz-ambient { display: none; }
+
+/* ---- quest board (GloriaQuestBoard): the guide's Challenges tab ------------------------------------------- */
+
+/* cards slide up into place one after another (each sets its own animation-delay) */
+@keyframes gz-qb-in { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+.gz-qb-in { animation: gz-qb-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+/* parchment: warm paper, darker toward the edges, a thin inked border; lifts a little on hover */
+.gz-qb-card {
+  background:
+    radial-gradient(120% 140% at 50% 40%, rgba(255, 248, 228, 0.0) 55%, rgba(120, 80, 30, 0.28) 100%),
+    linear-gradient(180deg, #f6e7c6 0%, #ead3a4 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(110, 72, 28, 0.55), inset 0 0 18px rgba(120, 80, 30, 0.25), 0 6px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.gz-qb-card:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px rgba(110, 72, 28, 0.7), inset 0 0 18px rgba(120, 80, 30, 0.25), 0 12px 24px rgba(0, 0, 0, 0.55); }
+/* the quest in progress: a slow golden glow around it */
+@keyframes gz-qb-glow { 0%, 100% { box-shadow: inset 0 0 0 2px rgba(217, 119, 6, 0.8), inset 0 0 18px rgba(120, 80, 30, 0.25), 0 0 10px rgba(251, 191, 36, 0.25); } 50% { box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 1), inset 0 0 18px rgba(120, 80, 30, 0.25), 0 0 24px rgba(251, 191, 36, 0.55); } }
+.gz-qb-card--active { animation: gz-qb-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both, gz-qb-glow 2.2s ease-in-out 0.6s infinite; }
+/* locked: faded, sepia, behind chains */
+.gz-qb-card--locked { filter: grayscale(0.85) brightness(0.7); }
+.gz-qb-card--locked:hover { transform: none; }
+.gz-qb-chain {
+  background: repeating-linear-gradient(90deg, #57534e 0 10px, #292524 10px 12px, #78716c 12px 22px, #292524 22px 24px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+  border-radius: 3px;
+}
+/* the XP reward as a gold coin */
+.gz-qb-coin { color: #451a03; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: inset 0 -1px 0 rgba(120, 53, 15, 0.6), 0 1px 3px rgba(0, 0, 0, 0.35); }
+
+/* a done quest: a red wax seal stamped on, landing big and settling */
+@keyframes gz-qb-stamp-in { 0% { opacity: 0; transform: scale(2.2) rotate(-25deg); } 70% { opacity: 1; transform: scale(0.92) rotate(-10deg); } 100% { opacity: 1; transform: scale(1) rotate(-12deg); } }
+.gz-qb-seal {
+  background: radial-gradient(circle at 35% 30%, #ef4444, #991b1b 60%, #7f1d1d);
+  box-shadow: 0 0 0 3px rgba(127, 29, 29, 0.45), 0 3px 6px rgba(0, 0, 0, 0.45), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+  animation: gz-qb-stamp-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.gz-qb-stamp { animation: gz-qb-stamp-in 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.6s both; }
+
+/* the banner's challenge pips pop in one by one */
+@keyframes gz-qb-pip { 0% { opacity: 0; transform: rotate(45deg) scale(0); } 70% { transform: rotate(45deg) scale(1.35); } 100% { opacity: 1; transform: rotate(45deg) scale(1); } }
+.gz-qb-pip { animation: gz-qb-pip 0.4s ease-out both; }
+
+/* the boss floats and a red aura breathes behind it */
+@keyframes gz-qb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.gz-qb-float { animation: gz-qb-float 2.6s ease-in-out infinite; }
+@keyframes gz-qb-aura { 0%, 100% { opacity: 0.35; transform: scale(0.85); } 50% { opacity: 0.8; transform: scale(1.1); } }
+.gz-qb-aura { background: radial-gradient(circle, rgba(239, 68, 68, 0.65), rgba(239, 68, 68, 0) 70%); animation: gz-qb-aura 2.2s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gz-qb-in, .gz-qb-card--active, .gz-qb-seal, .gz-qb-stamp, .gz-qb-pip, .gz-qb-float, .gz-qb-aura { animation: none !important; }
+  .gz-qb-card:hover { transform: none; }
+}
+[data-reduce-motion="1"] .gz-qb-in, [data-reduce-motion="1"] .gz-qb-card--active, [data-reduce-motion="1"] .gz-qb-seal,
+[data-reduce-motion="1"] .gz-qb-stamp, [data-reduce-motion="1"] .gz-qb-pip, [data-reduce-motion="1"] .gz-qb-float,
+[data-reduce-motion="1"] .gz-qb-aura { animation: none !important; }

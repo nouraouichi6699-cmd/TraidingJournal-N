@@ -7,15 +7,15 @@
 // leave the land), unless a poster viewer is open on top, which takes the Escape first. Colours are explicit
 // light-on-dark because game mode is always a dark screen.
 import { useEffect, useId, useRef, type KeyboardEvent } from "react";
-import { Lock, Skull, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { Lang } from "../../types";
-import type { GloriaQuestStatus, GloriaRank } from "../../types/gloria";
+import type { GloriaRank } from "../../types/gloria";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { GLORIA_RANK_THRESHOLDS } from "../../types/gloria";
 import type { MapZone } from "./gloriaZones";
-import { Bar, STATUS_ICON, XpChip, zoneDetail } from "./gloriaChallengeUi";
-import { gt, QUEST_STATUS_TEXT, RANK_TEXT } from "./gloriaText";
+import { gt, RANK_TEXT } from "./gloriaText";
 import CharactersTab, { type GloriaHeroPanelData } from "./GloriaCharactersTab";
+import GloriaQuestBoard from "./GloriaQuestBoard";
 
 type L = Record<Lang, string>;
 export type GuideTab = "challenges" | "rules" | "characters";
@@ -35,12 +35,6 @@ const TEXT = {
   xp: { en: "XP", ar: "XP", fr: "XP" },
 } satisfies Record<string, L>;
 
-const STATUS_TONE: Record<GloriaQuestStatus, string> = {
-  locked: "text-stone-500",
-  active: "text-stone-100",
-  completed: "text-emerald-400",
-  failed: "text-red-400",
-};
 
 // ── Rules ────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -231,118 +225,7 @@ export default function GloriaGuidePanel({ mz, lang, onClose, tab, onTabChange: 
 }
 
 function ChallengesTab({ mz, lang }: { mz: MapZone; lang: Lang }) {
-  const t = gt(lang);
-  const ar = lang === "ar";
-  const { visual } = mz;
-  const { regular, boss, bossName, text, zoneFill } = zoneDetail(mz, lang);
-
-  return (
-    <>
-      {/* progress summary */}
-      <div className="mb-4 rounded-xl border border-amber-500/15 bg-black/25 p-3">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-bold text-amber-100">
-            {visual.name[lang]} <span className="text-xs font-semibold text-amber-200/60">· {visual.epithet[lang]}</span>
-          </span>
-          <span className="shrink-0 text-xs text-amber-200/70">
-            <span dir="ltr" className="font-mono font-bold tabular-nums text-amber-200">
-              {mz.done}/{mz.total}
-            </span>{" "}
-            {TEXT.progress[lang]}
-          </span>
-        </div>
-        <Bar value={mz.done} target={mz.total} color={zoneFill} />
-      </div>
-
-      {mz.challenges.length === 0 && <p className="rounded-xl border border-dashed border-white/15 p-4 text-sm text-stone-400">{t("noChallenges")}</p>}
-
-      <ul className="flex flex-col gap-3">
-        {regular.map(({ challenge: c, progress: p, status }) => {
-          const Icon = STATUS_ICON[status];
-          return (
-            <li
-              key={c.id}
-              className={`rounded-xl border p-3.5 ${
-                status === "completed"
-                  ? "border-emerald-500/30 bg-emerald-500/[0.07]"
-                  : status === "failed"
-                    ? "border-red-500/30 bg-red-500/[0.07]"
-                    : status === "active"
-                      ? "border-white/15 bg-white/[0.05]"
-                      : "border-white/10 bg-black/20 opacity-60"
-              }`}
-              style={status === "active" ? { boxShadow: `inset ${ar ? -3 : 3}px 0 0 ${visual.color}` } : undefined}
-            >
-              <div className="flex items-start gap-3">
-                <span className={`mt-0.5 shrink-0 ${STATUS_TONE[status]}`} title={QUEST_STATUS_TEXT[status][lang]}>
-                  <Icon size={18} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-sm font-semibold leading-snug">{text(c.name, c.nameAr)}</div>
-                    <XpChip xp={c.xpReward} />
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-stone-400">{text(c.description, c.descriptionAr)}</p>
-                  <div className={`mt-1.5 text-[10px] font-bold uppercase tracking-wider ${STATUS_TONE[status]}`}>{QUEST_STATUS_TEXT[status][lang]}</div>
-                  {status !== "locked" && p && (
-                    <Bar value={p.currentValue} target={p.targetValue} color={status === "completed" ? "#22c55e" : status === "failed" ? "#ef4444" : zoneFill} />
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {/* the boss */}
-      {(boss || bossName) && (
-        <div
-          className={`relative mt-5 overflow-hidden rounded-2xl border p-4 ${
-            boss?.status === "completed" ? "border-amber-400/40" : boss?.status === "active" ? "gz-boss-card--active border-red-500/60" : "border-red-900/50"
-          }`}
-          style={{ background: "radial-gradient(120% 90% at 50% 0%, rgba(127,29,29,0.6), rgba(28,25,23,0.94) 70%)" }}
-        >
-          <div className="flex items-center gap-3">
-            <div
-              className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 ${
-                boss?.status === "completed" ? "border-amber-400 bg-amber-400/10 text-amber-300" : "border-red-500 bg-red-950 text-red-300"
-              }`}
-            >
-              <Skull size={30} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-300/80">{t("boss")}</div>
-              <div className="font-heading text-lg font-bold leading-tight text-red-50">{bossName ?? text(boss!.challenge.name, boss!.challenge.nameAr)}</div>
-            </div>
-            {boss && <XpChip xp={boss.challenge.xpReward} />}
-          </div>
-          {boss && (
-            <>
-              <div className="mt-3 text-sm font-semibold text-red-100">{text(boss.challenge.name, boss.challenge.nameAr)}</div>
-              <p className="mt-0.5 text-xs leading-relaxed text-red-200/70">{text(boss.challenge.description, boss.challenge.descriptionAr)}</p>
-              {boss.status === "locked" && (
-                <p className="mt-3 flex items-center gap-2 text-xs text-red-200/60">
-                  <Lock size={13} className="shrink-0" /> {t("bossLocked")}
-                </p>
-              )}
-              {boss.status === "active" && (
-                <>
-                  <p className="mt-3 text-xs font-bold uppercase tracking-wider text-red-400">{t("bossAwaits")}</p>
-                  {boss.progress && <Bar value={boss.progress.currentValue} target={boss.progress.targetValue} color="#ef4444" />}
-                </>
-              )}
-              {boss.status === "completed" && (
-                <div className="absolute bottom-3 end-4 rotate-[-12deg] rounded-md border-2 border-amber-400 px-2 py-0.5 text-xs font-black uppercase tracking-widest text-amber-400">
-                  {t("bossDefeated")}
-                </div>
-              )}
-              {boss.status === "failed" && <p className="mt-3 text-xs font-bold uppercase text-red-400">{QUEST_STATUS_TEXT.failed[lang]}</p>}
-            </>
-          )}
-        </div>
-      )}
-    </>
-  );
+  return <GloriaQuestBoard mz={mz} lang={lang} />;
 }
 
 function RulesTab({ lang }: { lang: Lang }) {
