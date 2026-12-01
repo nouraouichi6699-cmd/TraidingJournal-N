@@ -80,7 +80,7 @@ function GuideBubble({ x, y, height, lines, lang, w, h }: {
   return (
     <div
       className="gz-guide-bubble absolute"
-      style={{ left: `${x}%`, top: `${y - (height / h) * 100}%`, width: `${(300 / w) * 100}%`, minWidth: 190, maxWidth: 280, transform: "translate(-50%, -100%)" }}
+      style={{ zIndex: 2000, left: `${x}%`, top: `${y - (height / h) * 100}%`, width: `${(300 / w) * 100}%`, minWidth: 190, maxWidth: 280, transform: "translate(-50%, -100%)" }}
       role="status"
       aria-live="polite"
     >
@@ -112,6 +112,7 @@ function BossHealthBar({ x, y, height, health, name, w, h }: {
     <div
       className="absolute flex flex-col items-center gap-0.5"
       style={{
+        zIndex: 2000, // above every sprite (they're depth-sorted up to 1000)
         left: `${x}%`,
         top: `${y - (height / h) * 100 - 1}%`,
         width: `${(120 / w) * 100}%`,

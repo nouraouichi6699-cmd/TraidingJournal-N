@@ -1332,7 +1332,8 @@ export function spriteObstacles(land: Pick<LandDefinition, "sprites" | "imageSiz
     .map((sp) => {
       const core = (sp.coreSize ?? 32) * (sp.scale ?? 1); // painting px
       const halfW = core * 0.22;
-      const depth = core * 0.18;
+      // deep enough that the hero, coming from behind, stops at the person's back instead of standing on their body
+      const depth = core * 0.32;
       const pts = [{ x: sp.x, y: sp.y }, ...(sp.patrol ?? [])];
       const xs = pts.map((p) => (p.x / 100) * W);
       const ys = pts.map((p) => (p.y / 100) * H);

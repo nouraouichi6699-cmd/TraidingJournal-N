@@ -186,6 +186,9 @@ export default function GloriaSprite({
         aspectRatio: "1 / 1",
         transform: `translate(-50%, -100%)${flipX ? " scaleX(-1)" : ""}`,
         willChange: "transform",
+        // depth: whoever stands lower on the painting is in front, so the hero walking behind someone is hidden by
+        // them instead of being drawn on top (every sprite on a land shares one stacking context)
+        zIndex: Math.round(y * 10),
         ...(opacity !== 1 || fadeMs > 0 ? { opacity, transition: `opacity ${fadeMs}ms ease-in-out` } : null),
       }}
     >
