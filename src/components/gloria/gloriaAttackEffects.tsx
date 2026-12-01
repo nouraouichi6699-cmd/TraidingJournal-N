@@ -8,10 +8,11 @@ export type AttackStyle = "slash" | "dagger" | "arrow" | "fireball" | "holy";
 
 /** Which flourish each class plays. Melee classes get a slash, the two rogue-ish classes a dagger flurry, the two
  *  ranged classes an arrow streak, the caster a fireball burst, and the healer a holy burst (no class truly
- *  "attacks" the boss -- the challenge does -- so this is just each class's signature moment). */
-export const ATTACK_STYLE: Record<GloriaCharacterId, AttackStyle> = {
+ *  "attacks" the boss -- the challenge does -- so this is just each class's signature moment). The Savage gets
+ *  none (null) on purpose: by the story he can't defeat the boss, so he has no winning moment to play. */
+export const ATTACK_STYLE: Record<GloriaCharacterId, AttackStyle | null> = {
   warrior: "slash",
-  savage: "slash",
+  savage: null,
   tank: "slash",
   rogue: "dagger",
   assassin: "dagger",

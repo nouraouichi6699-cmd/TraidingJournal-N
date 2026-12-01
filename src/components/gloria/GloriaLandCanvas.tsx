@@ -538,8 +538,9 @@ export default function GloriaLandCanvas({
         {/* challenge locations: to come */}
         {attack !== null && character && (() => {
           const bossRing = rings.find((r) => r.gate.id === "boss");
-          if (!bossRing) return null;
-          return <AttackEffect key={attack} style={ATTACK_STYLE[character]} cx={bossRing.px} cy={bossRing.py} scale={scale} />;
+          const style = ATTACK_STYLE[character];
+          if (!bossRing || !style) return null; // the Savage has no flourish (see ATTACK_STYLE)
+          return <AttackEffect key={attack} style={style} cx={bossRing.px} cy={bossRing.py} scale={scale} />;
         })()}
       </svg>
 
