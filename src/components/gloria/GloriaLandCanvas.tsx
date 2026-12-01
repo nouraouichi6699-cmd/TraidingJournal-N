@@ -27,7 +27,8 @@ import type { LandAmbience, LandDefinition, LandGate, LandGateId, LandSceneId } 
 import { solidObstacles } from "./gloriaLands";
 import GloriaHeroSprite, { footprintBlocked, type HeroGateZone } from "./GloriaHeroSprite";
 import { findInsideSpawn, findOutsideStart, isTriggerGate, type TriggerGateId } from "./gloriaGateTriggers";
-import GloriaLandSprites from "./GloriaLandSprites";
+import GloriaLandSprites, { numbered } from "./GloriaLandSprites";
+import GloriaSprite from "./GloriaSprite";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { ATTACK_STYLE, AttackEffect, GZ_ATTACK_MS } from "./gloriaAttackEffects";
 import GloriaBossSprite, { isBossType, type BossEncounterState } from "./GloriaBossSprite";
@@ -59,6 +60,34 @@ interface Props {
   bossHealth?: number | null;
   /** The boss's name, in the player's language, over its health bar. */
   bossName?: string;
+  /** What the guide (the land's "sage" sprite) says when the hero walks up to him, one line per paragraph, already
+   *  in the player's language. */
+  guideLines?: string[];
+}
+
+/** The guide's speech bubble, just above his head (painting % coordinates, like the boss's health bar). */
+function GuideBubble({ x, y, height, lines, lang, w, h }: {
+  x: number; y: number; height: number; lines: string[]; lang: Lang; w: number; h: number;
+}) {
+  return (
+    <div
+      className="gz-guide-bubble absolute"
+      style={{ left: `${x}%`, top: `${y - (height / h) * 100}%`, width: `${(300 / w) * 100}%`, minWidth: 190, maxWidth: 280, transform: "translate(-50%, -100%)" }}
+      role="status"
+      aria-live="polite"
+    >
+      <div
+        dir={lang === "ar" ? "rtl" : "ltr"}
+        className="relative rounded-xl border-2 border-amber-900/70 bg-amber-50 px-3 py-2 text-[11px] leading-snug text-stone-900 shadow-[0_4px_12px_rgba(0,0,0,.55)]"
+      >
+        {lines.map((l, i) => (
+          <p key={i} className={i === 0 ? "font-bold text-amber-900" : "mt-1"}>{l}</p>
+        ))}
+        <span className="absolute -bottom-[9px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-[8px] border-t-[9px] border-x-transparent border-t-amber-900/70" />
+        <span className="absolute -bottom-[6px] left-1/2 h-0 w-0 -translate-x-1/2 border-x-[6px] border-t-[7px] border-x-transparent border-t-amber-50" />
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -338,7 +367,7 @@ const BOSS_STRIKE_MS = 480;
 
 export default function GloriaLandCanvas({
   land, lang = "en", onGateClick, onGateReach, onSceneChange, arrived = false, bossDefeated = false, character,
-  bossHealth, bossName,
+  bossHealth, bossName, guideLines,
 }: Props) {
   const { w, h } = land.imageSize;
   // The boss barrier (gloriaLands) only blocks while the zone's boss is still undefeated; once bossDefeated flips
@@ -365,10 +394,14 @@ export default function GloriaLandCanvas({
   // The boss encounter itself (its own sprite's state, not the hero's attack flourish above): the land's one
   // boss sprite, pulled out of the ambient list so this component owns its animation instead of it always idling.
   const bossSprite = useMemo(() => land.sprites?.find((s) => isBossType(s.type)), [land.sprites]);
+  // The guide is drawn here too (idle, or talking while the hero stands near him), not as an ambient sprite.
+  const guideSprite = useMemo(() => land.sprites?.find((s) => s.type === "sage"), [land.sprites]);
   const ambientSprites = useMemo(
-    () => (bossSprite ? (land.sprites ?? []).filter((s) => s.id !== bossSprite.id) : (land.sprites ?? [])),
-    [land.sprites, bossSprite],
+    () => (land.sprites ?? []).filter((s) => s.id !== bossSprite?.id && s.id !== guideSprite?.id),
+    [land.sprites, bossSprite, guideSprite],
   );
+  const [guideTalking, setGuideTalking] = useState(false);
+  useEffect(() => setGuideTalking(false), [land.id, land.image]);
   const [bossState, setBossState] = useState<BossEncounterState>(bossDefeated ? "gone" : "idle");
   const wasDefeated = useRef(bossDefeated);
   // A new land/scene: start from whatever its own bossDefeated already says, with no replay of the fight.
@@ -621,6 +654,29 @@ export default function GloriaLandCanvas({
               onDeathEnd={() => setBossState("gone")}
             />
           )}
+          {guideSprite && (
+            <GloriaSprite
+              x={guideSprite.x}
+              y={guideSprite.y}
+              scale={guideSprite.scale ?? 1}
+              coreSize={guideSprite.coreSize ?? 48}
+              landWidth={w}
+              // talking he turns to face the player (his talk loop is drawn facing south); otherwise his own idle pose
+              frames={guideTalking ? numbered("/sprites/sage/talk", 9) : [`/sprites/sage/idle-${guideSprite.direction}.png`]}
+              frameDuration={130}
+            />
+          )}
+          {guideSprite && guideTalking && guideLines && guideLines.length > 0 && (
+            <GuideBubble
+              x={guideSprite.x}
+              y={guideSprite.y}
+              height={(guideSprite.coreSize ?? 48) * (guideSprite.scale ?? 1)}
+              lines={guideLines}
+              lang={lang}
+              w={w}
+              h={h}
+            />
+          )}
           {bossSprite && bossState !== "gone" && bossHealth != null && (
             <BossHealthBar
               x={bossSprite.x}
@@ -648,6 +704,8 @@ export default function GloriaLandCanvas({
             attack={attack !== null && bossSprite ? { nonce: attack, toward: { x: bossSprite.x, y: bossSprite.y } } : undefined}
             dangerZone={!bossDefeated && bossSprite && bossState === "idle" ? { x: bossSprite.x, y: bossSprite.y } : undefined}
             onBossContact={strikeBoss}
+            talkZone={guideSprite ? { x: guideSprite.x, y: guideSprite.y } : undefined}
+            onTalkChange={setGuideTalking}
           />
         </GloriaLandSprites>
       )}

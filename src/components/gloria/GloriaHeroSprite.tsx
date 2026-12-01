@@ -222,14 +222,21 @@ interface Props {
    *  once the boss is mid-animation, defeated, or gone) to suspend the check entirely. */
   dangerZone?: { x: number; y: number };
   onBossContact?: () => void;
+  /** The guide's position (image percentages): `onTalkChange(true)` fires when the hero comes within talking
+   *  distance of it and `onTalkChange(false)` when it walks away again. Omit it to switch the check off. */
+  talkZone?: { x: number; y: number };
+  onTalkChange?: (near: boolean) => void;
 }
+
+/** How close (painting px, feet to feet) the hero has to be to the guide for him to start talking. */
+const TALK_RADIUS_PX = 70;
 
 const NO_OBSTACLES: readonly LandObstacle[] = [];
 const NO_GATES: readonly HeroGateZone[] = [];
 
 export default function GloriaHeroSprite({
   start, landWidth, landHeight, obstacles = NO_OBSTACLES, gates = NO_GATES, insideSpawn, onGateReach, onSceneChange,
-  arrive = false, character, respawn, attack, dangerZone, onBossContact,
+  arrive = false, character, respawn, attack, dangerZone, onBossContact, talkZone, onTalkChange,
 }: Props) {
   const heroLook = heroLookFor(character);
   const combat = useMemo(() => heroCombatFor(character), [character]);
@@ -241,14 +248,15 @@ export default function GloriaHeroSprite({
   const actionTimers = useRef<number[]>([]);
   // the movement loop's per-gate armed flags (see below), shared so a respawn can disarm the gate it lands on
   const armedRef = useRef<Map<TriggerGateId, boolean>>(new Map());
+  const talkCheckRef = useRef<() => void>(() => {});
   useEffect(() => () => actionTimers.current.forEach((t) => window.clearTimeout(t)), []);
   const live = useRef<LiveHero>({ x: start.x, y: start.y, facing: "north" });
   const [frame, setFrame] = useState<HeroFrame>({ ...live.current, moving: false, now: 0 });
   const [fade, setFade] = useState<{ opacity: number; ms: number }>({ opacity: arrive ? 0 : 1, ms: 0 });
   const keysDown = useRef<Set<string>>(new Set());
   // the latest gate props, read by the long-lived movement loop below without re-subscribing it on every render
-  const gateProps = useRef({ gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact });
-  gateProps.current = { gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact };
+  const gateProps = useRef({ gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange });
+  gateProps.current = { gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange };
 
   useEffect(() => {
     void preloadSpriteFrames([
@@ -286,6 +294,7 @@ export default function GloriaHeroSprite({
         }
         setAction(null);
         locked.current = false;
+        talkCheckRef.current();
         setFrame({ ...live.current, moving: false, now: performance.now() });
         setFade({ opacity: 1, ms });
       }, ms));
@@ -347,6 +356,20 @@ export default function GloriaHeroSprite({
     };
     const bossRadiusPx = Math.min(landWidth, landHeight) * BOSS_RADIUS_FRAC;
     let dangerInside = bossDist() <= bossRadiusPx;
+    // The guide: same transition-only check, reported both ways (near / not near any more).
+    const talkDist = () => {
+      const { talkZone: z } = gateProps.current;
+      if (!z) return Infinity;
+      return Math.hypot(((p.x - z.x) / 100) * landWidth, ((p.y - z.y) / 100) * landHeight);
+    };
+    let talkNear = talkDist() <= TALK_RADIUS_PX;
+    if (talkNear) gateProps.current.onTalkChange?.(true);
+    const checkTalk = () => {
+      const near = talkDist() <= TALK_RADIUS_PX;
+      if (near !== talkNear) gateProps.current.onTalkChange?.(near);
+      talkNear = near;
+    };
+    talkCheckRef.current = checkTalk; // also run after a teleport (gate spawn, respawn), not only while walking
     const checkBoss = () => {
       const inside = bossDist() <= bossRadiusPx;
       if (inside && !dangerInside) {
@@ -412,6 +435,7 @@ export default function GloriaHeroSprite({
             }
             setFrame({ ...p, moving: false, now: performance.now() });
             setFade({ opacity: 1, ms });
+            checkTalk();
             reach?.("entry");
             later(settle, ms);
           }, ms);
@@ -459,6 +483,7 @@ export default function GloriaHeroSprite({
       p.x = next.x;
       p.y = next.y;
       checkBoss();
+      checkTalk();
       if (locked.current) {
         // the boss's touch just froze the hero: stand still from this very frame
         setFrame({ ...p, moving: false, now });

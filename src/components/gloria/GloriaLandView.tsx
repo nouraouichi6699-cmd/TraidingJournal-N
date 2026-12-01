@@ -26,6 +26,7 @@ import { ZONE_ICON, type MapZone } from "./gloriaZones";
 import { getLandScene, getZoneLand, type LandGateId, type LandSceneId } from "./gloriaLands";
 import type { TriggerGateId } from "./gloriaGateTriggers";
 import GloriaLandCanvas from "./GloriaLandCanvas";
+import { guideLines } from "./gloriaGuideText";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import GloriaMiniMap from "./GloriaMiniMap";
 import type { GuideTab } from "./GloriaGuidePanel";
@@ -120,6 +121,7 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
             character={character}
             bossHealth={mz.bossHealth}
             bossName={mz.zone ? (lang === "ar" ? mz.zone.bossNameAr : mz.zone.bossName) : undefined}
+            guideLines={guideLines(mz, lang)}
           />
         </div>
       ) : (

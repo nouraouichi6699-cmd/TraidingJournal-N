@@ -98,6 +98,9 @@ const SHEETS: Partial<Record<LandSprite["type"], SpriteSheet>> = {
   // east walk only; west is mirrored from it via pick()'s MIRROR fallback
   "throne-guard": { idle: idleFrames("throne-guard"), animations: { walk: { east: numbered("/sprites/throne-guard/walk-e", 8) } } },
   // idle rotations plus a south-only 4-frame breathing loop (64x64, centred on the 48px core)
+  // the guide: 8 idle rotations and a south-only 9-frame talk loop (84x84, centred on his 64px core). GloriaLandCanvas
+  // draws him itself (idle, or talking while the hero is near), not as an ambient sprite.
+  sage: { idle: idleFrames("sage"), animations: { talk: { south: numbered("/sprites/sage/talk", 9) } } },
   "blind-prisoner": { idle: idleFrames("blind-prisoner"), animations: { breathe: { south: numbered("/sprites/blind-prisoner/breathe", 4) } } },
 };
 

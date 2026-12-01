@@ -118,7 +118,8 @@ export interface MapZone {
   visual: ZoneVisual;
   zone: GloriaZone | null;
   state: ZoneMapState;
-  challenges: { challenge: GloriaChallenge; progress: GloriaQuestProgress | null; status: GloriaQuestStatus }[];
+  /** `live` is the challenge's granular 0-100 progress from this session's last evaluation (null until then). */
+  challenges: { challenge: GloriaChallenge; progress: GloriaQuestProgress | null; status: GloriaQuestStatus; live: number | null }[];
   done: number;
   total: number;
   /** Every regular challenge is done and the boss is waiting to be fought. */
@@ -164,7 +165,7 @@ export function buildMapZones(
           .sort((a, b) => Number(a.isBossChallenge) - Number(b.isBossChallenge) || a.id.localeCompare(b.id, undefined, { numeric: true }))
           .map((challenge) => {
             const p = progressOf.get(challenge.id) ?? null;
-            return { challenge, progress: p, status: (p?.status ?? "locked") as GloriaQuestStatus };
+            return { challenge, progress: p, status: (p?.status ?? "locked") as GloriaQuestStatus, live: liveProgress[challenge.id] ?? null };
           })
       : [];
 

@@ -120,7 +120,8 @@ export interface LandSprite {
     | "drakemar-dog"
     | "frost-prisoner"
     | "throne-guard"
-    | "blind-prisoner";
+    | "blind-prisoner"
+    | "sage";
   x: number;
   y: number;
   /** Size multiplier: 1 draws one sprite pixel per painting pixel. */
@@ -129,7 +130,7 @@ export interface LandSprite {
   coreSize?: number;
   /** Facing while idle (and of the animation, when the sheet has it in that direction). */
   direction: SpriteDirection;
-  animation?: "idle" | "walk" | "rear" | "breathe";
+  animation?: "idle" | "walk" | "rear" | "breathe" | "talk";
   /** Milliseconds per animation frame (default 150). */
   frameDuration?: number;
   /** Makes `animation` intermittent: the minimum wait between plays, in ms. */
@@ -333,7 +334,16 @@ const VERDANTIA_AMBIENCE: LandAmbience = {
 };
 
 /** Standing on the painted figures they bring to life (feet positions on the 1248x832 painting). */
+/**
+ * The wise old sage, the player's guide: one in every land, standing near where the hero first arrives (beside the
+ * start, off the way in) so he's always met first. Walking up to him makes him talk (GloriaLandCanvas: the "talk"
+ * loop and a speech bubble). His frames are drawn on a 64px canvas with a smaller figure inside it than the 48px
+ * characters, so he's scaled to stand the same height as the zones' other people.
+ */
+const sage = (x: number, y: number, direction: SpriteDirection): LandSprite => ({ id: "sage", type: "sage", x, y, scale: 1.25, coreSize: 64, direction });
+
 const VERDANTIA_SPRITES: LandSprite[] = [
+  sage(52.3, 86.5, "south-west"),
   // reaper patrolling the dirt yard beside the stable, bordering the wheat field, from the stable's fence corner
   // down the field-edge path toward the thatched house (292, 350 -> 308, 350 -> 308, 500 -> 292, 500)
   {
@@ -610,6 +620,7 @@ function buildSolmara(): LandDefinition {
     // a trader and a veiled woman by the west market stalls, another pair by the east tents, all on open sand clear of
     // the pond (NPCs are solid: see spriteObstacles)
     sprites: [
+      sage(58.9, 95, "south-west"),
       { id: "boss-solmara", type: "boss-solmara", x: 51, y: 40, scale: 1.5, coreSize: 48, direction: "south" },
       { id: "solmara-trader-1", type: "solmara-trader", x: 25.6, y: 54.5, scale: 1.4, coreSize: 48, direction: "south" },
       { id: "solmara-trader-2", type: "solmara-trader", x: 75.3, y: 60, scale: 1.4, coreSize: 48, direction: "south-west" },
@@ -808,6 +819,7 @@ function buildHeartlands(): LandDefinition {
     // a fisherman at each bridge over the river: on the west bridge's deck (painting ~195, 454; the deck is wide enough
     // to pass him), and at the foot of the east bridge (~883, 660), beside its one-lane walkway rather than on it. The city guard art hasn't arrived yet -- added once it has.
     sprites: [
+      sage(58.6, 59.5, "south-west"),
       { id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" },
       { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 19, y: 44.3, scale: 1.4, coreSize: 48, direction: "south" },
       { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 86.3, y: 64.5, scale: 1.4, coreSize: 48, direction: "north-east" },
@@ -911,7 +923,7 @@ function buildAurelia(): LandDefinition {
       // the paved ground in front of the steps (painting y ~632, steps end ~600, door opening ~340-520), never on the door.
       { id: "entry", x: 50, y: 76, label: { ar: "مدخل المعبد", en: "Temple Entrance" }, to: { scene: "interior" } },
     ],
-    sprites: [],
+    sprites: [sage(59, 86, "south-west")],
     ambience: {
       birds: [
         { y: 8, duration: 13, delay: 0, dir: 1 },
@@ -1042,6 +1054,7 @@ function buildDrakemar(): LandDefinition {
     // the castle guards and the black guard dogs stand watch at the top of the stairs, flanking the fort gate (entry
     // trigger 50.5, 58.5) on either side of the path rather than blocking it
     sprites: [
+      sage(44, 74, "south-east"),
       { id: "drakemar-guard-1", type: "drakemar-guard", x: 46.9, y: 56.5, scale: 1.4, coreSize: 48, direction: "south-east" },
       { id: "drakemar-guard-2", type: "drakemar-guard", x: 53.5, y: 56.5, scale: 1.4, coreSize: 48, direction: "south-west" },
       { id: "drakemar-dog-1", type: "drakemar-dog", x: 44.3, y: 58, scale: 1.12, coreSize: 48, direction: "south-east" },
@@ -1145,7 +1158,7 @@ function buildFrostfell(): LandDefinition {
       // trigger sits at the foot of the stairs (painting ~849, 458), clear of the archway whose base is ~y 390.
       { id: "entry", x: 68, y: 55, label: { ar: "مدخل المعبد الذهبي", en: "Golden Temple Gate" }, to: { scene: "interior" } },
     ],
-    sprites: [],
+    sprites: [sage(53, 86, "south-east")],
     obstacles: FROSTFELL_EXTERIOR_OBSTACLES,
     ambience: {
       birds: [{ y: 4, duration: 10, delay: 2, dir: 1 }],
@@ -1251,7 +1264,7 @@ function buildThroneOfGloria(): LandDefinition {
       // the steps themselves, with open snow above it to step clear of the zone and re-arm.
       { id: "entry", x: 50, y: 84, label: { ar: "البوابة السحرية", en: "Magic Portal" }, to: { scene: "interior" } },
     ],
-    sprites: [],
+    sprites: [sage(59, 90, "south-west")],
     obstacles: THRONE_EXTERIOR_OBSTACLES,
     ambience: { snow: { count: 28 } },
     scenes: {
