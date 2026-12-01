@@ -119,7 +119,8 @@ export interface LandSprite {
     | "drakemar-guard"
     | "drakemar-dog"
     | "frostfell-prisoner"
-    | "throne-guard";
+    | "throne-guard"
+    | "throne-prisoner";
   x: number;
   y: number;
   /** Size multiplier: 1 draws one sprite pixel per painting pixel. */
@@ -128,7 +129,7 @@ export interface LandSprite {
   coreSize?: number;
   /** Facing while idle (and of the animation, when the sheet has it in that direction). */
   direction: SpriteDirection;
-  animation?: "idle" | "walk" | "rear";
+  animation?: "idle" | "walk" | "rear" | "breathe";
   /** Milliseconds per animation frame (default 150). */
   frameDuration?: number;
   /** Makes `animation` intermittent: the minimum wait between plays, in ms. */
@@ -1238,6 +1239,10 @@ function buildThroneOfGloria(): LandDefinition {
           { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
           { id: "throne-guard-1", type: "throne-guard", x: 20, y: 55, scale: 1, coreSize: 48, direction: "south" },
           { id: "throne-guard-2", type: "throne-guard", x: 80, y: 55, scale: 1, coreSize: 48, direction: "south" },
+          // a blindfolded, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
+          // painting x ~400-627), breathing in place
+          { id: "throne-prisoner-1", type: "throne-prisoner", x: 42, y: 60, scale: 1, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
+          { id: "throne-prisoner-2", type: "throne-prisoner", x: 58, y: 60, scale: 1, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
         ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,

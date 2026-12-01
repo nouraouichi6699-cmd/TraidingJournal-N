@@ -95,6 +95,8 @@ const SHEETS: Partial<Record<LandSprite["type"], SpriteSheet>> = {
   "drakemar-dog": { idle: idleFrames("drakemar-dog"), animations: {} },
   "frostfell-prisoner": { idle: idleFrames("frostfell-prisoner"), animations: {} },
   "throne-guard": { idle: idleFrames("throne-guard"), animations: {} },
+  // idle rotations plus a south-only 4-frame breathing loop (64x64, centred on the 48px core)
+  "throne-prisoner": { idle: idleFrames("throne-prisoner"), animations: { breathe: { south: numbered("/sprites/throne-prisoner/breathe", 4) } } },
 };
 
 /** A direction's frames from a per-direction table: as is, mirrored from the opposite side, or (with

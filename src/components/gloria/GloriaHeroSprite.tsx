@@ -22,129 +22,29 @@ import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import type { LandObstacle, LandSceneId, SceneTransition, SpriteDirection } from "./gloriaLands";
 import { GATE_REARM_FACTOR, inGateZone, type TriggerGateId } from "./gloriaGateTriggers";
 
-/** The hero's Warrior sheet (public/sprites/warrior/): eight 48x48 idle rotations and east/north/south walk loops
- *  of 8 64x64 frames each (same frameDuration for all), so west mirrors east and the diagonals fall back to the
- *  north/south loops in planWalkTable (flipped for the west-leaning ones). The walk frames are the same art at the same pixel
- *  scale, just on a larger canvas (8px of air each side of the 48px core): GloriaSprite centres every frame on the
- *  same 48px core box (coreSize below), so idle and walk neither change size nor shift when the hero starts or
- *  stops. Don't give the walk frames their own coreSize. */
-const WARRIOR_SHEET: SpriteSheet = {
-  idle: idleFrames("warrior"),
+/** A hero sheet (public/sprites/<id>/): eight 48x48 idle rotations and east/north/south walk loops of 8 frames each,
+ *  so west mirrors east and the diagonals fall back to the north/south loops in planWalkTable (flipped for the
+ *  west-leaning ones). The walk frames are the same art at the same pixel scale, just on a larger canvas (60-68px,
+ *  depending on the class and direction): GloriaSprite sizes frames by natural width and centres every frame on the
+ *  same 48px core box, so idle and walk neither change size nor shift when the hero starts or stops. Don't give the
+ *  walk frames their own coreSize. Mage's and Rogue's walk frames are a slightly more teal design than their idles
+ *  -- accepted as generated. The attack / death frames next to them are not read here (nothing plays them yet). */
+const heroSheet = (id: GloriaCharacterId): SpriteSheet => ({
+  idle: idleFrames(id),
   animations: {
     walk: {
-      east: numbered("/sprites/warrior/walk-e", 8),
-      north: numbered("/sprites/warrior/walk-n", 8),
-      south: numbered("/sprites/warrior/walk-s", 8),
+      east: numbered(`/sprites/${id}/walk-e`, 8),
+      north: numbered(`/sprites/${id}/walk-n`, 8),
+      south: numbered(`/sprites/${id}/walk-s`, 8),
     },
   },
-};
-
-/** The Savage sheet (public/sprites/savage/): same layout and sizes as Warrior's, but only the north walk exists so
- *  far. Every other walk direction is simply absent, and planWalkTable then gives it no `walk`, so the hero shows
- *  that facing's idle pose with the step bob (see the render below) rather than a blank or a crash. Add
- *  `south` / `west` entries here as those frames are generated; east mirrors west automatically. */
-const SAVAGE_SHEET: SpriteSheet = {
-  idle: idleFrames("savage"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/savage/walk-n", 8),
-    },
-  },
-};
-
-/** The Rogue sheet (public/sprites/rogue/): north walk only so far, like Savage (other directions fall back to the
- *  idle pose with the step bob). The walk frames are 60x60 rather than 64x64 and are drawn in a different (blue-cloak)
- *  design than the dark-hooded idles -- both accepted as generated. GloriaSprite sizes frames by natural width and
- *  centres them on the 48px core, so the 60px canvas needs no special handling. */
-const ROGUE_SHEET: SpriteSheet = {
-  idle: idleFrames("rogue"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/rogue/walk-n", 8),
-    },
-  },
-};
-
-/** The Tank sheet (public/sprites/tank/): eight idle rotations and a north walk loop (8 frames), like Savage and Rogue.
- *  planWalkTable gives the walk to north, and north-east / north-west (north's frames, flipped for north-west); every
- *  other facing shows this sheet's OWN idle pose with the step bob. */
-const TANK_SHEET: SpriteSheet = {
-  idle: idleFrames("tank"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/tank/walk-n", 8),
-    },
-  },
-};
-
-/** The Sniper sheet (public/sprites/sniper/): eight idles and a north walk, same shape as Tank's. */
-const SNIPER_SHEET: SpriteSheet = {
-  idle: idleFrames("sniper"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/sniper/walk-n", 8),
-    },
-  },
-};
-
-/** The Elf sheet (public/sprites/elf/): eight idles and a north walk, same shape as Tank's. */
-const ELF_SHEET: SpriteSheet = {
-  idle: idleFrames("elf"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/elf/walk-n", 8),
-    },
-  },
-};
-
-/** The Mage sheet (public/sprites/mage/): eight idles and a SOUTH walk (walk-s), unlike the others. planWalkTable gives
- *  the walk to south, and south-east / south-west (south's frames, flipped for south-west); north, east, west and the
- *  north diagonals show this sheet's own idle pose with the step bob. */
-const MAGE_SHEET: SpriteSheet = {
-  idle: idleFrames("mage"),
-  animations: {
-    walk: {
-      south: numbered("/sprites/mage/walk-s", 8),
-    },
-  },
-};
-
-/** The Assassin sheet (public/sprites/assassin/): eight idles and a north walk, same shape as Tank's. */
-const ASSASSIN_SHEET: SpriteSheet = {
-  idle: idleFrames("assassin"),
-  animations: {
-    walk: {
-      north: numbered("/sprites/assassin/walk-n", 8),
-    },
-  },
-};
-
-/** The Healer sheet (public/sprites/healer/): eight idles and east/north/south walk loops (8 frames each) -- the
- *  fullest walk coverage after Warrior's. West mirrors from east automatically. */
-const HEALER_SHEET: SpriteSheet = {
-  idle: idleFrames("healer"),
-  animations: {
-    walk: {
-      east: numbered("/sprites/healer/walk-e", 8),
-      north: numbered("/sprites/healer/walk-n", 8),
-      south: numbered("/sprites/healer/walk-s", 8),
-    },
-  },
-};
+});
 
 /** The player classes that have a hero sheet, keyed by GloriaCharacterId. A class with no sheet yet (and a player
  *  with no class at all) plays as the Warrior. Exported so the sheet test can check every entry. */
-export const HERO_SHEETS: Partial<Record<GloriaCharacterId, SpriteSheet>> = {
-  warrior: WARRIOR_SHEET,
-  savage: SAVAGE_SHEET,
-  rogue: ROGUE_SHEET,
-  tank: TANK_SHEET,
-  sniper: SNIPER_SHEET,
-  elf: ELF_SHEET,
-  mage: MAGE_SHEET,
-  assassin: ASSASSIN_SHEET,
-  healer: HEALER_SHEET,
-};
+export const HERO_SHEETS: Partial<Record<GloriaCharacterId, SpriteSheet>> = Object.fromEntries(
+  (["warrior", "savage", "rogue", "tank", "sniper", "elf", "mage", "assassin", "healer"] as const).map((id) => [id, heroSheet(id)]),
+);
 
 interface HeroLook {
   /** one table covers both looks per facing: `.idle` doesn't depend on the animation key, only `.walk` does */
@@ -165,7 +65,7 @@ function buildLook(sheet: SpriteSheet): HeroLook {
 const HERO_LOOKS: Partial<Record<GloriaCharacterId, HeroLook>> = Object.fromEntries(
   Object.entries(HERO_SHEETS).map(([id, sheet]) => [id, buildLook(sheet)]),
 );
-const DEFAULT_HERO_LOOK = buildLook(WARRIOR_SHEET);
+const DEFAULT_HERO_LOOK = HERO_LOOKS.warrior!;
 
 const heroLookFor = (character?: GloriaCharacterId | null): HeroLook =>
   (character && HERO_LOOKS[character]) || DEFAULT_HERO_LOOK;
