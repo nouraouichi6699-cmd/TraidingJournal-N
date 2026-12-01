@@ -1237,22 +1237,23 @@ function buildThroneOfGloria(): LandDefinition {
           { id: "exit", x: 50, y: 19, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the frozen king boss (final boss), standing in the battle arena just south of the boss gate marker (50, 27)
-        // the frozen king boss, with the royal guard pacing the open stone floor just above the side arches (painting
-        // ~282-333 and ~691-742 px across at y ~461), clear of the pillars, pedestals, alcove furniture and the arches
+        // the frozen king boss, his royal guard at the foot of the hall and his prisoners at the top of his stair
         sprites: [
           { id: "boss-throne", type: "boss-throne", x: 50, y: 33, scale: 1.5, coreSize: 48, direction: "south" },
+          // the royal guards pace either side of the carpet at the foot of the hall, by the entrance, between it and the
+          // bottom torch pedestals (open floor x ~37-63% there)
           {
-            id: "throne-guard-1", type: "throne-guard", x: 30, y: 45, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
-            patrol: [{ x: 27.5, y: 45 }, { x: 32.5, y: 45 }], pathMode: "pingpong",
+            id: "throne-guard-1", type: "throne-guard", x: 41, y: 93, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            patrol: [{ x: 39, y: 93 }, { x: 43, y: 93 }], pathMode: "pingpong",
           },
           {
-            id: "throne-guard-2", type: "throne-guard", x: 70, y: 45, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
-            patrol: [{ x: 67.5, y: 45 }, { x: 72.5, y: 45 }], pathMode: "pingpong",
+            id: "throne-guard-2", type: "throne-guard", x: 59, y: 93, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
+            patrol: [{ x: 57, y: 93 }, { x: 61, y: 93 }], pathMode: "pingpong",
           },
-          // a frost-bound, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
-          // painting x ~400-627)
-          { id: "frost-prisoner-1", type: "frost-prisoner", x: 42, y: 60, scale: 1.4, coreSize: 48, direction: "south" },
-          { id: "frost-prisoner-2", type: "frost-prisoner", x: 58, y: 60, scale: 1.4, coreSize: 48, direction: "south" },
+          // a frost-bound, chained prisoner at each edge of the stair's top step, before the king; the stair is only
+          // x ~45.5-54.5% wide there, so they keep to its edges and leave the middle open to the exit gate (50, 19)
+          { id: "frost-prisoner-1", type: "frost-prisoner", x: 46.8, y: 21, scale: 1.4, coreSize: 48, direction: "south" },
+          { id: "frost-prisoner-2", type: "frost-prisoner", x: 53.2, y: 21, scale: 1.4, coreSize: 48, direction: "south" },
         ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,
