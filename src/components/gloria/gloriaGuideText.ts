@@ -49,7 +49,7 @@ const TEXT = {
 export function guideLines(mz: MapZone, lang: Lang, chestWaiting = false): string[] {
   const { zone, visual } = mz;
   const t = (k: keyof typeof TEXT, vars: Record<string, string | number> = {}) => fill(TEXT[k][lang], vars);
-  const boss = zone ? (lang === "ar" ? zone.bossNameAr : zone.bossName) : "";
+  const boss = visual.boss[lang];
   const lines = [t("greet", { zone: visual.name[lang] })];
 
   if (mz.bossDefeated) {

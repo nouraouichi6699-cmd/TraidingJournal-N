@@ -241,7 +241,9 @@ function ChallengesTab({ mz, lang }: { mz: MapZone; lang: Lang }) {
       {/* progress summary */}
       <div className="mb-4 rounded-xl border border-amber-500/15 bg-black/25 p-3">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-bold text-amber-100">{visual.name[lang]}</span>
+          <span className="truncate text-sm font-bold text-amber-100">
+            {visual.name[lang]} <span className="text-xs font-semibold text-amber-200/60">· {visual.epithet[lang]}</span>
+          </span>
           <span className="shrink-0 text-xs text-amber-200/70">
             <span dir="ltr" className="font-mono font-bold tabular-nums text-amber-200">
               {mz.done}/{mz.total}

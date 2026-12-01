@@ -40,7 +40,7 @@ export function zoneDetail(mz: MapZone, lang: Lang) {
   return {
     regular: mz.challenges.filter((c) => !c.challenge.isBossChallenge),
     boss: mz.challenges.find((c) => c.challenge.isBossChallenge) ?? null,
-    bossName: zone ? (ar ? zone.bossNameAr || zone.bossName : zone.bossName) : null,
+    bossName: visual.boss[lang],
     text: (en: string, arText: string) => challengeText(ar ? arText || en : en, zone, visual, lang),
     zoneFill: `linear-gradient(90deg, ${visual.color}, ${visual.accent})`,
   };

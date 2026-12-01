@@ -166,7 +166,7 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
             bossDefeated={mz.bossDefeated}
             character={character}
             bossHealth={mz.bossHealth}
-            bossName={mz.zone ? (lang === "ar" ? mz.zone.bossNameAr : mz.zone.bossName) : undefined}
+            bossName={visual.boss[lang]}
             guideLines={guideLines(mz, lang, mz.bossDefeated && !!badge && !chestOpened)}
             chest={mz.bossDefeated && badge ? { opened: chestOpened, onOpen: openChest } : undefined}
           />
@@ -207,6 +207,7 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
       <div className="pointer-events-none absolute left-1/2 top-3 flex max-w-[50%] -translate-x-1/2 items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1.5 text-sm font-bold text-amber-100 backdrop-blur-sm">
         <span aria-hidden>{icon}</span>
         <span className="truncate">{visual.name[lang]}</span>
+        <span className="hidden truncate text-xs font-semibold text-amber-200/70 sm:inline">· {visual.epithet[lang]}</span>
       </div>
 
       {toast && (

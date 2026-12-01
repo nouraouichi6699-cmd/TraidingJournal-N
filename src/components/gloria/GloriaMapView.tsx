@@ -25,8 +25,8 @@ const ROAD_CTRL: [number, number][] = [
   [150, 680],   // 2→3: Verdantia → Aurelia (sweeps far left)
   [160, 360],   // 3→4: Aurelia → Heartlands (arcs through left coast)
   [620, 340],   // 4→5: Heartlands → Drakemar (bows far right)
-  [520, 240],   // 5→6: Drakemar → Frostfell (long diagonal)
-  [350, 130],   // 6→7: Frostfell → Throne
+  [520, 240],   // 5→6: Drakemar → Embergold (long diagonal)
+  [350, 130],   // 6→7: Embergold → Throne
 ];
 
 function Road({ from, to, ctrl, target, source }: { from: [number, number]; to: [number, number]; ctrl: [number, number]; target: ZoneMapState; source: ZoneMapState }) {

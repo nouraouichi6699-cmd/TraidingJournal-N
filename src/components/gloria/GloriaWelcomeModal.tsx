@@ -75,9 +75,10 @@ export default function GloriaWelcomeModal({ zone, lang, onClose }: Props) {
           >
             {ZONE_ICON[zone.theme]}
           </div>
-          <h2 id={titleId} className="mb-2 text-xl font-bold text-amber-100">
+          <h2 id={titleId} className="text-xl font-bold text-amber-100">
             {zone.name[lang]}
           </h2>
+          <p className="mb-2 text-sm font-semibold text-amber-300/80">{zone.epithet[lang]}</p>
           <p id={textId} className="mb-5 text-sm leading-relaxed text-stone-300">
             {zoneFlavorText(zone, lang)}
           </p>

@@ -14,6 +14,11 @@ export interface ZoneVisual {
   order: number;
   theme: ZoneTheme;
   name: Record<Lang, string>;
+  /** The land's title after its name ("Oasis of Habits"): what it teaches. */
+  epithet: Record<Lang, string>;
+  /** The zone boss's name as the land shows it (matching its art), used everywhere instead of the DB seed's
+   *  gloria_zones.boss_name, which predates the art. */
+  boss: Record<Lang, string>;
   blurb: Record<Lang, string>;
   /** Welcome text shown when the player steps onto the land's entry gate; zoneFlavorText falls back to the blurb. */
   flavorText?: Record<Lang, string>;
@@ -26,11 +31,14 @@ export interface ZoneVisual {
 
 // Zone positions are mapped to the 832×1248 portrait world-map image (`/gloria-map.jpg`).
 // The journey goes bottom-to-top: Solmara (warm coast) → Verdantia (green towers) → Aurelia (golden temple)
-// → Heartlands (central castle) → Drakemar (dark rocky village) → Frostfell (snowy mountains) → Throne (top).
+// → Heartlands (river harbour city) → Drakemar (island fortress) → Embergold (molten gold temple) → Throne (top).
+// Each land's name and boss match its painting, and its epithet names the trading lesson its challenges teach.
 export const ZONE_VISUALS: ZoneVisual[] = [
   {
     order: 1, theme: "oasis", node: { x: 416, y: 1060 }, color: "#4ade80", accent: "#38bdf8",
     name: { en: "Solmara", ar: "سولمارا", fr: "Solmara" },
+    epithet: { en: "Oasis of Habits", ar: "واحة العادات", fr: "Oasis des habitudes" },
+    boss: { en: "The Masked Nomad", ar: "البدوي المقنّع", fr: "Le Nomade masqué" },
     blurb: {
       en: "Every legend starts by the water. Build the habits that keep a trader alive.",
       ar: "كل أسطورة تبدأ عند الماء. ابنِ العادات التي تُبقي المتداول على قيد الحياة.",
@@ -40,29 +48,35 @@ export const ZONE_VISUALS: ZoneVisual[] = [
   {
     order: 2, theme: "forest", node: { x: 365, y: 755 }, color: "#15803d", accent: "#166534",
     name: { en: "Verdantia", ar: "فيردانتيا", fr: "Verdantia" },
+    epithet: { en: "Village of Hesitation", ar: "قرية التردّد", fr: "Village de l'hésitation" },
+    boss: { en: "The Thorn Warden", ar: "حارس الأشواك", fr: "Le Gardien des ronces" },
     blurb: {
-      en: "The trees grow close and the path is easy to lose. Only the plan leads out.",
-      ar: "الأشجار متلاصقة والطريق سهل الضياع. وحدها الخطة تقودك إلى الخارج.",
-      fr: "Les arbres sont serrés et le chemin se perd vite. Seul le plan mène à la sortie.",
+      en: "Fear grows like thorns around a hesitant hand. Set your stop and take the trade.",
+      ar: "الخوف ينمو كالأشواك حول اليد المترددة. ضع وقف خسارتك وادخل الصفقة.",
+      fr: "La peur pousse comme des ronces autour d'une main hésitante. Placez votre stop et prenez le trade.",
     },
     flavorText: {
-      en: "Welcome to Verdantia, the fertile heartland. Master the discipline of consistent trading, like farmers who harvest only when the crop is ripe.",
-      ar: "مرحباً بك في فيردانتيا، الأرض الخصبة. أتقن انضباط التداول المستمر، كالفلاحين الذين يحصدون فقط عندما ينضج المحصول.",
-      fr: "Bienvenue à Verdantia, le cœur fertile du royaume. Maîtrisez la discipline d'un trading régulier, comme les fermiers qui ne récoltent que lorsque la moisson est mûre.",
+      en: "Welcome to Verdantia. The farmers here plant without fear and harvest when the crop is ripe: face the chart, set your stop, and act on your plan.",
+      ar: "مرحباً بك في فيردانتيا. هنا يزرع الفلاحون بلا خوف ويحصدون عندما ينضج المحصول: واجه الرسم البياني، ضع وقف خسارتك، ونفّذ خطتك.",
+      fr: "Bienvenue à Verdantia. Ici, les fermiers sèment sans peur et récoltent quand la moisson est mûre : affrontez le graphique, placez votre stop et suivez votre plan.",
     },
   },
   {
     order: 3, theme: "mountain", node: { x: 62, y: 460 }, color: "#78716c", accent: "#f5f5f4",
     name: { en: "Aurelia", ar: "أوريليا", fr: "Aurelia" },
+    epithet: { en: "Temple of Discipline", ar: "معبد الانضباط", fr: "Temple de la discipline" },
+    boss: { en: "The Undying Pharaoh", ar: "الفرعون الخالد", fr: "Le Pharaon éternel" },
     blurb: {
-      en: "From the summit every chart looks clearer. The climb is paid for in data.",
-      ar: "من القمة يبدو كل رسم بياني أوضح. ثمن الصعود يُدفع بالبيانات.",
-      fr: "Du sommet, chaque graphique est plus clair. L'ascension se paie en données.",
+      en: "The old kings ruled by law, not mood. Plan every trade and never trade for revenge.",
+      ar: "حكم الملوك القدامى بالقانون لا بالمزاج. خطّط لكل صفقة ولا تتداول انتقاماً أبداً.",
+      fr: "Les anciens rois régnaient par la loi, pas par l'humeur. Planifiez chaque trade, jamais par vengeance.",
     },
   },
   {
     order: 4, theme: "sea", node: { x: 400, y: 365 }, color: "#0ea5e9", accent: "#06b6d4",
     name: { en: "Heartlands", ar: "هارتلاندز", fr: "Heartlands" },
+    epithet: { en: "Harbor of Risk", ar: "ميناء المخاطرة", fr: "Port du risque" },
+    boss: { en: "The Drowned Captain", ar: "القبطان الغريق", fr: "Le Capitaine noyé" },
     blurb: {
       en: "Calm water hides deep currents. Size every voyage so one storm can't sink you.",
       ar: "المياه الهادئة تخفي تيارات عميقة. اضبط حجم كل رحلة كي لا تُغرقك عاصفة واحدة.",
@@ -72,15 +86,19 @@ export const ZONE_VISUALS: ZoneVisual[] = [
   {
     order: 5, theme: "castle", node: { x: 735, y: 395 }, color: "#a8a29e", accent: "#eab308",
     name: { en: "Drakemar", ar: "دريكمار", fr: "Drakemar" },
+    epithet: { en: "Fortress of Storms", ar: "قلعة العاصفة", fr: "Forteresse des tempêtes" },
+    boss: { en: "The Black Storm Knight", ar: "فارس العاصفة الأسود", fr: "Le Chevalier noir de la tempête" },
     blurb: {
-      en: "Walls are built one stone at a time. Here an edge becomes a system.",
-      ar: "الأسوار تُبنى حجراً بعد حجر. هنا تتحول الميزة إلى نظام.",
-      fr: "Les murs se bâtissent pierre après pierre. Ici, un avantage devient un système.",
+      en: "Storms break on these walls every day. Stand firm through the news and keep your equity steady.",
+      ar: "العواصف تتكسّر على هذه الأسوار كل يوم. اثبت أمام الأخبار وحافظ على استقرار رصيدك.",
+      fr: "Chaque jour, les tempêtes se brisent sur ces murs. Tenez bon face aux news et gardez un capital stable.",
     },
   },
   {
     order: 6, theme: "volcano", node: { x: 640, y: 150 }, color: "#ef4444", accent: "#f97316",
-    name: { en: "Frostfell", ar: "فروستفيل", fr: "Frostfell" },
+    name: { en: "Embergold", ar: "إمبرغولد", fr: "Embergold" },
+    epithet: { en: "Temple of Greed", ar: "معبد الطمع", fr: "Temple de l'avidité" },
+    boss: { en: "The Golden Guardian", ar: "الحارس الذهبي", fr: "Le Gardien doré" },
     blurb: {
       en: "Greed burns hotter than lava. Keep your head where the ground itself is on fire.",
       ar: "الطمع يحرق أكثر من الحمم. حافظ على هدوئك حيث تشتعل الأرض نفسها.",
@@ -90,6 +108,8 @@ export const ZONE_VISUALS: ZoneVisual[] = [
   {
     order: 7, theme: "throne", node: { x: 416, y: 110 }, color: "#eab308", accent: "#fef08a",
     name: { en: "Throne of Gloria", ar: "عرش غلوريا", fr: "Trône de Gloria" },
+    epithet: { en: "Hall of Mastery", ar: "قاعة الاحتراف", fr: "Salle de la maîtrise" },
+    boss: { en: "The Frozen King", ar: "الملك المتجمّد", fr: "Le Roi gelé" },
     blurb: {
       en: "Edge, risk and emotion in perfect balance. Few have ever sat here.",
       ar: "الميزة والمخاطرة والعاطفة في توازن تام. قلة فقط جلسوا هنا.",
@@ -193,9 +213,22 @@ export function buildMapZones(
   });
 }
 
-/** Challenge copy names its zone by the DB seed's name; swap that for the map's name so the panel reads consistently. */
+/**
+ * Challenge copy names its zone and boss by the DB seed's names ("Clear every challenge in the Forest of Habits",
+ * "Defeat the Impulse Wolf"), which predate the lands' art; swap both for the map's own so every screen reads the
+ * same. Boss names are matched without their leading "The" so "Defeat the Impulse Wolf" works too.
+ */
 export function challengeText(text: string, zone: GloriaZone | null, visual: ZoneVisual, lang: Lang): string {
   if (!zone) return text;
-  const from = lang === "ar" ? zone.nameAr : zone.name;
-  return from ? text.split(from).join(visual.name[lang]) : text;
+  const ar = lang === "ar";
+  const bare = (s: string) => s.replace(/^(the|le|la)\s+/i, "");
+  const swaps: [string, string][] = [
+    [ar ? zone.nameAr : zone.name, visual.name[lang]],
+    // the seed text is English for "fr" too, so it keeps the English boss name (a French one would mix languages)
+    [ar ? zone.bossNameAr : bare(zone.bossName), ar ? visual.boss.ar : bare(visual.boss.en)],
+  ];
+  let out = text;
+  for (const [from, to] of swaps) if (from) out = out.split(from).join(to);
+  // "in the Solmara" reads wrong once the zone name is a proper name: drop the article the seed put before it
+  return lang === "ar" ? out : out.replace(new RegExp(`\\b(in|of|on) the ${visual.name[lang]}\\b`, "gi"), `$1 ${visual.name[lang]}`);
 }

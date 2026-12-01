@@ -100,6 +100,7 @@ function PanelBody({ mz, prev, lang, onClose, closeRef, t }: Props & { mz: MapZo
               {ar ? "المنطقة" : "Zone"} <span dir="ltr">{visual.order}</span>
             </div>
             <h2 className="font-heading text-xl font-bold leading-tight">{visual.name[lang]}</h2>
+            <p className="text-xs font-semibold text-muted">{visual.epithet[lang]}</p>
             <span
               className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ring-1 ${
                 state === "completed" ? "bg-amber-400/15 text-amber-400 ring-amber-400/30" : state === "active" ? "bg-emerald-400/15 text-emerald-400 ring-emerald-400/30" : "bg-white/5 text-muted ring-border"
