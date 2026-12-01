@@ -70,6 +70,10 @@ export function heroCombatFor(character?: GloriaCharacterId | null): HeroCombat 
   };
 }
 
+/** If the boss's blow never lands after the hero touched it (the boss went away mid-swing), the controls come back
+ *  after this long anyway. */
+const CONTACT_UNLOCK_MS = 2500;
+
 /** Milliseconds per attack / death frame: the same pace as the bosses' own strike and fall. */
 const ACTION_FRAME_MS = 90;
 
@@ -231,8 +235,12 @@ export default function GloriaHeroSprite({
   const combat = useMemo(() => heroCombatFor(character), [character]);
   // an attack or death playing in place; while it does, the arrow keys are ignored (locked, read by the loop below)
   const [action, setAction] = useState<HeroAction | null>(null);
+  const actionRef = useRef<HeroAction | null>(null);
+  actionRef.current = action;
   const locked = useRef(false);
   const actionTimers = useRef<number[]>([]);
+  // the movement loop's per-gate armed flags (see below), shared so a respawn can disarm the gate it lands on
+  const armedRef = useRef<Map<TriggerGateId, boolean>>(new Map());
   useEffect(() => () => actionTimers.current.forEach((t) => window.clearTimeout(t)), []);
   const live = useRef<LiveHero>({ x: start.x, y: start.y, facing: "north" });
   const [frame, setFrame] = useState<HeroFrame>({ ...live.current, moving: false, now: 0 });
@@ -271,6 +279,11 @@ export default function GloriaHeroSprite({
         live.current.x = respawn.x;
         live.current.y = respawn.y;
         live.current.facing = "north";
+        // landing on a gate's trigger (the start point often sits on the entry ring) must not fire it: it stays
+        // disarmed until the hero walks clear, same as arriving there in the first place
+        for (const g of gateProps.current.gates) {
+          if (inGateZone(live.current, g, { w: landWidth, h: landHeight })) armedRef.current.set(g.id, false);
+        }
         setAction(null);
         locked.current = false;
         setFrame({ ...live.current, moving: false, now: performance.now() });
@@ -321,6 +334,7 @@ export default function GloriaHeroSprite({
     const size = { w: landWidth, h: landHeight };
     const armed = new Map<TriggerGateId, boolean>();
     for (const g of gateProps.current.gates) armed.set(g.id, !inGateZone(p, g, size));
+    armedRef.current = armed; // the respawn (above) disarms whatever gate it lands the hero on
     // Boss contact: a plain radius check against gateProps.current.dangerZone, re-read every tick so the parent
     // can turn it on/off (armed only while the boss is actually idle and undefeated) without resubscribing this
     // effect. Distinct from gate zones: no fade/lock of its own -- onBossContact just starts the boss's attack,
@@ -335,7 +349,17 @@ export default function GloriaHeroSprite({
     let dangerInside = bossDist() <= bossRadiusPx;
     const checkBoss = () => {
       const inside = bossDist() <= bossRadiusPx;
-      if (inside && !dangerInside) gateProps.current.onBossContact?.();
+      if (inside && !dangerInside) {
+        // the boss strikes at once: the hero stops dead (keys dropped, controls locked) and falls when the blow
+        // lands -- the parent's `respawn` (die) unlocks it. A safety unlock covers a strike that never lands.
+        keysDown.current.clear();
+        locked.current = true;
+        setFrame({ ...p, moving: false, now: performance.now() });
+        actionTimers.current.push(window.setTimeout(() => {
+          if (locked.current && !actionRef.current) locked.current = false;
+        }, CONTACT_UNLOCK_MS));
+        gateProps.current.onBossContact?.();
+      }
       dangerInside = inside;
     };
 
@@ -435,6 +459,12 @@ export default function GloriaHeroSprite({
       p.x = next.x;
       p.y = next.y;
       checkBoss();
+      if (locked.current) {
+        // the boss's touch just froze the hero: stand still from this very frame
+        setFrame({ ...p, moving: false, now });
+        running = false;
+        return;
+      }
       if (checkGates()) {
         setFrame({ ...p, moving: false, now });
         running = false;

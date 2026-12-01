@@ -834,6 +834,10 @@ const AURELIA_INTERIOR_IMAGE = "/gloria-land-aurelia-interior.jpg";
 const AURELIA_EXTERIOR_SIZE = { w: 1248, h: 832 };
 const AURELIA_INTERIOR_SIZE = { w: 1248, h: 832 };
 
+/** Aurelia exterior: only the sand in front of the temple is walkable (painting y >= 600, below the steps); the
+ *  temple, its statues and obelisks, the pyramids and the sky behind are solid. The entry trigger sits at y ~632. */
+const AURELIA_EXTERIOR_OBSTACLES = obstaclesFromPixels(AURELIA_EXTERIOR_SIZE, [[0, 0, 1248, 600]]);
+
 /** Measured on the 1248x832 interior painting. The central corridor (x ~545-705, from the bottom edge up to the boss
  *  hall) is entirely clear, as is the open floor in front of the throne. The side chambers stay enterable: only
  *  their walls, back-wall faces and furniture block, and the floor inside them is open. Statues and pedestals block
@@ -896,9 +900,10 @@ const AURELIA_INTERIOR_OBSTACLES = obstaclesFromPixels(AURELIA_INTERIOR_SIZE, [
 function buildAurelia(): LandDefinition {
   return {
     id: "aurelia",
-    // first scene: the exterior. No obstacles -- just the approach to the temple.
+    // first scene: the exterior. Only the sand in front of the temple is walkable.
     image: AURELIA_EXTERIOR_IMAGE,
     imageSize: AURELIA_EXTERIOR_SIZE,
+    obstacles: AURELIA_EXTERIOR_OBSTACLES,
     // the hero starts at the foot of the paved approach, below the temple steps
     start: { x: 50, y: 90 },
     gates: [
@@ -953,6 +958,34 @@ const DRAKEMAR_INTERIOR_IMAGE = "/gloria-land-drakemar-interior.jpg";
 const DRAKEMAR_EXTERIOR_SIZE = { w: 1248, h: 832 };
 const DRAKEMAR_INTERIOR_SIZE = { w: 1248, h: 832 };
 
+/** Drakemar exterior: only the way up is walkable -- the islet at the foot (x ~530-705, y >= 740), the bridge planks
+ *  (x 600-650, y 630-740), the grass and dirt path above it (x 500-740, y 540-640), the stairs (x 590-660, y 478-545)
+ *  and the ledge in front of the fort gate (x 450-735, y 448-482). The sea, cliffs, walls, fort and yard are solid
+ *  (the yard is reached through the gate, in the interior scene). Built as the complement of those walkable pieces. */
+const DRAKEMAR_EXTERIOR_OBSTACLES = obstaclesFromPixels(DRAKEMAR_EXTERIOR_SIZE, [
+  [0, 0, 1248, 448],
+  [0, 448, 450, 30],
+  [735, 448, 513, 30],
+  [0, 478, 450, 4],
+  [735, 478, 513, 4],
+  [0, 482, 590, 58],
+  [660, 482, 588, 58],
+  [0, 540, 500, 5],
+  [740, 540, 508, 5],
+  [0, 545, 500, 85],
+  [740, 545, 508, 85],
+  [0, 630, 500, 10],
+  [740, 630, 508, 10],
+  [0, 640, 600, 88],
+  [650, 640, 598, 88],
+  [0, 728, 560, 12],
+  [680, 728, 568, 12],
+  [0, 740, 530, 5],
+  [705, 740, 543, 5],
+  [0, 745, 530, 87],
+  [705, 745, 543, 87],
+]);
+
 /** Measured with a pixel-grid overlay on the 1248x832 interior painting: [x, y, w, h] in painting px. Boxes reach down
  *  to a structure's base, since the hero collides with its feet only. The central yard (x ~312-925), the gate passage
  *  (x ~580-668), the steps up to the stage (x 583-665) and the doorways into the armory and barracks (y ~517-575 on
@@ -995,9 +1028,10 @@ const DRAKEMAR_INTERIOR_OBSTACLES = obstaclesFromPixels(DRAKEMAR_INTERIOR_SIZE, 
 function buildDrakemar(): LandDefinition {
   return {
     id: "drakemar",
-    // first scene: the exterior. No obstacles -- just the approach to the fort.
+    // first scene: the exterior. Only the way up to the fort gate is walkable (see DRAKEMAR_EXTERIOR_OBSTACLES).
     image: DRAKEMAR_EXTERIOR_IMAGE,
     imageSize: DRAKEMAR_EXTERIOR_SIZE,
+    obstacles: DRAKEMAR_EXTERIOR_OBSTACLES,
     // the hero starts on the causeway at the foot of the island
     start: { x: 50, y: 90 },
     gates: [
@@ -1248,7 +1282,8 @@ function buildThroneOfGloria(): LandDefinition {
           },
           {
             id: "throne-guard-2", type: "throne-guard", x: 59, y: 93, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
-            patrol: [{ x: 57, y: 93 }, { x: 61, y: 93 }], pathMode: "pingpong",
+            // walked the other way round from guard 1, so the pair mirror each other instead of marching in step
+            patrol: [{ x: 61, y: 93 }, { x: 57, y: 93 }], pathMode: "pingpong",
           },
           // a frost-bound, chained prisoner at each edge of the stair's top step, before the king; the stair is only
           // x ~45.5-54.5% wide there, so they keep to its edges and leave the middle open to the exit gate (50, 19)

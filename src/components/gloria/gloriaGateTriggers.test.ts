@@ -129,10 +129,17 @@ for (const { base, land, sceneId } of SCENES) {
     check(back === thisId, `${tag}: the target's entry leads back to "${thisId}" (round trip)`);
     // arriving on the entry, the hero is inside its zone (disarmed until it walks clear), never mid-flicker
     check(inGateZone(arrival, tEntry, tl.imageSize), `${tag}: arrival sits on the target's entry trigger`);
-    // and from the arrival point the hero can walk clear of that zone, then back onto it
-    const out = { x: arrival.x, y: arrival.y - ((gateRadiusPx(tl.imageSize) * (GATE_REARM_FACTOR + 0.1)) / tl.imageSize.h) * 100 };
-    check(!inGateZone(out, tEntry, tl.imageSize, GATE_REARM_FACTOR) && !footprintBlocked(out.x, out.y, solidObstacles(tl), tl.imageSize.w, tl.imageSize.h),
-      `${tag}: the target's entry zone can be left (and so re-armed) by walking inward`);
+    // and from the arrival point the hero can walk clear of that zone, then back onto it: straight up, down, left or
+    // right, whichever way is open (inside a building that's inward; on an exterior, where the door is the solid wall
+    // behind the trigger, it's back down the approach)
+    const reach = (gateRadiusPx(tl.imageSize) * (GATE_REARM_FACTOR + 0.1));
+    const outs = [[0, -1], [0, 1], [-1, 0], [1, 0]].map(([dx, dy]) => ({
+      x: arrival.x + ((dx * reach) / tl.imageSize.w) * 100,
+      y: arrival.y + ((dy * reach) / tl.imageSize.h) * 100,
+    }));
+    const fromArrival = reachableFrom(tl, arrival);
+    check(outs.some((out) => !inGateZone(out, tEntry, tl.imageSize, GATE_REARM_FACTOR) && !footprintBlocked(out.x, out.y, solidObstacles(tl), tl.imageSize.w, tl.imageSize.h) && fromArrival(out)),
+      `${tag}: the target's entry zone can be left (and so re-armed) by walking away from it`);
   }
 }
 

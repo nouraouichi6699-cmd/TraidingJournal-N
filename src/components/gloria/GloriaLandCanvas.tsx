@@ -283,6 +283,10 @@ function AmbientLayer({ ambience, w, h, wheatFill }: { ambience: LandAmbience; w
   );
 }
 
+/** When the boss's blow lands, from the start of its 13-frame, 70ms-a-frame attack (910ms): around the swing's
+ *  7th frame, so the hero drops as the weapon comes down rather than after the follow-through. */
+const BOSS_STRIKE_MS = 480;
+
 export default function GloriaLandCanvas({
   land, lang = "en", onGateClick, onGateReach, onSceneChange, arrived = false, bossDefeated = false, character,
 }: Props) {
@@ -335,8 +339,19 @@ export default function GloriaLandCanvas({
   const [respawn, setRespawn] = useState<{ x: number; y: number; nonce: number; die?: boolean } | undefined>(undefined);
   // The boss strikes first: fired either by touching it (GloriaHeroSprite's proximity check) or by clicking its
   // gate ring. Its own onAnimationEnd (below, on <GloriaBossSprite>) is what actually knocks the hero back.
+  const strikeTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (strikeTimer.current) window.clearTimeout(strikeTimer.current); }, []);
   const strikeBoss = () => {
-    if (bossSprite && bossState === "idle") setBossState("attack");
+    if (!bossSprite || bossState !== "idle") return;
+    setBossState("attack");
+    // the hero falls the moment the blow lands, mid-swing -- not after the boss's whole wind-up and follow-through
+    if (strikeTimer.current) window.clearTimeout(strikeTimer.current);
+    strikeTimer.current = window.setTimeout(() => {
+      strikeTimer.current = null;
+      // the hero falls (its class's death, when it has one), then fades out and back in at the green zone it
+      // started from
+      setRespawn({ x: heroSetup.start.x, y: heroSetup.start.y, nonce: Date.now(), die: true });
+    }, BOSS_STRIKE_MS);
   };
 
   const uid = useId().replace(/:/g, "");
@@ -552,12 +567,7 @@ export default function GloriaLandCanvas({
               sprite={bossSprite}
               landWidth={w}
               state={bossState}
-              onAttackEnd={() => {
-                setBossState("idle");
-                // the boss landed its hit: the hero falls (its class's death, when it has one), then fades out and
-                // back in at the green zone it started from
-                setRespawn({ x: heroSetup.start.x, y: heroSetup.start.y, nonce: Date.now(), die: true });
-              }}
+              onAttackEnd={() => setBossState("idle")}
               onDeathEnd={() => setBossState("gone")}
             />
           )}
