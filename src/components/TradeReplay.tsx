@@ -134,14 +134,15 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
   const shown = p >= r.iIn;
   const level = (v: number | null | undefined, color: string, label: string) => (inPlot(v) && shown ? (
     <g>
-      <line x1={bandA} x2={L + pw} y1={y(v)} y2={y(v)} stroke={color} strokeWidth={1.2} strokeDasharray="5 4" opacity={0.9} />
-      <rect x={L + pw + 2} y={y(v) - 9.5} width={R - 4} height={19} rx={5} fill="var(--surface)" stroke={color} strokeWidth={1} />
-      <text x={L + pw + 7} y={y(v) + 3.8} fontSize={10} fill={color} fontWeight={700}>{label}</text>
+      <line x1={bandA} x2={L + pw} y1={y(v)} y2={y(v)} stroke={color} strokeWidth={1} strokeDasharray="4 3" opacity={0.9} />
+      <rect x={L + pw + 2} y={y(v) - 7} width={R - 4} height={14} rx={4} fill="color-mix(in srgb, var(--surface) 85%, transparent)" stroke={color} strokeWidth={1} />
+      <text x={L + pw + 6} y={y(v) + 3} fontSize={8.5} fill={color} fontWeight={700}>{label}</text>
     </g>
   ) : null);
-  // axis prices that would sit under a level tag or the live price tag are left out
+  // axis prices that would sit under a level tag or the live price tag are left out; the tags themselves now sit
+  // close together comfortably since they're small (14-15px tall instead of 19-20)
   const tags = [shown && inPlot(trade.tp) ? y(trade.tp) : null, shown && inPlot(trade.sl) ? y(trade.sl) : null, cur ? y(cur.c) : null].filter((v): v is number => v != null);
-  const free = (v: number) => tags.every((t) => Math.abs(t - y(v)) > 15);
+  const free = (v: number) => tags.every((t) => Math.abs(t - y(v)) > 10);
   const anchor = (i: number) => (i === 0 ? "start" : x(i) > L + pw - 34 ? "end" : "middle");
   return (
     <div ref={ref} dir="ltr" className="relative w-full select-none">
@@ -181,8 +182,8 @@ function Chart({ r, p, trade, digits, lang }: { r: Replay; p: number; trade: Tra
         <line x1={x(p)} x2={x(p)} y1={TOP} y2={TOP + ph} stroke="var(--icon)" strokeWidth={1} opacity={0.45} />
         {cur && (
           <g>
-            <rect x={L + pw + 2} y={y(cur.c) - 10} width={R - 4} height={20} rx={5} fill={cur.c >= cur.o ? UP : DOWN} />
-            <text x={L + pw + 8} y={y(cur.c) + 4} fontSize={11} fontWeight={700} fill="#0b1220">{cur.c.toFixed(digits)}</text>
+            <rect x={L + pw + 2} y={y(cur.c) - 7.5} width={R - 4} height={15} rx={4} fill={cur.c >= cur.o ? UP : DOWN} />
+            <text x={L + pw + 6} y={y(cur.c) + 3.5} fontSize={9} fontWeight={700} fill="#0b1220">{cur.c.toFixed(digits)}</text>
           </g>
         )}
       </svg>
