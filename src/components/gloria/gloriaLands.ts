@@ -118,9 +118,9 @@ export interface LandSprite {
     | "heartlands-fisherman"
     | "drakemar-guard"
     | "drakemar-dog"
-    | "frostfell-prisoner"
+    | "frost-prisoner"
     | "throne-guard"
-    | "throne-prisoner";
+    | "blind-prisoner";
   x: number;
   y: number;
   /** Size multiplier: 1 draws one sprite pixel per painting pixel. */
@@ -805,12 +805,12 @@ function buildHeartlands(): LandDefinition {
       { id: "exit", x: 51, y: 17, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
     ],
     // the drowned pirate captain boss, standing in the battle arena just south of the boss gate marker (51, 40);
-    // the two fishermen sell at the market, either side of the fountain (the harbour itself is out of the hero's
-    // reach). The city guard art hasn't arrived yet -- added once it has.
+    // a fisherman at each bridge over the river: on the west bridge's deck (painting ~195, 454; the deck is wide enough
+    // to pass him), and at the foot of the east bridge (~883, 660), beside its one-lane walkway rather than on it. The city guard art hasn't arrived yet -- added once it has.
     sprites: [
       { id: "boss-heartlands", type: "boss-heartlands", x: 51, y: 46, scale: 1.5, coreSize: 48, direction: "south" },
-      { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 41.4, y: 59.5, scale: 1.4, coreSize: 48, direction: "south-east" },
-      { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 58.6, y: 59.5, scale: 1.4, coreSize: 48, direction: "south-west" },
+      { id: "heartlands-fisherman-1", type: "heartlands-fisherman", x: 19, y: 44.3, scale: 1.4, coreSize: 48, direction: "south" },
+      { id: "heartlands-fisherman-2", type: "heartlands-fisherman", x: 86.3, y: 64.5, scale: 1.4, coreSize: 48, direction: "north-east" },
     ],
     bossBarrier: [bossFootprint(51, 43)],
     obstacles: HEARTLANDS_OBSTACLES,
@@ -1036,14 +1036,12 @@ function buildDrakemar(): LandDefinition {
           { id: "exit", x: 50, y: 5, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the dark knight boss, standing in the battle arena just south of the boss gate marker (50, 28);
-        // a second guard+dog pair stand just inside the same gate (entry trigger 50, 78), flanking it from indoors
+        // a second guard+dog pair stand at the foot of the doorway's gate posts, one each side, flanking the way in
+        // without narrowing it (the doorway is only x ~47.5-52.5 wide)
         sprites: [
           { id: "boss-drakemar", type: "boss-drakemar", x: 50, y: 34, scale: 1.5, coreSize: 48, direction: "south" },
-          {
-            id: "drakemar-guard-in", type: "drakemar-guard", x: 40, y: 70, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
-            patrol: [{ x: 37.5, y: 70 }, { x: 42.5, y: 70 }], pathMode: "pingpong",
-          },
-          { id: "drakemar-dog-in", type: "drakemar-dog", x: 60, y: 72, scale: 1.12, coreSize: 48, direction: "north-west" },
+          { id: "drakemar-guard-in", type: "drakemar-guard", x: 45, y: 95.6, scale: 1.4, coreSize: 48, direction: "south" },
+          { id: "drakemar-dog-in", type: "drakemar-dog", x: 55, y: 95.6, scale: 1.12, coreSize: 48, direction: "south" },
         ],
         bossBarrier: [bossFootprint(50, 31)],
         obstacles: DRAKEMAR_INTERIOR_OBSTACLES,
@@ -1135,12 +1133,11 @@ function buildFrostfell(): LandDefinition {
           { id: "exit", x: 50, y: 23, label: { ar: "بوابة الخروج", en: "Exit Gate" } },
         ],
         // the golden temple guardian boss, standing in the battle arena just south of the boss gate marker (50, 30);
-        // the chained prisoners stand on the stone platforms either side of the central corridor, near its foot, so
-        // the corridor itself stays clear
+        // the blindfolded prisoners kneel on the arena platform, either side of the sun circle by the boss
         sprites: [
           { id: "boss-frostfell", type: "boss-frostfell", x: 50, y: 36, scale: 1.5, coreSize: 48, direction: "south" },
-          { id: "frostfell-prisoner-1", type: "frostfell-prisoner", x: 37.7, y: 83, scale: 1.4, coreSize: 48, direction: "south-east" },
-          { id: "frostfell-prisoner-2", type: "frostfell-prisoner", x: 64, y: 83, scale: 1.4, coreSize: 48, direction: "south-west" },
+          { id: "blind-prisoner-1", type: "blind-prisoner", x: 40.8, y: 22.5, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
+          { id: "blind-prisoner-2", type: "blind-prisoner", x: 61.2, y: 22.5, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
         ],
         bossBarrier: [bossFootprint(50, 33)],
         obstacles: FROSTFELL_INTERIOR_OBSTACLES,
@@ -1252,10 +1249,10 @@ function buildThroneOfGloria(): LandDefinition {
             id: "throne-guard-2", type: "throne-guard", x: 70, y: 45, scale: 1.4, coreSize: 48, direction: "east", animation: "walk", frameDuration: 150,
             patrol: [{ x: 67.5, y: 45 }, { x: 72.5, y: 45 }], pathMode: "pingpong",
           },
-          // a blindfolded, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
-          // painting x ~400-627), breathing in place
-          { id: "throne-prisoner-1", type: "throne-prisoner", x: 42, y: 60, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
-          { id: "throne-prisoner-2", type: "throne-prisoner", x: 58, y: 60, scale: 1.4, coreSize: 48, direction: "south", animation: "breathe", frameDuration: 260 },
+          // a frost-bound, chained prisoner either side of the carpet, between it and the torch pedestals (open floor,
+          // painting x ~400-627)
+          { id: "frost-prisoner-1", type: "frost-prisoner", x: 42, y: 60, scale: 1.4, coreSize: 48, direction: "south" },
+          { id: "frost-prisoner-2", type: "frost-prisoner", x: 58, y: 60, scale: 1.4, coreSize: 48, direction: "south" },
         ],
         bossBarrier: [bossFootprint(50, 30)],
         obstacles: THRONE_INTERIOR_OBSTACLES,

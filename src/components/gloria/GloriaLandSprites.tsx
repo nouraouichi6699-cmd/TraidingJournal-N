@@ -94,11 +94,11 @@ const SHEETS: Partial<Record<LandSprite["type"], SpriteSheet>> = {
   // east walk only; west is mirrored from it via pick()'s MIRROR fallback
   "drakemar-guard": { idle: idleFrames("drakemar-guard"), animations: { walk: { east: numbered("/sprites/drakemar-guard/walk-e", 8) } } },
   "drakemar-dog": { idle: idleFrames("drakemar-dog"), animations: {} },
-  "frostfell-prisoner": { idle: idleFrames("frostfell-prisoner"), animations: {} },
+  "frost-prisoner": { idle: idleFrames("frost-prisoner"), animations: {} },
   // east walk only; west is mirrored from it via pick()'s MIRROR fallback
   "throne-guard": { idle: idleFrames("throne-guard"), animations: { walk: { east: numbered("/sprites/throne-guard/walk-e", 8) } } },
   // idle rotations plus a south-only 4-frame breathing loop (64x64, centred on the 48px core)
-  "throne-prisoner": { idle: idleFrames("throne-prisoner"), animations: { breathe: { south: numbered("/sprites/throne-prisoner/breathe", 4) } } },
+  "blind-prisoner": { idle: idleFrames("blind-prisoner"), animations: { breathe: { south: numbered("/sprites/blind-prisoner/breathe", 4) } } },
 };
 
 /** A direction's frames from a per-direction table: as is, mirrored from the opposite side, or (with
