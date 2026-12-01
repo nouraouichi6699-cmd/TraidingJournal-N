@@ -54,6 +54,55 @@ interface Props {
   bossDefeated?: boolean;
   /** The player's class, which picks the hero sprite (see GloriaHeroSprite). */
   character?: GloriaCharacterId | null;
+  /** The boss's remaining health, 0-100 (gloriaZones' MapZone.bossHealth), shown as a bar over its head while it
+   *  stands; null/undefined draws no bar. */
+  bossHealth?: number | null;
+  /** The boss's name, in the player's language, over its health bar. */
+  bossName?: string;
+}
+
+/**
+ * The boss's health bar, floating just above its head on the land (placed in the painting's own % coordinates,
+ * inside the sprite layer, so it rides along with the art however it is scaled or cropped). The fill eases down when
+ * the health drops, so finishing a challenge visibly wears the boss down the next time the land is open.
+ */
+function BossHealthBar({ x, y, height, health, name, w, h }: {
+  x: number; y: number; height: number; health: number; name?: string; w: number; h: number;
+}) {
+  const pct = Math.max(0, Math.min(100, health));
+  const color = pct > 60 ? "#ef4444" : pct > 30 ? "#f97316" : "#facc15";
+  return (
+    <div
+      className="absolute flex flex-col items-center gap-0.5"
+      style={{
+        left: `${x}%`,
+        top: `${y - (height / h) * 100 - 1}%`,
+        width: `${(120 / w) * 100}%`,
+        minWidth: 84,
+        transform: "translate(-50%, -100%)",
+      }}
+      role="meter"
+      aria-label={name}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+    >
+      {name && (
+        <span className="max-w-[160px] truncate rounded bg-black/60 px-1.5 text-[10px] font-bold leading-4 text-red-100 [text-shadow:0_1px_1px_#000]">
+          {name}
+        </span>
+      )}
+      <div className="relative h-2.5 w-full overflow-hidden rounded-full border border-black/80 bg-stone-900/85 shadow-[0_1px_3px_rgba(0,0,0,.6)]">
+        <div
+          className="h-full rounded-full transition-[width,background-color] duration-700 ease-out"
+          style={{ width: `${pct}%`, background: `linear-gradient(180deg, ${color}, ${color}cc)` }}
+        />
+        <span className="absolute inset-0 flex items-center justify-center text-[8px] font-bold leading-none text-white [text-shadow:0_1px_1px_#000]" dir="ltr">
+          {pct}%
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /** Ring colour and size (rx/ry in the 1000-unit marker space; ry squashes the ring flat onto the ground). */
@@ -289,6 +338,7 @@ const BOSS_STRIKE_MS = 480;
 
 export default function GloriaLandCanvas({
   land, lang = "en", onGateClick, onGateReach, onSceneChange, arrived = false, bossDefeated = false, character,
+  bossHealth, bossName,
 }: Props) {
   const { w, h } = land.imageSize;
   // The boss barrier (gloriaLands) only blocks while the zone's boss is still undefeated; once bossDefeated flips
@@ -569,6 +619,17 @@ export default function GloriaLandCanvas({
               state={bossState}
               onAttackEnd={() => setBossState("idle")}
               onDeathEnd={() => setBossState("gone")}
+            />
+          )}
+          {bossSprite && bossState !== "gone" && bossHealth != null && (
+            <BossHealthBar
+              x={bossSprite.x}
+              y={bossSprite.y}
+              height={(bossSprite.coreSize ?? 48) * (bossSprite.scale ?? 1)}
+              health={bossState === "death" ? 0 : bossHealth}
+              name={bossName}
+              w={w}
+              h={h}
             />
           )}
           <GloriaHeroSprite

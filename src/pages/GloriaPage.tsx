@@ -66,9 +66,9 @@ interface Props {
 export default function GloriaPage({ userId, lang, trades, accounts, playerName, onExit }: Props) {
   const t = gt(lang);
   const quests = useGloriaQuests(userId, trades, accounts);
-  const { zones, challenges, progress, playerStats, loading, evaluating, error, refresh } = quests;
+  const { zones, challenges, progress, liveProgress, playerStats, loading, evaluating, error, refresh } = quests;
 
-  const mapZones = useMemo(() => buildMapZones(zones, challenges, progress), [zones, challenges, progress]);
+  const mapZones = useMemo(() => buildMapZones(zones, challenges, progress, liveProgress), [zones, challenges, progress, liveProgress]);
 
   // The hero (who the player IS) is persisted and only changes on the weekly / new-month schedule: useGloriaHero reads
   // it, running a due update when there is one. `live` below is a different thing: this month's running numbers,

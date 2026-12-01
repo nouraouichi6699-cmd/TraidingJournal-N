@@ -124,10 +124,34 @@ export interface MapZone {
   /** Every regular challenge is done and the boss is waiting to be fought. */
   bossReady: boolean;
   bossDefeated: boolean;
+  /** The boss's remaining health, 0-100, or null for a zone with no boss challenge: what's left of the zone's
+   *  regular challenges (every boss is "clear the zone"), so each one done -- and partial progress on the rest --
+   *  wears it down. 0 once defeated. See bossHealth(). */
+  bossHealth: number | null;
+}
+
+/**
+ * The boss's health from its zone's regular challenges: 100 minus their average progress, where a completed one
+ * counts 100, an active one its live 0-100 progress (the evaluator's own measure, already the right way round for
+ * "at most" goals like drawdown), and a locked one -- or an active one not evaluated yet this session -- 0.
+ */
+export function bossHealth(
+  regular: { challenge: GloriaChallenge; status: GloriaQuestStatus }[],
+  defeated: boolean,
+  liveProgress: Record<string, number>,
+): number {
+  if (defeated) return 0;
+  if (!regular.length) return 100;
+  const done = regular.map(({ challenge, status }) =>
+    status === "completed" ? 100 : status === "active" ? Math.min(100, Math.max(0, liveProgress[challenge.id] ?? 0)) : 0,
+  );
+  return Math.round(100 - done.reduce((a, b) => a + b, 0) / regular.length);
 }
 
 /** Joins the seven visuals with the DB zones, challenges and the player's quest progress. */
-export function buildMapZones(zones: GloriaZone[], challenges: GloriaChallenge[], progress: GloriaQuestProgress[]): MapZone[] {
+export function buildMapZones(
+  zones: GloriaZone[], challenges: GloriaChallenge[], progress: GloriaQuestProgress[], liveProgress: Record<string, number> = {},
+): MapZone[] {
   const byOrder = new Map(zones.map((z) => [z.orderIndex, z]));
   const progressOf = new Map(progress.map((p) => [p.challengeId, p]));
 
@@ -161,7 +185,10 @@ export function buildMapZones(zones: GloriaZone[], challenges: GloriaChallenge[]
     // case too, plus the case where progress loaded fine but the zones/challenges reference arrays didn't.
     if (visual.order === 1 && state === "locked") state = "active";
 
-    return { visual, zone, state, challenges: list, done, total, bossReady: regularDone && !!boss && !bossDefeated, bossDefeated };
+    return {
+      visual, zone, state, challenges: list, done, total, bossReady: regularDone && !!boss && !bossDefeated, bossDefeated,
+      bossHealth: boss ? bossHealth(regular, bossDefeated, liveProgress) : null,
+    };
   });
 }
 

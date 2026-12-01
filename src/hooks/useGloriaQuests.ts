@@ -40,6 +40,9 @@ export interface GloriaQuestsState {
   challenges: GloriaChallenge[];
   zones: GloriaZone[];
   progress: GloriaQuestProgress[];
+  /** The last evaluation's granular 0-100 progress per challenge id (see EvaluateAllResult.liveProgress); empty
+   *  until the first evaluation finishes. */
+  liveProgress: Record<string, number>;
   playerStats: GloriaPlayerStats | null;
   currentZone: GloriaZone | null;
   completedToday: GloriaChallenge[];
@@ -55,6 +58,7 @@ export function useGloriaQuests(userId: string | null | undefined, trades: Trade
   const [challenges, setChallenges] = useState<GloriaChallenge[]>([]);
   const [zones, setZones] = useState<GloriaZone[]>([]);
   const [progress, setProgress] = useState<GloriaQuestProgress[]>([]);
+  const [liveProgress, setLiveProgress] = useState<Record<string, number>>({});
   const [playerStats, setPlayerStats] = useState<GloriaPlayerStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [evaluating, setEvaluating] = useState(false);
@@ -91,7 +95,8 @@ export function useGloriaQuests(userId: string | null | undefined, trades: Trade
     setEvaluating(true);
     const run = (async () => {
       try {
-        await evaluateAllChallenges(uid, tradesRef.current, accountsRef.current);
+        const res = await evaluateAllChallenges(uid, tradesRef.current, accountsRef.current);
+        setLiveProgress(res.liveProgress);
         await loadProgress(uid);
         setError(null);
       } catch (e) {
@@ -173,5 +178,5 @@ export function useGloriaQuests(userId: string | null | undefined, trades: Trade
 
   const xpEarnedToday = useMemo(() => completedToday.reduce((sum, c) => sum + c.xpReward, 0), [completedToday]);
 
-  return { challenges, zones, progress, playerStats, currentZone, completedToday, xpEarnedToday, loading, evaluating, error, refresh };
+  return { challenges, zones, progress, liveProgress, playerStats, currentZone, completedToday, xpEarnedToday, loading, evaluating, error, refresh };
 }

@@ -727,6 +727,9 @@ export interface EvaluateAllResult {
   completed: GloriaChallenge[];
   xpAwarded: number;
   unlocked: GloriaChallenge[];
+  /** Each evaluated challenge's granular 0-100 progress (ConditionResult.progress -- already the right way round for
+   *  "at most" conditions like drawdown), by challenge id. Not stored in the DB, which only keeps current/target. */
+  liveProgress: Record<string, number>;
 }
 
 const boolNum = (b: boolean | undefined) => (b ? 1 : 0);
@@ -746,6 +749,7 @@ export async function evaluateAllChallenges(userId: string, trades: Trade[], acc
 
   const completed: GloriaChallenge[] = [];
   const unlockedAll: GloriaChallenge[] = [];
+  const liveProgress: Record<string, number> = {};
   let xpAwarded = 0;
   let evaluated = 0;
 
@@ -769,6 +773,7 @@ export async function evaluateAllChallenges(userId: string, trades: Trade[], acc
       if (!challenge) continue;
       const ctx: EvalContext = { ...ctxBase, questStatus };
       const result = safeEvaluateCondition(challenge.conditionType, challenge.conditionValue, trades, accounts, ctx);
+      liveProgress[challenge.id] = result.completed ? 100 : result.progress;
       const justCompleted = result.completed;
       if (justCompleted || result.currentValue !== p.currentValue || result.targetValue !== p.targetValue) {
         updates.push({
@@ -824,5 +829,5 @@ export async function evaluateAllChallenges(userId: string, trades: Trade[], acc
   } catch (e) {
     console.error("[gloria] could not refresh player stats this pass", e);
   }
-  return { evaluated, completed, xpAwarded, unlocked: unlockedAll };
+  return { evaluated, completed, xpAwarded, unlocked: unlockedAll, liveProgress };
 }

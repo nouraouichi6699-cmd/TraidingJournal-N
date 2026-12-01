@@ -118,6 +118,8 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
             arrived={!!sceneId}
             bossDefeated={mz.bossDefeated}
             character={character}
+            bossHealth={mz.bossHealth}
+            bossName={mz.zone ? (lang === "ar" ? mz.zone.bossNameAr : mz.zone.bossName) : undefined}
           />
         </div>
       ) : (
