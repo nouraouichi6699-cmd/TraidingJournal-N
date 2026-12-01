@@ -22,8 +22,8 @@ import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import type { LandObstacle, LandSceneId, SceneTransition, SpriteDirection } from "./gloriaLands";
 import { GATE_REARM_FACTOR, inGateZone, type TriggerGateId } from "./gloriaGateTriggers";
 
-/** The hero's Warrior sheet (public/sprites/warrior/): eight 48x48 idle rotations and west/north/south walk loops
- *  of 8 64x64 frames each (same frameDuration for all), so east mirrors west and the diagonals fall back to the
+/** The hero's Warrior sheet (public/sprites/warrior/): eight 48x48 idle rotations and east/north/south walk loops
+ *  of 8 64x64 frames each (same frameDuration for all), so west mirrors east and the diagonals fall back to the
  *  north/south loops in planWalkTable (flipped for the west-leaning ones). The walk frames are the same art at the same pixel
  *  scale, just on a larger canvas (8px of air each side of the 48px core): GloriaSprite centres every frame on the
  *  same 48px core box (coreSize below), so idle and walk neither change size nor shift when the hero starts or
@@ -32,7 +32,7 @@ const WARRIOR_SHEET: SpriteSheet = {
   idle: idleFrames("warrior"),
   animations: {
     walk: {
-      west: numbered("/sprites/warrior/walk-w", 8),
+      east: numbered("/sprites/warrior/walk-e", 8),
       north: numbered("/sprites/warrior/walk-n", 8),
       south: numbered("/sprites/warrior/walk-s", 8),
     },
