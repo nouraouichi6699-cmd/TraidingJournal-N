@@ -14,7 +14,7 @@
 // opens the world map). A gate that is a scene portal (`to`) fades the hero out and hands over to `onSceneChange`
 // instead: the land view swaps in the next scene, whose hero mounts fresh (`arrive` fades it in). A fired gate stays disarmed until the hero has walked clear of it, and every transition
 // locks the controls until it is over, so neither can loop.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import GloriaSprite, { preloadSpriteFrames } from "./GloriaSprite";
 import { prefersReducedMotion } from "./GloriaCloudTransition";
 import { facingOf, idleFrames, numbered, planWalkTable, type PatrolPlan, type SpriteSheet } from "./GloriaLandSprites";
@@ -45,6 +45,39 @@ const heroSheet = (id: GloriaCharacterId): SpriteSheet => ({
 export const HERO_SHEETS: Partial<Record<GloriaCharacterId, SpriteSheet>> = Object.fromEntries(
   (["warrior", "savage", "rogue", "tank", "sniper", "elf", "mage", "assassin", "healer"] as const).map((id) => [id, heroSheet(id)]),
 );
+
+/** Each class's combat frames next to its sheet (public/sprites/<id>/): the attack is drawn facing north and south
+ *  (attack-n-*, attack-s-*), the death facing south only (death-*). A class without one of them (Savage has no
+ *  attack yet; Mage, Elf and Tank no death) simply skips that moment: no flourish sprite, or the plain fade-out. */
+const ATTACK_FRAME_COUNT: Partial<Record<GloriaCharacterId, number>> = {
+  warrior: 13, healer: 13, rogue: 9, assassin: 9, tank: 9, sniper: 9, elf: 9, mage: 9,
+};
+const HAS_DEATH: ReadonlySet<GloriaCharacterId> = new Set(["warrior", "sniper", "assassin", "rogue", "savage", "healer"]);
+
+interface HeroCombat {
+  attack: { north: string[]; south: string[] } | null;
+  death: string[] | null;
+}
+
+/** Exported for the sheet test, which checks every frame named here exists on disk. */
+export function heroCombatFor(character?: GloriaCharacterId | null): HeroCombat {
+  const id: GloriaCharacterId = character && HERO_SHEETS[character] ? character : "warrior";
+  const n = ATTACK_FRAME_COUNT[id];
+  return {
+    attack: n ? { north: numbered(`/sprites/${id}/attack-n`, n), south: numbered(`/sprites/${id}/attack-s`, n) } : null,
+    death: HAS_DEATH.has(id) ? numbered(`/sprites/${id}/death`, 7) : null,
+  };
+}
+
+/** Milliseconds per attack / death frame: the same pace as the bosses' own strike and fall. */
+const ACTION_FRAME_MS = 90;
+
+interface HeroAction {
+  frames: string[];
+  /** bumps per action, so two attacks in a row restart from the first frame */
+  key: number;
+  onEnd: () => void;
+}
 
 interface HeroLook {
   /** one table covers both looks per facing: `.idle` doesn't depend on the animation key, only `.walk` does */
@@ -172,8 +205,13 @@ interface Props {
   /** The player's class, picking the hero's sheet; unset or a class without a sheet yet plays as the Warrior. */
   character?: GloriaCharacterId | null;
   /** A one-shot teleport (fade out, jump, fade in), e.g. the boss "respawns you in the green zone" after it lands
-   *  a hit. Bump `nonce` to trigger it again from the same point; undefined does nothing. */
-  respawn?: { x: number; y: number; nonce: number };
+   *  a hit. Bump `nonce` to trigger it again from the same point; undefined does nothing. With `die`, the class
+   *  first plays its death animation where it stands (when it has one, and motion isn't reduced). */
+  respawn?: { x: number; y: number; nonce: number; die?: boolean };
+  /** A one-shot attack: the class plays its own attack animation in place, facing `toward` (north or south of the
+   *  hero), with the controls locked until it ends. Bump `nonce` to play it again; a class with no attack frames
+   *  (or reduced motion) ignores it. Cosmetic only, like the rest of the encounter. */
+  attack?: { nonce: number; toward: HeroPoint };
   /** The undefeated boss's own position (image percentages): getting within touching distance of it fires
    *  `onBossContact`, once per approach (it re-arms once the hero has stepped back out). Omit it (the parent does,
    *  once the boss is mid-animation, defeated, or gone) to suspend the check entirely. */
@@ -186,9 +224,15 @@ const NO_GATES: readonly HeroGateZone[] = [];
 
 export default function GloriaHeroSprite({
   start, landWidth, landHeight, obstacles = NO_OBSTACLES, gates = NO_GATES, insideSpawn, onGateReach, onSceneChange,
-  arrive = false, character, respawn, dangerZone, onBossContact,
+  arrive = false, character, respawn, attack, dangerZone, onBossContact,
 }: Props) {
   const heroLook = heroLookFor(character);
+  const combat = useMemo(() => heroCombatFor(character), [character]);
+  // an attack or death playing in place; while it does, the arrow keys are ignored (locked, read by the loop below)
+  const [action, setAction] = useState<HeroAction | null>(null);
+  const locked = useRef(false);
+  const actionTimers = useRef<number[]>([]);
+  useEffect(() => () => actionTimers.current.forEach((t) => window.clearTimeout(t)), []);
   const live = useRef<LiveHero>({ x: start.x, y: start.y, facing: "north" });
   const [frame, setFrame] = useState<HeroFrame>({ ...live.current, moving: false, now: 0 });
   const [fade, setFade] = useState<{ opacity: number; ms: number }>({ opacity: arrive ? 0 : 1, ms: 0 });
@@ -198,8 +242,12 @@ export default function GloriaHeroSprite({
   gateProps.current = { gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact };
 
   useEffect(() => {
-    void preloadSpriteFrames(heroLook.allFrames);
-  }, [heroLook]);
+    void preloadSpriteFrames([
+      ...heroLook.allFrames,
+      ...(combat.attack ? [...combat.attack.north, ...combat.attack.south] : []),
+      ...(combat.death ?? []),
+    ]);
+  }, [heroLook, combat]);
 
   // Arriving from another scene: appear with a fade instead of popping in.
   useEffect(() => {
@@ -213,19 +261,49 @@ export default function GloriaHeroSprite({
   // writing through it here lands the hero at the new spot for every effect that reads it after this.
   useEffect(() => {
     if (!respawn) return;
-    const ms = prefersReducedMotion() ? 0 : FADE_MS;
+    const reduced = prefersReducedMotion();
+    const ms = reduced ? 0 : FADE_MS;
     keysDown.current.clear();
-    setFade({ opacity: 0, ms });
-    const t = window.setTimeout(() => {
-      live.current.x = respawn.x;
-      live.current.y = respawn.y;
-      live.current.facing = "north";
-      setFrame({ ...live.current, moving: false, now: performance.now() });
-      setFade({ opacity: 1, ms });
-    }, ms);
-    return () => window.clearTimeout(t);
+    const fadeAndJump = () => {
+      setFade({ opacity: 0, ms });
+      actionTimers.current.push(window.setTimeout(() => {
+        live.current.x = respawn.x;
+        live.current.y = respawn.y;
+        live.current.facing = "north";
+        setAction(null);
+        locked.current = false;
+        setFrame({ ...live.current, moving: false, now: performance.now() });
+        setFade({ opacity: 1, ms });
+      }, ms));
+    };
+    if (respawn.die && combat.death && !reduced) {
+      // fall where the hit landed, hold the last frame (the sprite keeps it), then fade out from there
+      locked.current = true;
+      setAction({ frames: combat.death, key: respawn.nonce, onEnd: fadeAndJump });
+    } else {
+      fadeAndJump();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [respawn?.nonce]);
+
+  // The class's own attack, played in place facing the target (cosmetic -- see GloriaLandCanvas).
+  useEffect(() => {
+    if (!attack || !combat.attack || prefersReducedMotion() || locked.current) return;
+    keysDown.current.clear();
+    locked.current = true;
+    const north = attack.toward.y < live.current.y;
+    live.current.facing = north ? "north" : "south";
+    setFrame({ ...live.current, moving: false, now: performance.now() });
+    setAction({
+      frames: north ? combat.attack.north : combat.attack.south,
+      key: attack.nonce,
+      onEnd: () => {
+        setAction(null);
+        locked.current = false;
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attack?.nonce]);
 
   // Track the held arrow keys and drive the hero from them. The rAF loop only runs while a key is actually held --
   // it sleeps as soon as the last one releases instead of re-rendering forever at rest -- and a keydown wakes it
@@ -328,7 +406,7 @@ export default function GloriaHeroSprite({
     };
 
     const tick = (now: number) => {
-      if (busy) {
+      if (busy || locked.current) {
         running = false;
         return;
       }
@@ -373,8 +451,9 @@ export default function GloriaHeroSprite({
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (!(e.key in ARROW_TO_AXIS) || isTypingTarget(e.target)) return;
-      keysDown.current.add(e.key);
       e.preventDefault();
+      if (locked.current) return; // mid attack / death: the hero stays put
+      keysDown.current.add(e.key);
       wake();
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -394,6 +473,14 @@ export default function GloriaHeroSprite({
       timers.forEach((t) => window.clearTimeout(t));
     };
   }, [landWidth, landHeight, obstacles]);
+
+  if (action) {
+    return (
+      <GloriaSprite key={action.key} x={frame.x} y={frame.y} scale={HERO_SCALE} coreSize={48} landWidth={landWidth}
+        frames={action.frames} frameDuration={ACTION_FRAME_MS} loop={false} onAnimationEnd={action.onEnd}
+        opacity={fade.opacity} fadeMs={fade.ms} />
+    );
+  }
 
   const look = heroLook.plan?.[frame.facing];
   if (!look) return null;

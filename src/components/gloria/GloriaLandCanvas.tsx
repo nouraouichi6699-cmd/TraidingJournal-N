@@ -331,7 +331,7 @@ export default function GloriaLandCanvas({
   }, [bossDefeated]);
   // Knocked back to the green zone after losing to the boss (cosmetic -- the real fight is still the trading
   // challenge; this never marks it won or lost). Bumping the nonce re-fires GloriaHeroSprite's respawn effect.
-  const [respawn, setRespawn] = useState<{ x: number; y: number; nonce: number } | undefined>(undefined);
+  const [respawn, setRespawn] = useState<{ x: number; y: number; nonce: number; die?: boolean } | undefined>(undefined);
   // The boss strikes first: fired either by touching it (GloriaHeroSprite's proximity check) or by clicking its
   // gate ring. Its own onAnimationEnd (below, on <GloriaBossSprite>) is what actually knocks the hero back.
   const strikeBoss = () => {
@@ -552,8 +552,9 @@ export default function GloriaLandCanvas({
               state={bossState}
               onAttackEnd={() => {
                 setBossState("idle");
-                // the boss landed its hit: fade the hero out and back in at the green zone it started from
-                setRespawn({ x: heroSetup.start.x, y: heroSetup.start.y, nonce: Date.now() });
+                // the boss landed its hit: the hero falls (its class's death, when it has one), then fades out and
+                // back in at the green zone it started from
+                setRespawn({ x: heroSetup.start.x, y: heroSetup.start.y, nonce: Date.now(), die: true });
               }}
               onDeathEnd={() => setBossState("gone")}
             />
@@ -571,6 +572,7 @@ export default function GloriaLandCanvas({
             onSceneChange={onSceneChange}
             arrive={arrived}
             respawn={respawn}
+            attack={attack !== null && bossSprite ? { nonce: attack, toward: { x: bossSprite.x, y: bossSprite.y } } : undefined}
             dangerZone={!bossDefeated && bossSprite && bossState === "idle" ? { x: bossSprite.x, y: bossSprite.y } : undefined}
             onBossContact={strikeBoss}
           />

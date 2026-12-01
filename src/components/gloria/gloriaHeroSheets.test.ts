@@ -11,7 +11,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
-import { HERO_SHEETS } from "./GloriaHeroSprite";
+import { HERO_SHEETS, heroCombatFor } from "./GloriaHeroSprite";
 import { planWalkTable } from "./GloriaLandSprites";
 import type { SpriteDirection } from "./gloriaLands";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
@@ -60,5 +60,20 @@ for (const [id, sheet] of Object.entries(HERO_SHEETS) as [GloriaCharacterId, Non
     ok(w!.flipX === flip, `${id}/${d}: ${flip ? "flipped" : "not flipped"}`);
   }
 }
+
+// combat frames: every attack / death frame a class names is its own and exists; the classes that ship them have them
+for (const id of Object.keys(HERO_SHEETS) as GloriaCharacterId[]) {
+  const c = heroCombatFor(id);
+  const frames = [...(c.attack ? [...c.attack.north, ...c.attack.south] : []), ...(c.death ?? [])];
+  for (const f of frames) {
+    ok(f.startsWith(`/sprites/${id}/`), `${id}: combat frame ${f} belongs to its own folder`);
+    ok(existsSync(join(PUBLIC, f)), `${id}: combat frame ${f} exists on disk`);
+  }
+  // nothing on disk is left unplayed: a class with attack-n-0 / death-0 files must use them
+  eq(!!c.attack, existsSync(join(PUBLIC, `sprites/${id}/attack-n-0.png`)), `${id}: attack frames used iff shipped`);
+  eq(!!c.death, existsSync(join(PUBLIC, `sprites/${id}/death-0.png`)), `${id}: death frames used iff shipped`);
+  if (c.attack) ok(!existsSync(join(PUBLIC, `sprites/${id}/attack-n-${c.attack.north.length}.png`)), `${id}: attack frame count is the full set`);
+}
+eq(heroCombatFor(null).death, heroCombatFor("warrior").death, "no class plays as the Warrior in combat too");
 
 console.log(`gloriaHeroSheets.test: ${checks} checks passed`);
