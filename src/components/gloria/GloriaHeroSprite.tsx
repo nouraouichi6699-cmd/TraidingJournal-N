@@ -226,7 +226,13 @@ interface Props {
    *  distance of it and `onTalkChange(false)` when it walks away again. Omit it to switch the check off. */
   talkZone?: { x: number; y: number };
   onTalkChange?: (near: boolean) => void;
+  /** A closed treasure chest (image percentages): `onChestReach` fires once the hero walks up to it. */
+  chestZone?: { x: number; y: number };
+  onChestReach?: () => void;
 }
+
+/** How close (painting px) the hero has to get to a closed chest to open it. */
+const CHEST_RADIUS_PX = 40;
 
 /** How close (painting px, feet to feet) the hero has to be to the guide for him to start talking. */
 const TALK_RADIUS_PX = 70;
@@ -236,7 +242,7 @@ const NO_GATES: readonly HeroGateZone[] = [];
 
 export default function GloriaHeroSprite({
   start, landWidth, landHeight, obstacles = NO_OBSTACLES, gates = NO_GATES, insideSpawn, onGateReach, onSceneChange,
-  arrive = false, character, respawn, attack, dangerZone, onBossContact, talkZone, onTalkChange,
+  arrive = false, character, respawn, attack, dangerZone, onBossContact, talkZone, onTalkChange, chestZone, onChestReach,
 }: Props) {
   const heroLook = heroLookFor(character);
   const combat = useMemo(() => heroCombatFor(character), [character]);
@@ -255,8 +261,8 @@ export default function GloriaHeroSprite({
   const [fade, setFade] = useState<{ opacity: number; ms: number }>({ opacity: arrive ? 0 : 1, ms: 0 });
   const keysDown = useRef<Set<string>>(new Set());
   // the latest gate props, read by the long-lived movement loop below without re-subscribing it on every render
-  const gateProps = useRef({ gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange });
-  gateProps.current = { gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange };
+  const gateProps = useRef({ gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange, chestZone, onChestReach });
+  gateProps.current = { gates, insideSpawn, onGateReach, onSceneChange, dangerZone, onBossContact, talkZone, onTalkChange, chestZone, onChestReach };
 
   useEffect(() => {
     void preloadSpriteFrames([
@@ -370,6 +376,12 @@ export default function GloriaHeroSprite({
       talkNear = near;
     };
     talkCheckRef.current = checkTalk; // also run after a teleport (gate spawn, respawn), not only while walking
+    // The chest: reaching it fires once (the parent opens it and then drops chestZone).
+    const checkChest = () => {
+      const { chestZone: z } = gateProps.current;
+      if (!z) return;
+      if (Math.hypot(((p.x - z.x) / 100) * landWidth, ((p.y - z.y) / 100) * landHeight) <= CHEST_RADIUS_PX) gateProps.current.onChestReach?.();
+    };
     const checkBoss = () => {
       const inside = bossDist() <= bossRadiusPx;
       if (inside && !dangerInside) {
@@ -484,6 +496,7 @@ export default function GloriaHeroSprite({
       p.y = next.y;
       checkBoss();
       checkTalk();
+      checkChest();
       if (locked.current) {
         // the boss's touch just froze the hero: stand still from this very frame
         setFrame({ ...p, moving: false, now });

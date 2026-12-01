@@ -33,6 +33,11 @@ const TEXT = {
     en: "{boss} has {hp}% of his strength left.",
     fr: "{boss} a encore {hp} % de sa force.",
   },
+  chest: {
+    ar: "كنزك ينتظرك في المكان الذي سقط فيه. اذهب وافتحه!",
+    en: "Your treasure waits where he fell. Go and open it!",
+    fr: "Ton trésor t'attend là où il est tombé. Va l'ouvrir !",
+  },
   defeated: {
     ar: "لقد هزمت {boss}! هذه الأرض صارت آمنة بفضلك.",
     en: "You defeated {boss}! This land is safe thanks to you.",
@@ -41,7 +46,7 @@ const TEXT = {
 } satisfies Record<string, L>;
 
 /** The sage's lines for this zone, in the player's language (French falls back to the English challenge names). */
-export function guideLines(mz: MapZone, lang: Lang): string[] {
+export function guideLines(mz: MapZone, lang: Lang, chestWaiting = false): string[] {
   const { zone, visual } = mz;
   const t = (k: keyof typeof TEXT, vars: Record<string, string | number> = {}) => fill(TEXT[k][lang], vars);
   const boss = zone ? (lang === "ar" ? zone.bossNameAr : zone.bossName) : "";
@@ -49,6 +54,7 @@ export function guideLines(mz: MapZone, lang: Lang): string[] {
 
   if (mz.bossDefeated) {
     lines.push(t("defeated", { boss }));
+    if (chestWaiting) lines.push(t("chest"));
     return lines;
   }
 

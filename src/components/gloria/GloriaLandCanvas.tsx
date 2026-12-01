@@ -29,6 +29,7 @@ import GloriaHeroSprite, { footprintBlocked, type HeroGateZone } from "./GloriaH
 import { findInsideSpawn, findOutsideStart, isTriggerGate, type TriggerGateId } from "./gloriaGateTriggers";
 import GloriaLandSprites, { numbered } from "./GloriaLandSprites";
 import GloriaSprite from "./GloriaSprite";
+import { prefersReducedMotion } from "./GloriaCloudTransition";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { ATTACK_STYLE, AttackEffect, GZ_ATTACK_MS } from "./gloriaAttackEffects";
 import GloriaBossSprite, { isBossType, type BossEncounterState } from "./GloriaBossSprite";
@@ -63,7 +64,14 @@ interface Props {
   /** What the guide (the land's "sage" sprite) says when the hero walks up to him, one line per paragraph, already
    *  in the player's language. */
   guideLines?: string[];
+  /** The boss's treasure chest, once it is defeated: stands where the boss stood, closed until the hero walks up to it
+   *  (it then opens and `onOpen` fires once), open for good after that. Omit it while the boss still stands. */
+  chest?: { opened: boolean; onOpen: () => void };
 }
+
+const CHEST_FRAMES = ["/sprites/chest/chest-0.png", "/sprites/chest/chest-1.png", "/sprites/chest/chest-2.png"];
+/** The chest is 32px art drawn at this scale, so it reads as a big chest next to the 48-64px people. */
+const CHEST_SCALE = 1.6;
 
 /** The guide's speech bubble, just above his head (painting % coordinates, like the boss's health bar). */
 function GuideBubble({ x, y, height, lines, lang, w, h }: {
@@ -367,7 +375,7 @@ const BOSS_STRIKE_MS = 480;
 
 export default function GloriaLandCanvas({
   land, lang = "en", onGateClick, onGateReach, onSceneChange, arrived = false, bossDefeated = false, character,
-  bossHealth, bossName, guideLines,
+  bossHealth, bossName, guideLines, chest,
 }: Props) {
   const { w, h } = land.imageSize;
   // The boss barrier (gloriaLands) only blocks while the zone's boss is still undefeated; once bossDefeated flips
@@ -401,6 +409,9 @@ export default function GloriaLandCanvas({
     [land.sprites, bossSprite, guideSprite],
   );
   const [guideTalking, setGuideTalking] = useState(false);
+  // the chest's own opening animation, between the hero reaching it and onOpen
+  const [chestOpening, setChestOpening] = useState(false);
+  useEffect(() => setChestOpening(false), [land.id, land.image]);
   useEffect(() => setGuideTalking(false), [land.id, land.image]);
   const [bossState, setBossState] = useState<BossEncounterState>(bossDefeated ? "gone" : "idle");
   const wasDefeated = useRef(bossDefeated);
@@ -654,6 +665,23 @@ export default function GloriaLandCanvas({
               onDeathEnd={() => setBossState("gone")}
             />
           )}
+          {chest && bossSprite && bossState === "gone" && (
+            <GloriaSprite
+              key={chest.opened ? "open" : chestOpening ? "opening" : "closed"}
+              x={bossSprite.x}
+              y={bossSprite.y}
+              scale={CHEST_SCALE}
+              coreSize={32}
+              landWidth={w}
+              frames={chest.opened ? [CHEST_FRAMES[2]] : chestOpening ? CHEST_FRAMES : [CHEST_FRAMES[0]]}
+              frameDuration={220}
+              loop={false}
+              onAnimationEnd={() => {
+                setChestOpening(false);
+                chest.onOpen();
+              }}
+            />
+          )}
           {guideSprite && (
             <GloriaSprite
               x={guideSprite.x}
@@ -706,6 +734,11 @@ export default function GloriaLandCanvas({
             onBossContact={strikeBoss}
             talkZone={guideSprite ? { x: guideSprite.x, y: guideSprite.y } : undefined}
             onTalkChange={setGuideTalking}
+            chestZone={chest && !chest.opened && !chestOpening && bossSprite && bossState === "gone" ? { x: bossSprite.x, y: bossSprite.y } : undefined}
+            onChestReach={() => {
+              if (prefersReducedMotion()) chest?.onOpen(); // no animation to wait for
+              else setChestOpening(true);
+            }}
           />
         </GloriaLandSprites>
       )}

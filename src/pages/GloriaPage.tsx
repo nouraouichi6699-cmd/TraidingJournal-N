@@ -25,6 +25,7 @@ import GloriaMapView from "../components/gloria/GloriaMapView";
 import GloriaLandView from "../components/gloria/GloriaLandView";
 import GloriaCloudTransition, { prefersReducedMotion } from "../components/gloria/GloriaCloudTransition";
 import { buildMapZones, type MapZone, type ZoneMapState } from "../components/gloria/gloriaZones";
+import { badgeCollection } from "../components/gloria/gloriaBadges";
 import { gt } from "../components/gloria/gloriaText";
 
 const EMPTY_RADAR: GloriaRadarStats = { precision: 0, speed: 0, defense: 0, wisdom: 0, recovery: 0, intelligence: 0, power: 0 };
@@ -296,6 +297,7 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
           radar={live.radar}
           evaluating={evaluating}
           onRefresh={refresh}
+          badges={badgeCollection(mapZones)}
         />
       </div>
 

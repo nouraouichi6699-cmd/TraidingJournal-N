@@ -8,6 +8,7 @@ import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { CHARACTER_INFO, gt, LEVEL_TEXT, RANK_TEXT, STAT_TEXT } from "./gloriaText";
 import { GloriaPortrait, TIER_STYLE } from "./gloriaCharacterUi";
 import { HERO_TEXT } from "./gloriaHeroText";
+import type { GloriaBadge } from "./gloriaBadges";
 import "./gloria.css";
 
 const RANK_COLOR: Record<GloriaRank, string> = {
@@ -101,9 +102,43 @@ interface Props {
   radar: GloriaRadarStats;
   evaluating: boolean;
   onRefresh: () => void;
+  /** The zones' badges, earned or still to win (gloriaBadges.badgeCollection). */
+  badges?: { badge: GloriaBadge; earned: boolean }[];
 }
 
-export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero, totalXp, rank, elfMeter, radar, evaluating, onRefresh }: Props) {
+const BADGES_TEXT: Record<Lang, string> = { en: "Badges", ar: "الشارات", fr: "Badges" };
+const LOCKED_BADGE_TEXT: Record<Lang, string> = { en: "Beat this land's boss to win it", ar: "اهزم زعيم هذه الأرض لتربحها", fr: "Battez le boss de cette terre pour le gagner" };
+
+/** The badge collection: one medal per land, gold once its boss is beaten, a dim "?" until then. */
+function BadgeStrip({ badges, lang }: { badges: { badge: GloriaBadge; earned: boolean }[]; lang: Lang }) {
+  if (!badges.length) return null;
+  const got = badges.filter((b) => b.earned).length;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+        {BADGES_TEXT[lang]} <span dir="ltr" className="tabular-nums">{got}/{badges.length}</span>
+      </span>
+      <ul className="flex gap-1">
+        {badges.map(({ badge, earned }) => (
+          <li
+            key={badge.zoneId}
+            title={earned ? badge.name[lang] : LOCKED_BADGE_TEXT[lang]}
+            aria-label={earned ? badge.name[lang] : LOCKED_BADGE_TEXT[lang]}
+            className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${
+              earned
+                ? "border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-700 shadow-[0_0_8px_rgba(251,191,36,.5)]"
+                : "border border-white/15 bg-black/30 text-[11px] font-bold text-muted"
+            }`}
+          >
+            <span aria-hidden>{earned ? badge.icon : "?"}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero, totalXp, rank, elfMeter, radar, evaluating, onRefresh, badges = [] }: Props) {
   const t = gt(lang);
   const info = character ? CHARACTER_INFO[character] : null;
   const tier = TIER_STYLE[info?.level ?? "none"];
@@ -176,6 +211,7 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
         </div>
       </div>
 
+      <BadgeStrip badges={badges} lang={lang} />
       <ElfGauge value={elfMeter} lang={lang} />
       <Radar radar={radar} lang={lang} />
 

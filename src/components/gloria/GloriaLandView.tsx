@@ -27,6 +27,7 @@ import { getLandScene, getZoneLand, type LandGateId, type LandSceneId } from "./
 import type { TriggerGateId } from "./gloriaGateTriggers";
 import GloriaLandCanvas from "./GloriaLandCanvas";
 import { guideLines } from "./gloriaGuideText";
+import { badgeOf, isChestOpened, markChestOpened, type GloriaBadge } from "./gloriaBadges";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import GloriaMiniMap from "./GloriaMiniMap";
 import type { GuideTab } from "./GloriaGuidePanel";
@@ -38,6 +39,39 @@ const EXIT_TEXT: Record<Lang, string> = { en: "Exit game", ar: "الخروج م�
 const COMING_SOON: Record<Lang, string> = { en: "Coming Soon", ar: "قريباً", fr: "Bientôt disponible" };
 const GUIDE_TEXT: Record<Lang, string> = { en: "Guide", ar: "دليل", fr: "Guide" };
 const BOSS_FIRST_TEXT: Record<Lang, string> = { en: "Defeat the boss first!", ar: "اهزم الزعيم أولاً!", fr: "Battez d'abord le boss !" };
+const BADGE_TEXT = {
+  title: { en: "Treasure found!", ar: "وجدت الكنز!", fr: "Trésor trouvé !" },
+  earned: { en: "New badge earned", ar: "شارة جديدة", fr: "Nouveau badge" },
+  note: { en: "It now shows with your badges in the bar below.", ar: "أُضيفت إلى شاراتك في الشريط بالأسفل.", fr: "Il apparaît avec vos badges dans la barre en bas." },
+  ok: { en: "Great!", ar: "رائع!", fr: "Super !" },
+} satisfies Record<string, Record<Lang, string>>;
+
+/** The card that pops when a boss's treasure chest opens: the zone's badge, with a little glow. */
+function BadgeCard({ badge, lang, onClose }: { badge: GloriaBadge; lang: Lang; onClose: () => void }) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => okRef.current?.focus({ preventScroll: true }), []);
+  return (
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-label={BADGE_TEXT.title[lang]}>
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="gz-badge-card w-full max-w-xs rounded-2xl border-2 border-amber-400/60 bg-gradient-to-b from-stone-900 to-black px-6 py-5 text-center text-amber-50 shadow-[0_0_40px_rgba(251,191,36,.35)]">
+        <p className="text-sm font-bold uppercase tracking-widest text-amber-300">{BADGE_TEXT.title[lang]}</p>
+        <div className="mx-auto my-4 flex h-20 w-20 items-center justify-center rounded-full border-4 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-700 text-4xl shadow-[0_0_24px_rgba(251,191,36,.6)]" aria-hidden>
+          {badge.icon}
+        </div>
+        <p className="text-xs text-amber-200/70">{BADGE_TEXT.earned[lang]}</p>
+        <p className="mt-0.5 text-lg font-extrabold text-amber-100">{badge.name[lang]}</p>
+        <p className="mt-2 text-xs text-stone-300">{BADGE_TEXT.note[lang]}</p>
+        <button
+          ref={okRef}
+          type="button"
+          onClick={onClose}
+          className="mt-4 rounded-full bg-amber-500 px-5 py-1.5 text-sm font-bold text-black transition hover:bg-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+        >
+          {BADGE_TEXT.ok[lang]}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   mz: MapZone;
@@ -68,6 +102,18 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   // A fresh id per toast restarts it when the same gate is clicked again while it is still showing.
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  // The boss's treasure chest (once it's beaten): opened or not is remembered per zone; opening it shows the badge.
+  const badge = badgeOf(mz);
+  const [chestOpened, setChestOpened] = useState(() => (badge ? isChestOpened(badge.zoneId) : false));
+  useEffect(() => setChestOpened(badge ? isChestOpened(badge.zoneId) : false), [badge?.zoneId]);
+  const [badgeShown, setBadgeShown] = useState<GloriaBadge | null>(null);
+  const openChest = useCallback(() => {
+    if (!badge) return;
+    markChestOpened(badge.zoneId);
+    setChestOpened(true);
+    setBadgeShown(badge);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badge?.zoneId]);
 
   // Arriving in a land: focus the way back (the mini-map), with the welcome card and toast closed.
   useEffect(() => {
@@ -121,7 +167,8 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
             character={character}
             bossHealth={mz.bossHealth}
             bossName={mz.zone ? (lang === "ar" ? mz.zone.bossNameAr : mz.zone.bossName) : undefined}
-            guideLines={guideLines(mz, lang)}
+            guideLines={guideLines(mz, lang, mz.bossDefeated && !!badge && !chestOpened)}
+            chest={mz.bossDefeated && badge ? { opened: chestOpened, onOpen: openChest } : undefined}
           />
         </div>
       ) : (
@@ -167,6 +214,8 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
       )}
 
       {welcomeOpen && <GloriaWelcomeModal zone={visual} lang={lang} onClose={() => setWelcomeOpen(false)} />}
+
+      {badgeShown && <BadgeCard badge={badgeShown} lang={lang} onClose={() => setBadgeShown(null)} />}
 
       {onExitGame && (
         <button
