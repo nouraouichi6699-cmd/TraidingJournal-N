@@ -32,6 +32,17 @@ import { useSettings } from "../useSettings";
 import { usePrivacy } from "../usePrivacy";
 import { fmtMoney } from "../lib/money";
 import { eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
+import { marketMoverTag } from "../lib/marketMovers";
+
+/** A market mover's short name ("NFP", "CPI"...) on a gold ticket-shaped tag, so the big releases stand apart. */
+function MoverTag({ tag, big = false }: { tag: string; big?: boolean }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center font-black uppercase tracking-wider text-[#1a1203] ${big ? "h-7 ps-3 pe-4 text-sm" : "h-5 ps-2 pe-3 text-[10px]"}`}
+      style={{ background: "linear-gradient(135deg, #fde68a, #f59e0b)", clipPath: "polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 5px 50%)", filter: "drop-shadow(0 0 6px rgba(245,158,11,.45))" }}>
+      {tag}
+    </span>
+  );
+}
 import HeartButton from "./HeartButton";
 import DateInput from "./DateInput";
 import { evKey, type Interests } from "../useInterests";
@@ -439,8 +450,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
             <div key={k}>
               <div className="sticky top-0 z-10 border-y border-border bg-bg px-4 py-1.5 text-sm font-bold text-icon backdrop-blur">{dayLabel(k)}</div>
               {(() => {
-                const lows = list.filter((e) => e.impact === "low"), folded = lows.length > 1 && !lowOpen.has(k);
-                const shown = folded ? list.filter((e) => e.impact !== "low") : list;
+                const isLow = (e: Ev) => e.impact === "low" && !marketMoverTag(e.title, e.currency); // a mover is never folded away
+                const lows = list.filter(isLow), folded = lows.length > 1 && !lowOpen.has(k);
+                const shown = folded ? list.filter((e) => !isLow(e)) : list;
                 const flip = () => setLowOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
                 return <>
               {shown.map((e) => {
@@ -448,8 +460,10 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                 const mins = (now - +new Date(e.time)) / 60e3;
                 const on = interests.has(evKey(e));
                 const open = openId === e.id;
+                const mover = marketMoverTag(e.title, e.currency);
                 return (
-                  <div key={e.id} className="border-b border-border last:border-0">
+                  <div key={e.id} className="border-b border-border last:border-0"
+                    style={mover ? { background: "linear-gradient(90deg, color-mix(in srgb, #f59e0b 12%, transparent), transparent 55%)", boxShadow: "inset 3px 0 0 #f59e0b" } : undefined}>
                     <div role="row" tabIndex={0} onClick={() => setOpenId(open ? null : e.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setOpenId(open ? null : e.id))}
                       className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm transition-colors hover:bg-primary-tint ${grid}`}>
                       <span className="tnum text-muted">{dateCell(e)}</span>
@@ -460,9 +474,11 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                       </span>
                       <span className="flex items-center gap-2 font-semibold"><Flag cur={e.currency} />{e.currency}</span>
                       <span dir="auto" className="flex min-w-0 flex-1 basis-full items-center gap-2 font-medium md:basis-auto">
-                        <span title={t(IMP_KEY[e.impact])} aria-label={t(IMP_KEY[e.impact])} className={`shrink-0 rounded-full ${e.impact === "high" ? "h-3 w-3" : "h-2.5 w-2.5"}`}
-                          style={{ background: IMP_DOT[e.impact], boxShadow: e.impact === "high" ? `0 0 8px ${IMP_DOT.high}` : undefined }} />
-                        <span className={`truncate ${e.impact === "high" ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
+                        {/* market movers: a diamond instead of the dot, and their short name on a gold tag */}
+                        <span title={t(IMP_KEY[e.impact])} aria-label={t(IMP_KEY[e.impact])} className={`shrink-0 ${mover ? "h-3 w-3 rotate-45 rounded-[2px]" : `rounded-full ${e.impact === "high" ? "h-3 w-3" : "h-2.5 w-2.5"}`}`}
+                          style={{ background: IMP_DOT[e.impact], boxShadow: e.impact === "high" || mover ? `0 0 8px ${IMP_DOT[e.impact]}` : undefined }} />
+                        {mover && <MoverTag tag={mover} />}
+                        <span className={`truncate ${e.impact === "high" || mover ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
                       </span>
                       <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}: </span>{e.previous || "—"}</span>
                       <span className="tnum md:text-end">
@@ -542,7 +558,7 @@ function NextBigCard({ e, now, rec, openN, money, LL, dateCell }: {
           <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide" style={{ color: "var(--impact-high)" }}>
             <span className="h-2.5 w-2.5 animate-pulse rounded-full" style={{ background: "var(--impact-high)" }} />{LL(TX.next)}
           </div>
-          <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span><span dir="auto" className="truncate">{e.title}</span></div>
+          <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span>{(() => { const m = marketMoverTag(e.title, e.currency); return m ? <MoverTag tag={m} big /> : null; })()}<span dir="auto" className="truncate">{e.title}</span></div>
           <div className="tnum mt-0.5 text-xs text-muted">{dateCell(e)} · F {e.forecast || "—"} · P {e.previous || "—"}</div>
         </div>
         <div className="flex items-center gap-2" dir="ltr">
