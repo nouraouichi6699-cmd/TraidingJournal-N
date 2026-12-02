@@ -53,7 +53,7 @@ export const HERO_SHEETS: Partial<Record<GloriaCharacterId, SpriteSheet>> = Obje
 const ATTACK_FRAME_COUNT: Partial<Record<GloriaCharacterId, number>> = {
   warrior: 13, healer: 13, rogue: 9, assassin: 9, tank: 9, sniper: 9, elf: 9, mage: 9,
 };
-const HAS_DEATH: ReadonlySet<GloriaCharacterId> = new Set(["warrior", "sniper", "assassin", "rogue", "savage", "healer", "mage"]);
+const HAS_DEATH: ReadonlySet<GloriaCharacterId> = new Set(["warrior", "sniper", "assassin", "rogue", "savage", "healer", "mage", "elf", "tank"]);
 
 interface HeroCombat {
   attack: { north: string[]; south: string[] } | null;
