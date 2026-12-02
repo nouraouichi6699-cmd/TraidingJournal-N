@@ -1,0 +1,27 @@
+// Run: npx tsx src/lib/eventReaction.test.ts
+import { eventReaction, pairOf, scenarioOf } from "./eventReaction";
+let pass = 0, fail = 0;
+const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
+const d = (r: { symbol: string; dir: string }[], s: string) => r.find((m) => m.symbol === s)?.dir;
+const nfp = eventReaction("USD", "Non-Farm Employment Change");
+is("NFP above: USD up", nfp.currencyAbove === "up");
+is("NFP above: EURUSD down", d(nfp.above, "EURUSD") === "down");
+is("NFP above: USDJPY up", d(nfp.above, "USDJPY") === "up");
+is("NFP above: gold down", d(nfp.above, "XAUUSD") === "down");
+is("NFP below: EURUSD up", d(nfp.below, "EURUSD") === "up");
+const claims = eventReaction("USD", "Unemployment Claims");
+is("claims above = bad for USD", claims.currencyAbove === "down" && d(claims.above, "EURUSD") === "up" && d(claims.above, "XAUUSD") === "up");
+const eur = eventReaction("EUR", "CPI y/y");
+is("EUR CPI above: EURUSD up, EURGBP up", d(eur.above, "EURUSD") === "up" && d(eur.above, "EURGBP") === "up");
+const oil = eventReaction("USD", "Crude Oil Inventories", ["USOIL"]);
+is("crude inventories above: oil down", d(oil.above, "USOIL") === "down" && d(oil.below, "USOIL") === "up" && oil.above[0].mine);
+const mineR = eventReaction("USD", "CPI m/m", ["XAUUSD.m", "GBPJPY", "eurusd-pro"]);
+is("my USD pairs first, marked", mineR.above[0].symbol === "XAUUSD" && mineR.above[0].mine && mineR.above[1].symbol === "EURUSD" && mineR.above[1].mine);
+is("a traded pair without USD is not shown", !mineR.above.some((m) => m.symbol === "GBPJPY"));
+is("capped at 6", mineR.above.length === 6);
+is("pairOf strips suffixes", pairOf("XAUUSD.m") === "XAUUSD" && pairOf("EUR/USD") === "EURUSD" && pairOf("US30") === null);
+const num = (s: string) => parseFloat(s.replace(/[^\d.-]/g, ""));
+is("scenario above", scenarioOf("182K", "150K", num) === "above");
+is("scenario below", scenarioOf("0.1%", "0.3%", num) === "below");
+is("in line or not out yet", scenarioOf("0.3%", "0.3%", num) === null && scenarioOf("", "0.3%", num) === null);
+console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
