@@ -11,23 +11,10 @@ import { csvRows } from "./benchmark";
 import { tradeOutcomeOf } from "./outcome";
 
 export interface IBar { t: number; o: number; h: number; l: number; c: number } // t = bar start (ms)
-export type Dst = "none" | "us" | "eu";
-export interface TimeModel { base: number; dst: Dst } // broker clock = UTC + base hours (+1 while daylight saving is on)
-export const modelId = (m: TimeModel) => `${m.base}|${m.dst}`;
-export const parseModel = (s: string): TimeModel | null => { const [b, d] = s.split("|"); const base = Number(b); return Number.isInteger(base) && base >= -12 && base <= 14 && (d === "none" || d === "us" || d === "eu") ? { base, dst: d } : null; };
+export { dstOn, modelId, offsetMs, parseModel, wallToUtc, type Dst, type TimeModel } from "./brokerClock";
+import { offsetMs, wallToUtc, type Dst, type TimeModel } from "./brokerClock";
 
 const H = 3600e3, MIN = 6e4;
-const sundayOn = (y: number, m0: number, day: number) => { const d = new Date(Date.UTC(y, m0, day)); return Date.UTC(y, m0, day + ((7 - d.getUTCDay()) % 7)); }; // first Sunday on or after
-const lastSunday = (y: number, m0: number) => { const d = new Date(Date.UTC(y, m0 + 1, 0)); return Date.UTC(y, m0, d.getUTCDate() - d.getUTCDay()); };
-/** Daylight saving at a UTC instant: US (2nd Sunday of March to 1st Sunday of November, 2:00 New York) or EU (last Sunday of March to last Sunday of October, 1:00 UTC). */
-export function dstOn(dst: Dst, u: number): boolean {
-  if (dst === "none") return false;
-  const y = new Date(u).getUTCFullYear();
-  return dst === "us" ? u >= sundayOn(y, 2, 8) + 7 * H && u < sundayOn(y, 10, 1) + 6 * H : u >= lastSunday(y, 2) + H && u < lastSunday(y, 9) + H;
-}
-export const offsetMs = (m: TimeModel, u: number) => (m.base + (dstOn(m.dst, u) ? 1 : 0)) * H;
-/** Broker wall time (read as UTC) → true UTC. */
-export const wallToUtc = (m: TimeModel, w: number) => w - offsetMs(m, w - m.base * H);
 
 /** The bar that contains instant u (bars sorted by start, all `minutes` long), or null. */
 export function barAt(bars: IBar[], minutes: number, u: number): IBar | null {

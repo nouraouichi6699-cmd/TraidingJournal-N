@@ -1,20 +1,10 @@
 // Pieces shared by the challenge cards (prop firm, personal, own rules): the account's clock, labels, a progress bar, a
 // ring, the candle that speaks the card's news, the map of the days and the balance chart.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import type { Account, Lang } from "../types";
+import type { Lang } from "../types";
 import Mascot, { type Mood } from "./Mascot";
-import { offsetMs, parseModel, type TimeModel } from "../lib/path";
-import { readClock } from "../lib/pathData";
 
-const GUESS: TimeModel = { base: 2, dst: "us" };
-/** Now on the account's clock ("YYYY-MM-DDTHH:MM"): the broker's (Trade path's clock, else UTC+2/+3) for MT5, the device's for others. */
-export function nowFor(a: Account | undefined, now = Date.now()) {
-  if (a?.platform !== "mt5") return new Date(now - new Date(now).getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
-  const c = readClock(), m = (c.override && parseModel(c.override)) || (c.auto[a.id] && parseModel(c.auto[a.id].m)) || GUESS;
-  return new Date(now + offsetMs(m, now)).toISOString().slice(0, 16);
-}
-/** Today in the account's clock (YYYY-MM-DD). */
-export const todayFor = (a: Account | undefined, now = Date.now()) => nowFor(a, now).slice(0, 10);
+export { nowFor, todayFor } from "../lib/brokerClock";
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 export const loc = (lang: Lang) => (lang === "ar" ? "ar-u-nu-latn" : lang === "en" ? "en-GB" : lang); // day before month in every language
 export const dayLabel = (d: string, lang: Lang) => new Intl.DateTimeFormat(loc(lang), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));

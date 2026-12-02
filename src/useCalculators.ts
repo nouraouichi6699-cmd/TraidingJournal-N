@@ -8,7 +8,7 @@ import type { CashFlow } from "./lib/cashflow";
 import { currentBalance } from "./lib/balance";
 import { challengeState, readChallenges } from "./lib/challenge";
 import { capitalFor, capSrcOf, capSwitchPatch, lotsFromBalanceRule, parseNum, SIZE_STATE_KEY, pipSizeFor, pipsToDistance, positionSize, symbolSpec, type CapSrc, type DistUnit } from "./lib/calcCore";
-import { todayFor } from "./components/challengeUi";
+import { todayFor } from "./lib/brokerClock";
 
 /** Asking the app to open the Charts view (from calculator links). */
 export const OPEN_CHARTS = "mizan-open-charts";

@@ -3,9 +3,10 @@
 import type { Trade } from "../types";
 import { atrPct, tickerFor, type Bar, type Ticker } from "./benchmark";
 import { addDays, importCsv, INTERVAL_MIN, INTRADAY_DAYS, intradayChunks, loadDaily, loadIntraday, type Interval, type LoadError } from "./marketData";
+import { CLOCK, readClock } from "./brokerClock";
 import { detectModel, MIN_BARS, modelId, parseIntradayCsv, parseModel, tradePath, wallToUtc, type Entry, type IBar, type Path, type TimeModel } from "./path";
 
-const STORE = "mizan-path:v1", CLOCK = "mizan-path-clock:v1", DAY = 864e5;
+const STORE = "mizan-path:v1", DAY = 864e5;
 export type NoPath = "noTicker" | "noData" | "tiny" | "coarse" | "short" | "gap" | "clock" | "old"; // "short": stored before tiny / coarse were told apart
 /** Why a trade could not be measured from bars of `minutes`: under 3 one-minute bars, shorter than 3 coarser bars, or prices missing for part of it. */
 const why = (s: number, e: number, minutes: number): NoPath => (e - s >= MIN_BARS * minutes * 6e4 ? "gap" : minutes <= 1 ? "tiny" : "coarse");
@@ -33,9 +34,7 @@ function writePaths(m: Map<string, Stored>) {
 /** Forget downloaded paths (keeps paths measured from imported CSV bars). */
 export function clearDownloadedPaths() { const m = readPaths(); for (const [k, v] of m) if (!("src" in v && v.src === "csv")) m.delete(k); writePaths(m); }
 
-/** Broker clock: chosen by the user (applies to every account) or detected per account. */
-export interface ClockStore { override: string; auto: Record<string, { m: string; n: number; at: number }> }
-export const readClock = (): ClockStore => ({ override: "", auto: {}, ...readJson<Partial<ClockStore>>(CLOCK, {}) });
+export { readClock, type ClockStore } from "./brokerClock";
 export const saveClockOverride = (m: TimeModel | null) => { const c = readClock(); c.override = m ? modelId(m) : ""; writeJson(CLOCK, c); };
 
 export const wall = (s: string | null | undefined) => { if (!s) return NaN; let x = s.trim().replace(" ", "T").slice(0, 16); if (x.length === 10) x += "T00:00"; return Date.parse(`${x}Z`); };

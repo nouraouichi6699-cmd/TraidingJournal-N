@@ -5,7 +5,6 @@ import { supabase } from "./lib/supabase";
 import { initialSync, startRowSync, haltSync, resumeSync } from "./lib/rowSync";
 import { initialSettingsSync, startSettingsSync, settingsIdle } from "./lib/settingsSync";
 import { useInterests } from "./useInterests";
-import { edgeAlerts, weeklyReport } from "./lib/tradeLab";
 import { commonCurrency, fmtMoney, ltrNumbers } from "./lib/money";
 import Header from "./components/Header";
 import Sidebar, { type View } from "./components/Sidebar";
@@ -20,10 +19,9 @@ import { setPrivacy } from "./usePrivacy";
 import { useAccounts } from "./useAccounts";
 import { makeT, type Key } from "./i18n";
 import { OPEN_CALCULATOR, OPEN_CHARTS, type CalcNav } from "./useCalculators";
-import { publishBotRules } from "./lib/tradeRules";
-import { CHANGED } from "./lib/myStrategies";
 import { clearEconCacheForUser } from "./lib/econNewsCache";
 import type { Lang, Theme } from "./types";
+const CHANGED = "mizan-strategies"; // = myStrategies.CHANGED, inlined so the strategies library stays off the entry chunk
 
 // Every view other than the Dashboard (kept in the main bundle so the first screen never waits on a chunk).
 // Each loader is also used directly for idle-time prefetching after sign-in.
@@ -173,23 +171,26 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
   useEffect(() => startSettingsSync(userId), [userId]);
   // The rules of the trader's strategies, for the Telegram question under each new trade: sent again on every change.
   useEffect(() => {
-    const go = () => void publishBotRules(lang);
+    const go = () => void import("./lib/tradeRules").then((m) => m.publishBotRules(lang)); // off the entry chunk
     go();
     window.addEventListener(CHANGED, go);
     return () => window.removeEventListener(CHANGED, go);
   }, [lang]);
   const { accounts, add, remove, resolveMt5, setStartBalance } = useAccounts();
   const journal = useJournal();
+  // Trade analytics for the bell, fetched after start-up so they stay off the entry chunk.
+  const [lab, setLab] = useState<typeof import("./lib/tradeLab") | null>(null);
+  useEffect(() => { void import("./lib/tradeLab").then((m) => setLab(m)); }, []);
   // Edge alerts: accounts whose expectancy over the last 20 trades turned negative ring the bell (one notice per losing run).
-  const edge = useMemo(() => edgeAlerts(journal.trades, 20).map((a) => {
+  const edge = useMemo(() => (lab ? lab.edgeAlerts(journal.trades, 20) : []).map((a) => {
     const acc = accounts.find((x) => x.id === a.accountId);
     const sub = `${t("notifEdgeSub")} ${fmtMoney(a.exp, { cents: true, currency: acc?.currency })} · ${t("chRollWin")} ${Math.round(a.winRate)}%`;
     // Trade times are wall times (read as UTC): shift so the panel shows them as written in the file.
     return { id: `e:${a.accountId}:${a.key}`, kind: "edge" as const, title: `${t("notifEdge")} · ${acc?.name ?? ""}`, sub: lang === "ar" ? ltrNumbers(sub) : sub, time: a.t + new Date(a.t).getTimezoneOffset() * 60e3, soon: false };
-  }), [journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [lab, journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   // Weekly report: the last complete week (Monday to Sunday, close time) in one notice.
   const week = useMemo(() => {
-    const w = weeklyReport(journal.trades, Date.now() - new Date().getTimezoneOffset() * 60e3);
+    const w = lab?.weeklyReport(journal.trades, Date.now() - new Date().getTimezoneOffset() * 60e3);
     if (!w) return [];
     const cur = commonCurrency(accounts), m = (n: number) => fmtMoney(n, { sign: true, currency: cur });
     const df = new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", timeZone: "UTC" }), hh = (h: number) => `${String(h).padStart(2, "0")}h`;
@@ -197,7 +198,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
     const sub = [`${m(w.net)} · ${w.n} ${t("monthTrades")} · ${t("chRollWin")} ${Math.round(w.winRate)}%`, w.best ? `${t("chBest")} ${hh(w.best.h)} ${m(w.best.net)}` : "",
       w.worst ? `${t("chWorst")} ${hh(w.worst.h)} ${m(w.worst.net)}` : "", habit, w.prevNet != null ? `${t("notifWeekPrev")} ${m(w.prevNet)}` : ""].filter(Boolean).join(" · ");
     return [{ id: `w:${w.week}`, kind: "week" as const, title: `${t("notifWeek")} · ${df.format(new Date(`${w.week}T00:00Z`))} – ${df.format(new Date(w.end))}`, sub: lang === "ar" ? ltrNumbers(sub) : sub, time: w.end + new Date(w.end).getTimezoneOffset() * 60e3, soon: false }];
-  }, [journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lab, journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const trading = useMemo(() => [...edge, ...week], [edge, week]);
   const interests = useInterests(trading);
   const [connecting, setConnecting] = useState(false);
