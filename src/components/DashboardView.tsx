@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { readSettings } from "../useSettings";
@@ -20,7 +20,7 @@ import { commonCurrency } from "../lib/money";
 import type { CashFlow } from "../lib/cashflow";
 import type { Account, Lang, Trade } from "../types";
 
-interface Props { t: (k: Key) => string; lang: Lang; accounts: Account[]; trades: Trade[]; flows?: CashFlow[]; userId?: string; onOpenDay?: (day: string, hotspot?: boolean) => void }
+interface Props { t: (k: Key) => string; lang: Lang; /** Theme / full screen, beside the privacy eye. */ tools?: ReactNode; accounts: Account[]; trades: Trade[]; flows?: CashFlow[]; userId?: string; onOpenDay?: (day: string, hotspot?: boolean) => void }
 const STORE = "mizan-dashboard-v2", FILTER = "mizan-dash-filter";
 const COLS = 12, PAD = 8;
 
@@ -77,7 +77,7 @@ const fromKey = (r: string) => {
   d.setDate(d.getDate() - Number(r)); return d.toISOString().slice(0, 10);
 };
 
-export default function DashboardView({ lang, accounts: accountsIn, trades: allIn, flows: flowsIn = [], userId, onOpenDay }: Props) {
+export default function DashboardView({ lang, tools, accounts: accountsIn, trades: allIn, flows: flowsIn = [], userId, onOpenDay }: Props) {
   const { glass } = useIconGlass();
   const privacy = usePrivacy();
   const { editing, toggle } = useDashEdit();
@@ -207,6 +207,7 @@ export default function DashboardView({ lang, accounts: accountsIn, trades: allI
               <button type="button" aria-label="reset" onClick={() => setCells(flow(DEFAULT_IDS))} className={`icon-btn${glass ? " mz-no-glass" : ""} !h-8 !w-8`}><StyledIcon icon={RotateCcw} size={26} color="#94a3b8" plain={{ size: 14, className: "text-icon" }} /></button>
             </>
           )}
+          {tools}
           {/* privacy: hide or show every balance and amount */}
           <button type="button" aria-pressed={privacy.hidden} onClick={privacy.toggle}
             aria-label={L(privacy.hidden ? TT.privShow : TT.privHide)} title={L(privacy.hidden ? TT.privShow : TT.privHide)}

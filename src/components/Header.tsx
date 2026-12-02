@@ -44,7 +44,7 @@ const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; st
 
 
 /** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
- *  tools live on ToolRail (below). */
+ *  account tools (AccountTools) sit beside the avatar; theme and full screen (ViewTools) on the dashboard. */
 /** Calendar / News beside the sessions: a distinct icon and colour each, the name, and a red count. */
 function TopLink({ icon: Icon, color, label, count, countTitle, onClick }: { icon: LucideIcon; color: string; label: string; count: number; countTitle: string; onClick?: () => void }) {
   return (
@@ -59,7 +59,7 @@ function TopLink({ icon: Icon, color, label, count, countTitle, onClick }: { ico
   );
 }
 
-export default function Header({ lang, t, name, accounts, avatar, onProfile, onNews, onCalendar }: Props) {
+export default function Header({ lang, t, name, accounts, avatar, onProfile, onNews, onCalendar, onLang, onCharts, interests, onSettings }: Props) {
   const highToday = useHighImpactToday();
   const fresh = useNewsCount();
   // The badge of the account the dashboard is filtered on; "all" shows one only when every account shares the same mode.
@@ -90,8 +90,9 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile, onN
           countTitle={{ en: `${fresh} new headlines`, ar: `${fresh} عناوين جديدة`, fr: `${fresh} nouveaux titres` }[lang]} />
       </div>
 
-      {/* right: the account */}
-      <div className="flex items-center justify-end">
+      {/* right: language, notifications, settings, then the account */}
+      <div className="flex items-center justify-end gap-2">
+        <AccountTools lang={lang} t={t} onLang={onLang} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} interests={interests} onSettings={onSettings} />
         {/* the account: straight to the profile */}
         <button type="button" aria-label={t("profile")} title={t("profile")} onClick={onProfile}
           className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-surface" style={{ boxShadow: "0 0 10px 0 color-mix(in srgb, var(--primary) 40%, transparent)" }}>
@@ -102,30 +103,13 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile, onN
   );
 }
 
-/** The tools, on a slim bar along the end edge (a mirror of the sidebar): language and notifications, then theme,
- *  full screen and settings. Their menus open beside the bar. */
-export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "onTheme" | "onSettings">) {
-  const appSettings = useSettings();
-  const activeId = useActiveTheme();
-  const customs = appSettings.customThemes ?? [];
-  const [full, setFull] = useState(!!document.fullscreenElement);
-  useEffect(() => {
-    const on = () => setFull(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
-  const toggleFull = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else document.documentElement.requestFullscreen?.().catch(() => { });
-  };
+/** The account tools beside the avatar: language, notifications and settings. */
+export function AccountTools({ lang, t, onLang, onNews, onCalendar, onCharts, interests, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "onSettings">) {
   const { glass, fill } = useIconGlass();
   const ng = glass ? " mz-no-glass" : "";
   return (
-    <nav aria-label="Tools" className="sticky top-3 z-40 m-3 flex w-[60px] shrink-0 flex-col items-center gap-1 self-start rounded-2xl border border-border bg-surface p-2">
-
-
-
-        <Dropdown side="beside" label={t("language")} bare={glass} trigger={G(Globe, "#3b82f6")}>
+    <div className="flex items-center gap-1">
+        <Dropdown label={t("language")} bare={glass} trigger={G(Globe, "#3b82f6")}>
           {(close) =>
             languages.map((l) => (
               <button key={l.code} role="menuitemradio" aria-checked={lang === l.code} onClick={() => { onLang(l.code); close(); }} className="menu-item">
@@ -137,7 +121,6 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
         </Dropdown>
 
         <Dropdown
-          side="beside"
           bare={glass}
           label={t("notifications")}
           panelClass="w-[min(92vw,380px)]"
@@ -153,40 +136,58 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
           {(close) => <NotificationsPanel t={t} lang={lang} interests={interests} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} close={close} />}
         </Dropdown>
 
-      <hr className="mx-2 my-1 w-8 border-border" />
+        <button type="button" aria-label={t("settings")} title={t("settings")} onClick={onSettings} className={`icon-btn${ng}`}>
+          {G(Settings, GREY)}
+        </button>
+    </div>
+  );
+}
 
-      <Dropdown side="beside" label={t("theme")} bare={glass} panelClass="min-w-[190px]" trigger={G(Palette, "#a855f7")}>
-        {(close) => (
-          <>
-            <p className="px-2 pb-1 pt-1 text-xs font-semibold text-muted">{t("theme")}</p>
-            {(Object.keys(themeNames) as Theme[]).map((th) => (
-              <button key={th} role="menuitemradio" aria-checked={activeId === th} onClick={() => { onTheme(th); close(); }} className="menu-item">
+/** The view tools on the dashboard, beside the privacy eye and Customize: theme and full screen. */
+export function ViewTools({ lang, t, onTheme }: Pick<Props, "lang" | "t" | "onTheme">) {
+  const appSettings = useSettings();
+  const activeId = useActiveTheme();
+  const customs = appSettings.customThemes ?? [];
+  const [full, setFull] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => { });
+  };
+  return (
+    <>
+    <Dropdown label={t("theme")} bare panelClass="min-w-[190px]" trigger={<span className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-border bg-surface transition hover:bg-primary-tint"><Palette size={16} className="text-icon" /></span>}>
+      {(close) => (
+        <>
+          <p className="px-2 pb-1 pt-1 text-xs font-semibold text-muted">{t("theme")}</p>
+          {(Object.keys(themeNames) as Theme[]).map((th) => (
+            <button key={th} role="menuitemradio" aria-checked={activeId === th} onClick={() => { onTheme(th); close(); }} className="menu-item">
+              <Palette size={16} className="text-icon" />
+              <span className="flex-1 text-start">{themeNames[th][lang]}</span>
+              {activeId === th && <Check size={16} className="text-icon" />}
+            </button>
+          ))}
+          {customs.length > 0 && (
+            <>
+              <div className="my-1 h-px bg-border" aria-hidden />
+              <button role="menuitemradio" aria-checked={activeId === customs[0].id} onClick={() => { onTheme(customs[0].id); close(); }} className="menu-item">
                 <Palette size={16} className="text-icon" />
-                <span className="flex-1 text-start">{themeNames[th][lang]}</span>
-                {activeId === th && <Check size={16} className="text-icon" />}
+                <span className="flex-1 text-start">{customs[0].name}</span>
+                {activeId === customs[0].id && <Check size={16} className="text-icon" />}
               </button>
-            ))}
-            {customs.length > 0 && (
-              <>
-                <div className="my-1 h-px bg-border" aria-hidden />
-                <button role="menuitemradio" aria-checked={activeId === customs[0].id} onClick={() => { onTheme(customs[0].id); close(); }} className="menu-item">
-                  <Palette size={16} className="text-icon" />
-                  <span className="flex-1 text-start">{customs[0].name}</span>
-                  {activeId === customs[0].id && <Check size={16} className="text-icon" />}
-                </button>
-              </>
-            )}
-          </>
-        )}
-      </Dropdown>
+            </>
+          )}
+        </>
+      )}
+    </Dropdown>
 
-      <button type="button" aria-pressed={full} aria-label={t("fullscreen")} title={t("fullscreen")} onClick={toggleFull} className={`icon-btn${ng}`}>
-        {G(full ? Minimize2 : Maximize2, GREY)}
+      <button type="button" aria-pressed={full} aria-label={t("fullscreen")} title={t("fullscreen")} onClick={toggleFull} className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-border bg-surface transition hover:bg-primary-tint">
+        {full ? <Minimize2 size={16} className="text-icon" /> : <Maximize2 size={16} className="text-icon" />}
       </button>
-
-      <button type="button" aria-label={t("settings")} title={t("settings")} onClick={onSettings} className={`icon-btn${ng}`}>
-        {G(Settings, GREY)}
-      </button>
-    </nav>
+    </>
   );
 }
