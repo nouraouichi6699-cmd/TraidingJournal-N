@@ -7,6 +7,7 @@ import {
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { markNewsSeen } from "../useTopBadges";
 import type { Key } from "../i18n";
 import type { Lang } from "../types";
 import HeartButton from "./HeartButton";
@@ -130,6 +131,8 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
     setBusy(false);
     if (error || !data?.items) return setErr(true);
     setData(data as Payload);
+    const newest = (data as Payload).items.reduce((m, i) => (i.date > m ? i.date : m), "");
+    if (newest) markNewsSeen(newest); // the top bar's News count goes back to zero
   };
   useEffect(() => { void load(); }, []);
 

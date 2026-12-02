@@ -2,8 +2,9 @@ import type { LucideIcon } from "lucide-react";
 import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, Check } from "lucide-react";
+import { Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Tv, Check } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useHighImpactToday, useNewsCount } from "../useTopBadges";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
 import Dropdown from "./Dropdown";
@@ -44,7 +45,23 @@ const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; st
 
 /** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
  *  tools live on ToolRail (below). */
-export default function Header({ lang, t, name, accounts, avatar, onProfile }: Props) {
+/** Calendar / News beside the sessions: a distinct icon and colour each, the name, and a red count. */
+function TopLink({ icon: Icon, color, label, count, countTitle, onClick }: { icon: LucideIcon; color: string; label: string; count: number; countTitle: string; onClick?: () => void }) {
+  return (
+    <button type="button" onClick={onClick} title={count ? countTitle : label} aria-label={count ? `${label} (${countTitle})` : label}
+      className="relative flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold transition hover:bg-primary-tint">
+      <Icon size={18} strokeWidth={2} style={{ color }} />
+      <span className="hidden lg:inline">{label}</span>
+      {count > 0 && (
+        <span className="tnum absolute -end-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--loss)] px-1 text-[10px] font-bold text-white shadow">{count > 9 ? "9+" : count}</span>
+      )}
+    </button>
+  );
+}
+
+export default function Header({ lang, t, name, accounts, avatar, onProfile, onNews, onCalendar }: Props) {
+  const highToday = useHighImpactToday();
+  const fresh = useNewsCount();
   // The badge of the account the dashboard is filtered on; "all" shows one only when every account shares the same mode.
   const dashAcc = useDashAccount();
   const current = accounts.find((a) => a.id === dashAcc);
@@ -64,9 +81,13 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile }: P
         </div>
       </div>
 
-      {/* centre: market sessions */}
-      <div className="justify-self-center">
+      {/* centre: the economic calendar, the market sessions, the news */}
+      <div className="flex items-center gap-2 justify-self-center">
+        <TopLink icon={CalendarDays} color="#22d3ee" label={t("calendar")} count={highToday} onClick={onCalendar}
+          countTitle={{ en: `${highToday} high-impact events today`, ar: `${highToday} أخبار قوية اليوم`, fr: `${highToday} annonces à fort impact aujourd'hui` }[lang]} />
         <Sessions t={t} />
+        <TopLink icon={Tv} color="#e879f9" label={t("news")} count={fresh} onClick={onNews}
+          countTitle={{ en: `${fresh} new headlines`, ar: `${fresh} عناوين جديدة`, fr: `${fresh} nouveaux titres` }[lang]} />
       </div>
 
       {/* right: the account */}
@@ -81,8 +102,8 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile }: P
   );
 }
 
-/** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then language and
- *  notifications, theme, full screen and settings. Their menus open beside the bar. */
+/** The tools, on a slim bar along the end edge (a mirror of the sidebar): language and notifications, then theme,
+ *  full screen and settings. Their menus open beside the bar. */
 export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "onTheme" | "onSettings">) {
   const appSettings = useSettings();
   const activeId = useActiveTheme();
@@ -99,18 +120,8 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
   };
   const { glass, fill } = useIconGlass();
   const ng = glass ? " mz-no-glass" : "";
-  const tabs = [
-    { icon: CalendarDays, color: "#06b6d4", label: t("calendar"), onClick: onCalendar },
-    { icon: Newspaper, color: "#d946ef", label: t("news"), onClick: onNews },
-  ];
   return (
     <nav aria-label="Tools" className="sticky top-3 z-40 m-3 flex w-[60px] shrink-0 flex-col items-center gap-1 self-start rounded-2xl border border-border bg-surface p-2">
-        {tabs.map(({ icon, color, label, onClick }) => (
-          <button key={label} type="button" aria-label={label} title={label} onClick={onClick} className={`icon-btn${ng}`}>
-            {G(icon, color, 30)}
-          </button>
-        ))}
-        <hr className="mx-2 my-1 w-8 border-border" />
 
 
 
