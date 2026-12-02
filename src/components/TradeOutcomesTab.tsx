@@ -7,7 +7,8 @@ import { GROUPS, type OutcomeKey, type RecentTrade, type TradeOutcomes } from ".
 import { usePrivacy } from "../usePrivacy";
 import { GREEN, RED } from "./dashWidgets";
 import { MetricSection, ViewHeader, type Item, type View } from "./metricUi";
-import type { Lang } from "../types";
+import type { Lang, Trade } from "../types";
+import PsychologySection from "./PsychologySection";
 
 type Kind = "int" | "money" | "pct" | "ratio" | "z" | "pts";
 const kindOf = (k: OutcomeKey): Kind => {
@@ -31,7 +32,7 @@ const SECTION_META: { g: keyof typeof GROUPS; id: string; icon: JSX.Element }[] 
   { g: "dependence", id: "s3", icon: <Layers size={18} /> }, { g: "streaks", id: "s4", icon: <Flame size={18} /> },
 ];
 
-export default function TradeOutcomesTab({ lang, o, recent, onImport, currency = null }: { lang: Lang; o: TradeOutcomes; recent: RecentTrade[]; onImport?: () => void; currency?: string | null }) {
+export default function TradeOutcomesTab({ lang, o, recent, trades = [], onImport, currency = null }: { lang: Lang; o: TradeOutcomes; recent: RecentTrade[]; trades?: Trade[]; onImport?: () => void; currency?: string | null }) {
   const T = toT(lang);
   const { hidden } = usePrivacy();
   const [view, setView] = useState<View>("grid");
@@ -108,6 +109,7 @@ export default function TradeOutcomesTab({ lang, o, recent, onImport, currency =
         {SECTION_META.map((s) => (
           <MetricSection key={s.id} icon={s.icon} title={T(s.id)} subtitle={T(s.id + "d")} view={view} items={items[s.g]} top={s.g === "tradeResults" ? proportion : s.g === "streaks" ? strip : undefined} />
         ))}
+        <PsychologySection lang={lang} trades={trades} currency={currency} />
       </div>
     </div>
   );

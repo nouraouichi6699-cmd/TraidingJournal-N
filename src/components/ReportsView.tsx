@@ -217,7 +217,7 @@ export default function ReportsView({ nav, onNavDone, t, lang, accounts: account
       {tab === "overview" ? (
         <OverviewTab lang={lang} o={ov} currency={currency} twr={rc.twr} />
       ) : tab === "outcomes" ? (
-        <TradeOutcomesTab lang={lang} o={outcomes} recent={recent} onImport={onImport} currency={currency} />
+        <TradeOutcomesTab lang={lang} o={outcomes} recent={recent} trades={list} onImport={onImport} currency={currency} />
       ) : tab === "benchmark" ? (
         <BenchmarkTab lang={lang} trades={list} start={periodStart} flows={flowSplit.period} currency={currency} />
       ) : tab === "portfolio" ? (
