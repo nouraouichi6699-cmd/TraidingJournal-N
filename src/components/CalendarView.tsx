@@ -167,10 +167,12 @@ const TX = {
   react: ["Usual market reaction", "رد فعل السوق المعتاد", "Réaction habituelle du marché"],
   above: ["Actual above forecast", "الفعلي أعلى من المتوقع", "Réel au-dessus du prévu"],
   below: ["Actual below forecast", "الفعلي أقل من المتوقع", "Réel en dessous du prévu"],
-  happened: ["What happened", "هذا ما حدث", "Ce qui s'est passé"],
+  happened: ["What happened", "ما حدث", "Ce qui s'est passé"],
   yours: ["You trade it", "تتداوله", "Vous le tradez"],
   reactNote: ["Hypothetical analysis from the forecast and the release's history, not investment advice: markets can move the other way.", "تحليل افتراضي مبني على الأرقام المتوقعة وتاريخ الخبر، ليس نصيحة استثمارية: قد يتحرك السوق عكس ذلك.", "Analyse hypothétique fondée sur le prévu et l'historique de l'annonce, pas un conseil d'investissement : le marché peut aller dans l'autre sens."],
-  likely: ["More likely", "الأرجح", "Plus probable"],
+  likely: ["More likely · hypothetical", "الأرجح · تحليل افتراضي", "Plus probable · hypothétique"],
+  unclear: ["Unclear", "غير واضح", "Incertain"],
+  mixed: ["The signals disagree", "الإشارات متعارضة", "Les signaux se contredisent"],
   whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
   fBetter: ["better", "أفضل", "meilleur"],
   fWorse: ["worse", "أسوأ", "moins bon"],
@@ -624,27 +626,47 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
       <span style={{ color: m.dir === "up" ? "var(--profit)" : "var(--loss)" }}>{m.dir === "up" ? "▲" : "▼"}</span>
     </span>
   );
-  const col = (side: "above" | "below") => {
-    const on = hit === side, off = hit != null && !on, fav = favored === side, unfav = favored != null && !fav;
-    const cur = r.currencyAbove ? (side === "above" ? r.currencyAbove : r.currencyAbove === "up" ? "down" : "up") : null;
+  // the verdict: what happened (after the release), the more likely side (before), or "unclear"
+  const side = hit ?? favored;
+  const curDir = (sd: "above" | "below") => (r.currencyAbove ? (sd === "above" ? r.currencyAbove : r.currencyAbove === "up" ? "down" : "up") : null);
+  const vDir = side ? curDir(side) : null;
+  const tone = vDir === "up" ? "var(--profit)" : vDir === "down" ? "var(--loss)" : "var(--muted)";
+  const bigChip = (m: Move) => (
+    <span key={m.symbol} title={m.mine ? LL(TX.yours) : undefined} className="tnum inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg/40 px-3 py-1.5 text-sm font-bold">
+      {m.mine && <span aria-hidden className="text-xs text-muted">★</span>}{m.symbol}
+      <span style={{ color: m.dir === "up" ? "var(--profit)" : "var(--loss)" }}>{m.dir === "up" ? "▲" : "▼"}</span>
+    </span>
+  );
+  const row = (sd: "above" | "below") => {
+    const cur = curDir(sd);
     return (
-      <div className={`rounded-xl border p-3 transition ${on || fav ? "border-[color-mix(in_srgb,var(--text)_40%,transparent)] bg-bg/50" : "border-border"} ${off ? "opacity-40" : unfav ? "opacity-55" : ""}`}>
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
-          <span>{LL(side === "above" ? TX.above : TX.below)}</span>
-          {cur && <span className="tnum font-bold" style={{ color: cur === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {cur === "up" ? "▲" : "▼"}</span>}
-          {on && <span className="rounded-full bg-[var(--text)] px-2 py-0.5 text-[10px] font-bold text-[var(--bg)]">{LL(TX.happened)}</span>}
-          {fav && <span className="rounded-full border border-[color-mix(in_srgb,var(--text)_40%,transparent)] px-2 py-0.5 text-[10px] font-bold text-text">{LL(TX.likely)}</span>}
-        </div>
-        <div className="flex flex-wrap gap-1.5">{(side === "above" ? r.above : r.below).map(chip)}</div>
+      <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-xs ${side === sd ? "" : "opacity-70"}`}>
+        <span className="text-muted">{LL(sd === "above" ? TX.above : TX.below)}</span>
+        {cur && <b className="tnum" style={{ color: cur === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {cur === "up" ? "▲" : "▼"}</b>}
+        <span className="text-muted">·</span>
+        {(sd === "above" ? r.above : r.below).map(chip)}
       </div>
     );
   };
   return (
     <div className={compact ? "" : "sm:col-span-3"}>
       {!compact && <p className="mb-2 text-xs text-muted">{LL(TX.react)}</p>}
-      <div className="grid gap-2 sm:grid-cols-2">{col("above")}{col("below")}</div>
+      {/* 1. the verdict, big */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-3"
+        style={{ borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`, background: `color-mix(in srgb, ${tone} 9%, transparent)` }}>
+        <div className="min-w-[150px]">
+          <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{LL(hit ? TX.happened : side ? TX.likely : TX.unclear)}</div>
+          {r.currencyAbove && (side
+            ? <div className="tnum text-2xl font-black" style={{ color: tone }}>{e.currency} {vDir === "up" ? "▲" : "▼"}</div>
+            : <div className="text-sm font-semibold text-muted">{LL(TX.mixed)}</div>)}
+        </div>
+        {side && <div className="flex flex-wrap gap-1.5">{(side === "above" ? r.above : r.below).map(bigChip)}</div>}
+      </div>
+      {/* 2. both scenarios, small */}
+      <div className="mt-2 space-y-1.5">{row("above")}{row("below")}</div>
+      {/* 3. why, then the note */}
       {hit == null && (lean.byForecast || lean.history) && r.currencyAbove && (
-        <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
           {lean.byForecast && <span>{fill(LL(TX.whyF), { d: LL(lean.byForecast === "up" ? TX.fBetter : TX.fWorse) })} <b style={{ color: lean.byForecast === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {lean.byForecast === "up" ? "▲" : "▼"}</b></span>}
           {lean.history && <span>{fill(LL(TX.whyH), { b: lean.history.better, n: lean.history.n })}</span>}
         </p>
