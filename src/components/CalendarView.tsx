@@ -252,7 +252,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [draft, setDraft] = useState<Prefs>(prefs);
   const [panel, setPanel] = useState(false);
-  const [tab, setTab] = useState<"cal" | "hol" | "acc">("cal");
+  const [tab, setTab] = useState<"cal" | "hol">("cal");
+  const [accOpen, setAccOpen] = useState(false); // the accuracy panel, over the page
   const [q, setQ] = useState("");
   const [quick, setQuick] = useState<"yesterday" | "today" | "tomorrow" | "week" | "next" | "custom">("week");
   const [from, setFrom] = useState("");
@@ -314,7 +315,12 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const traded = useMemo(() => [...new Set(trades.map((x) => x.symbol))], [trades]);
   // our lean, replayed on past releases: scored per release (the row's check / cross) and in the accuracy card
   const [pastAll, setPastAll] = useState<PastFull[]>([]);
-  useEffect(() => { let live = true; void allPast().then((r) => live && setPastAll(r)); return () => { live = false; }; }, []);
+  // loaded a moment after the page so the calendar itself shows at once
+  useEffect(() => {
+    let live = true;
+    const id = window.setTimeout(() => void allPast().then((r) => live && setPastAll(r)), 700);
+    return () => { live = false; window.clearTimeout(id); };
+  }, []);
   const learner = useMemo(() => learnAdaptive(pastAll, num), [pastAll]);
   const calls = learner.calls;
   const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of calls) m.set(`${c.key}|${c.day}`, c); return m; }, [calls]);
@@ -451,11 +457,15 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
       {/* Tabs + filters */}
       <div className="flex items-center justify-between gap-2 border-b border-border">
         <div className="flex gap-1" role="tablist">
-          {([["cal", "tabCal"], ["hol", "tabHolidays"], ["acc", null]] as const).map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-icon text-icon" : "border-transparent text-muted hover:text-text"}`}>
-              {label ? t(label) : <><Target size={14} />{LL(TX.acc)}</>}
-            </button>
+          {([["cal", "tabCal"], ["hol", "tabHolidays"]] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-icon text-icon" : "border-transparent text-muted hover:text-text"}`}>{t(label)}</button>
           ))}
+          {/* the accuracy panel opens over the page, so the calendar keeps its space */}
+          <button type="button" onClick={() => setAccOpen(true)} aria-haspopup="dialog"
+            className="ms-1 inline-flex items-center gap-1.5 self-center rounded-full border border-border px-3 py-1 text-xs font-semibold text-muted transition hover:bg-primary-tint hover:text-text">
+            <Target size={13} />{LL(TX.acc)}
+            {calls.length > 0 && <b className="tnum" style={{ color: pctColor(summarize(calls).all) }}>{pct(summarize(calls).all)}%</b>}
+          </button>
         </div>
         <div className="relative">
           <button type="button" onClick={() => (panel ? setPanel(false) : openPanel())} aria-expanded={panel} aria-label={t("calFilters")} title={t("calFilters")} className={ibtn}>
@@ -547,9 +557,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} learner={learner} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {tab === "acc" && <AccuracyCard calls={calls} learner={learner} LL={LL} />}
+      {accOpen && createPortal(<AccuracyPanel onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}><AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
 
-      {events && tab !== "acc" && (
+      {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <div className={`hidden border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`} style={{ background: "color-mix(in srgb, var(--text) 4%, var(--surface))" }}>
             <span>{t("colDate")}</span><span>{t("colLeft")}</span><span>{t("colCur")}</span><span>{t("colEvent")}</span>
@@ -781,6 +791,29 @@ const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? 
 
 /** "How accurate is our lean" (its own tab beside Holidays): a one-line summary over the numbers -- overall, strong vs weak, where we are
  *  strong / weak, by currency, and the latest misses with the reason. */
+/** A side panel over the page (closes with the cross, Esc or a click outside); it scrolls on its own. */
+function AccuracyPanel({ title, dir, onClose, children }: { title: string; dir: "rtl" | "ltr"; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = prev; };
+  }, [onClose]);
+  return (
+    <div dir={dir} className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
+        className="news-panel flex h-full w-[min(760px,100vw)] flex-col border-s border-border bg-bg shadow-2xl">
+        <div className="flex items-center gap-2 border-b border-border px-4 py-3">
+          <Target size={18} className="text-muted" /><span className="font-heading font-bold">{title}</span>
+          <button type="button" onClick={onClose} aria-label="close" className="icon-btn ms-auto !h-8 !w-8"><X size={16} /></button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 /** Accuracy regions: most traders follow the US or Europe. */
 const REGION_CUR: Record<string, string[] | null> = { all: null, us: ["USD"], eu: ["EUR", "GBP", "CHF"], asia: ["JPY", "AUD", "NZD", "CNY"], ca: ["CAD"] };
 const REGION_KEY = "mizan-acc-region";
