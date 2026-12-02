@@ -10,7 +10,7 @@
 // TODO(gloria-demo-testing): see the old file's note -- no tradeMode filter; demo accounts are intentional.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { Loader2, LogOut, TriangleAlert } from "lucide-react";
+import { Loader2, TriangleAlert } from "lucide-react";
 import type { Account, Lang, Trade } from "../types";
 import type { GloriaRadarStats } from "../types/gloria";
 import { useGloriaQuests } from "../hooks/useGloriaQuests";
@@ -18,6 +18,7 @@ import { useGloriaHero } from "../hooks/useGloriaHero";
 import { calculateElfMeter, calculateMonthlyStats, calculateRadarStats, mostRecentTradingMonth } from "../services/gloriaCharacterService";
 import { getRank } from "../services/gloriaPlayerService";
 import GloriaPlayerHUD from "../components/gloria/GloriaPlayerHUD";
+import GloriaTopBar from "../components/gloria/GloriaTopBar";
 import GloriaHeroReveal from "../components/gloria/GloriaHeroReveal";
 import GloriaGuidePanel, { type GuideTab } from "../components/gloria/GloriaGuidePanel";
 import type { GloriaCharacterId } from "../services/gloriaCharacterService";
@@ -211,44 +212,8 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
       className="fixed inset-0 z-[100] flex flex-col bg-black transition-opacity duration-700"
       style={{ opacity: entered ? 1 : 0 }}
     >
-      {/* ── top bar: pixel MIZAN logo + player name | exit ── */}
-      <div className="flex shrink-0 items-center justify-between px-4 py-2 bg-black/90 border-b border-amber-500/20 backdrop-blur-sm">
-        <div className="flex items-center gap-3">
-          <img
-            src="/logo.png"
-            alt="Mizan"
-            className="h-8 w-8"
-            style={{ imageRendering: "pixelated", filter: "sepia(1) saturate(3) hue-rotate(10deg) brightness(1.1)" }}
-          />
-          <span
-            className="font-bold tracking-widest"
-            style={{
-              background: "linear-gradient(135deg, #facc15, #f59e0b)",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              fontFamily: "'Press Start 2P', 'Courier New', monospace",
-              fontSize: "13px",
-              letterSpacing: "0.15em",
-            }}
-          >
-            MIZAN
-          </span>
-          {playerName && (
-            <span className="text-xs font-medium text-amber-200/60 max-w-[120px] truncate">
-              {playerName}
-            </span>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={onExit}
-          className="flex items-center gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-bold text-amber-300 transition-colors hover:bg-amber-500/25 hover:text-amber-100"
-          title="Exit (Esc)"
-        >
-          <LogOut size={14} />
-          {lang === "ar" ? "خروج" : "Exit"}
-        </button>
-      </div>
+      {/* ── top bar: emblem + wordmark + player name | exit ── */}
+      <GloriaTopBar lang={lang} playerName={playerName} onExit={onExit} />
 
       {/* ── center: the adventure map or a land, full size, with the cloud curtain on top ── */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
