@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Lock, Star, X } from "lucide-react";
 import type { Account, Lang, Trade } from "../../types";
-import { CARD_H, CARD_PERIODS, CARD_W, dmy, drawHeroCard, heroForPeriod, MIN_TRADES, PERIOD_STARS, PERIOD_TEXT, type CardPeriod } from "./gloriaHeroCard";
+import { CARD_H, CARD_PERIODS, CARD_STYLES, CARD_W, dmy, drawHeroCard, heroForPeriod, MIN_TRADES, PERIOD_STARS, PERIOD_TEXT, type CardPeriod, type CardStyle } from "./gloriaHeroCard";
 import { CHARACTER_INFO } from "./gloriaText";
 import { CARD_FONTS, loadCardFonts } from "./gloriaCardFonts";
 
@@ -21,6 +21,9 @@ const TEXT = {
   },
   heroIs: { en: "Your hero for this period:", ar: "بطلك في هذه المدة:", fr: "Votre héros sur cette période :" },
   drawing: { en: "Drawing…", ar: "جارٍ الرسم…", fr: "Dessin…" },
+  style: { en: "Style", ar: "التصميم", fr: "Style" },
+  game: { en: "Game", ar: "ألعاب", fr: "Jeu" },
+  classic: { en: "Classic", ar: "كلاسيكي", fr: "Classique" },
 } satisfies Record<string, L>;
 
 interface Props {
@@ -40,6 +43,7 @@ export default function GloriaHeroCardModal({ lang, playerName, trades, accounts
   const [period, setPeriod] = useState<CardPeriod>(() => CARD_PERIODS.find((p) => heroes[p]) ?? "week");
   const [name, setName] = useState(playerName);
   const [showStats, setShowStats] = useState(false);
+  const [style, setStyle] = useState<CardStyle>("game");
   const [busy, setBusy] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -63,13 +67,13 @@ export default function GloriaHeroCardModal({ lang, playerName, trades, accounts
     let alive = true;
     setBusy(true);
     loadCardFonts()
-      .then(() => canvasRef.current && drawHeroCard(canvasRef.current, { hero, playerName: name, lang, showStats, fonts: CARD_FONTS }))
+      .then(() => canvasRef.current && drawHeroCard(canvasRef.current, { hero, playerName: name, lang, showStats, fonts: CARD_FONTS, style }))
       .catch(() => undefined)
       .finally(() => alive && setBusy(false));
     return () => {
       alive = false;
     };
-  }, [hero, name, lang, showStats]);
+  }, [hero, name, lang, showStats, style]);
 
   const download = () => {
     const c = canvasRef.current;
@@ -142,6 +146,24 @@ export default function GloriaHeroCardModal({ lang, playerName, trades, accounts
               {TEXT.locked[lang].replace("{period}", PERIOD_TEXT[period].name[lang].toLowerCase())}
             </p>
           )}
+
+          <div className="flex flex-col gap-1 text-xs font-bold text-stone-300">
+            {TEXT.style[lang]}
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={TEXT.style[lang]}>
+              {CARD_STYLES.map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  role="radio"
+                  aria-checked={style === st}
+                  onClick={() => setStyle(st)}
+                  className={`rounded-lg px-3 py-2 text-sm font-bold transition ${style === st ? "gz-hud-btn text-amber-100 ring-2 ring-amber-400" : "bg-white/[0.04] text-stone-300 ring-1 ring-white/10 hover:bg-white/[0.08]"}`}
+                >
+                  <span className={st === "game" ? "font-black tracking-wider text-amber-300" : ""}>{TEXT[st][lang]}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <label className="flex flex-col gap-1 text-xs font-bold text-stone-300">
             {TEXT.name[lang]}

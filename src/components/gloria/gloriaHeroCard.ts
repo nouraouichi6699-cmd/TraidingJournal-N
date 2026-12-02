@@ -236,6 +236,11 @@ export function drawDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: numbe
   ctx.restore();
 }
 
+/** The card's look: "game" (the hero's own colour, its name engraved in gold in a display face) or "classic" (the
+ *  tier's colour, a plain bold name) -- the player picks. */
+export type CardStyle = "game" | "classic";
+export const CARD_STYLES: CardStyle[] = ["game", "classic"];
+
 export interface HeroCardInput {
   hero: PeriodHero;
   playerName: string;
@@ -244,6 +249,8 @@ export interface HeroCardInput {
   exportedOn?: Date;
   /** Display font families for the hero's name and the period title (gloriaCardFonts), already loaded. */
   fonts?: { title: string; titleAr: string };
+  /** Default "game". */
+  style?: CardStyle;
 }
 
 const FONT_HEAD = '"Readex Pro", "IBM Plex Sans Arabic", sans-serif';
@@ -256,9 +263,10 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   const id = hero.character;
   const info = CHARACTER_INFO[id];
   const tier = TIER_STYLE[info.level];
-  const color = CHARACTER_COLOR[id];
+  const game = (input.style ?? "game") === "game";
+  const color = game ? CHARACTER_COLOR[id] : tier.ring;
   const metal = PERIOD_METAL[hero.kind];
-  const display = input.fonts ? `"${ar ? input.fonts.titleAr : input.fonts.title}", ${FONT_HEAD}` : FONT_HEAD;
+  const display = game && input.fonts ? `"${ar ? input.fonts.titleAr : input.fonts.title}", ${FONT_HEAD}` : FONT_HEAD;
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext("2d")!;
@@ -325,8 +333,17 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   ctx.textBaseline = "middle";
   ctx.fillText(tierLabel, tx + tw / 2, 118);
 
-  // the hero's name over the bottom of the art, as if engraved in gold: a dark rim, a gold fill, a glow in its colour
+  // the hero's name over the bottom of the art -- classic: plain bold white; game: as if engraved in gold, with a
+  // dark rim, a gold fill and a glow in its colour
   const heroName = info.name[lang];
+  if (!game) {
+    ctx.font = `900 92px ${FONT_HEAD}`;
+    ctx.fillStyle = "#fff7e6";
+    ctx.shadowColor = "rgba(0,0,0,.9)";
+    ctx.shadowBlur = 18;
+    ctx.fillText(heroName, CARD_W / 2, ay + ah - 70);
+    ctx.shadowColor = "transparent";
+  } else {
   let ns = ar ? 104 : 88;
   ctx.font = `${ar ? 700 : 900} ${ns}px ${display}`;
   while (ctx.measureText(heroName).width > aw - 80 && ns > 48) {
@@ -348,6 +365,7 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   gold.addColorStop(1, "#8a5a0b");
   ctx.fillStyle = gold;
   ctx.fillText(heroName, CARD_W / 2, ny);
+  }
 
   // the stars (and the year's diamond)
   const n = PERIOD_STARS[hero.kind];
@@ -360,7 +378,7 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   if (hero.kind === "year") drawDiamond(ctx, CARD_W / 2, starsY - R - 34, 52);
 
   // the period's title and its dates
-  ctx.font = `700 ${ar ? 60 : 48}px ${display}`;
+  ctx.font = game ? `700 ${ar ? 60 : 48}px ${display}` : `800 54px ${FONT_HEAD}`;
   const tg = ctx.createLinearGradient(0, 900, 0, 960);
   tg.addColorStop(0, METAL[metal][0]);
   tg.addColorStop(1, METAL[metal][1]);
