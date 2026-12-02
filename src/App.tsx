@@ -329,7 +329,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
             </motion.div>
           </AnimatePresence>
         </main>
-        <ToolRail lang={lang} t={t} onLang={setLang} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onCharts={() => setView("charts")} interests={interests} calc={<ChunkErrorBoundary t={t}><Suspense fallback={<div className="min-h-[220px]" aria-busy="true" />}><SizeCalc lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} /></Suspense></ChunkErrorBoundary>} />
+        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={handleTheme} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onCharts={() => setView("charts")} interests={interests} calc={<ChunkErrorBoundary t={t}><Suspense fallback={<div className="min-h-[220px]" aria-busy="true" />}><SizeCalc lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} /></Suspense></ChunkErrorBoundary>} />
       </div>
       </div>
       <Watermark feedback={t("feedback")} lang={lang} userId={userId} author={profile.name || email.split("@")[0]} />

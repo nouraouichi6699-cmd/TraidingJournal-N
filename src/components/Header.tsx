@@ -56,24 +56,11 @@ const allCalcs: Record<Lang, string> = { en: "All calculators", ar: "كل الح
 
 /** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
  *  tools live on ToolRail (below). */
-export default function Header({ lang, t, name, accounts, avatar, onTheme, onProfile, onSettings }: Props) {
+export default function Header({ lang, t, name, accounts, avatar, onProfile }: Props) {
   // The badge of the account the dashboard is filtered on; "all" shows one only when every account shares the same mode.
   const dashAcc = useDashAccount();
   const current = accounts.find((a) => a.id === dashAcc);
   const tradeMode = current ? current.tradeMode : sharedTradeMode(accounts);
-  const appSettings = useSettings();
-  const activeId = useActiveTheme();
-  const customs = appSettings.customThemes ?? [];
-  const [full, setFull] = useState(!!document.fullscreenElement);
-  useEffect(() => {
-    const on = () => setFull(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
-  const toggleFull = () => {
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else document.documentElement.requestFullscreen?.().catch(() => { });
-  };
 
   return (
     <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 border-b border-border px-3 py-2">
@@ -96,56 +83,11 @@ export default function Header({ lang, t, name, accounts, avatar, onTheme, onPro
 
       {/* right: the account */}
       <div className="flex items-center justify-end">
-        {/* the account menu: profile, settings, full screen and theme (what the "..." menu used to hold) */}
-        <Dropdown
-          label={t("profile")}
-          bare
-          panelClass="min-w-[210px]"
-          trigger={
-            <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-surface" style={{ boxShadow: "0 0 10px 0 color-mix(in srgb, var(--primary) 40%, transparent)" }}>
-              {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <User {...ic} />}
-            </span>
-          }
-        >
-            {(close) => (
-              <>
-                <div className="flex items-center gap-2.5 px-2 pb-2 pt-1">
-                  <span className="truncate text-sm font-bold">{name}</span>
-                </div>
-                <button type="button" onClick={() => { onProfile(); close(); }} className="menu-item">
-                  <User size={16} className="text-icon" />
-                  <span className="flex-1 text-start">{t("profile")}</span>
-                </button>
-                <button type="button" onClick={() => { toggleFull(); close(); }} className="menu-item">
-                  {full ? <Minimize2 size={16} className="text-icon" /> : <Maximize2 size={16} className="text-icon" />}
-                  <span className="flex-1 text-start">{t("fullscreen")}</span>
-                </button>
-                <button type="button" onClick={() => { onSettings(); close(); }} className="menu-item">
-                  <Settings size={16} className="text-icon" />
-                  <span className="flex-1 text-start">{t("settings")}</span>
-                </button>
-                <div className="my-1 h-px bg-border" aria-hidden />
-                <p className="px-2 pb-1 pt-1 text-xs font-semibold text-muted">{t("theme")}</p>
-                {(Object.keys(themeNames) as Theme[]).map((th) => (
-                  <button key={th} role="menuitemradio" aria-checked={activeId === th} onClick={() => { onTheme(th); close(); }} className="menu-item">
-                    <Palette size={16} className="text-icon" />
-                    <span className="flex-1 text-start">{themeNames[th][lang]}</span>
-                    {activeId === th && <Check size={16} className="text-icon" />}
-                  </button>
-                ))}
-                {customs.length > 0 && (
-                  <>
-                    <div className="my-1 h-px bg-border" aria-hidden />
-                    <button role="menuitemradio" aria-checked={activeId === customs[0].id} onClick={() => { onTheme(customs[0].id); close(); }} className="menu-item">
-                      <Palette size={16} className="text-icon" />
-                      <span className="flex-1 text-start">{customs[0].name}</span>
-                      {activeId === customs[0].id && <Check size={16} className="text-icon" />}
-                    </button>
-                  </>
-                )}
-              </>
-            )}
-        </Dropdown>
+        {/* the account: straight to the profile */}
+        <button type="button" aria-label={t("profile")} title={t("profile")} onClick={onProfile}
+          className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-surface" style={{ boxShadow: "0 0 10px 0 color-mix(in srgb, var(--primary) 40%, transparent)" }}>
+          {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <User {...ic} />}
+        </button>
       </div>
     </header>
   );
@@ -153,8 +95,21 @@ export default function Header({ lang, t, name, accounts, avatar, onTheme, onPro
 
 /** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then the calculator,
  *  privacy, language and notifications. Their menus open beside the bar. */
-export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, calc }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "calc">) {
+export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, calc, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "calc" | "onTheme" | "onSettings">) {
   const privacy = usePrivacy();
+  const appSettings = useSettings();
+  const activeId = useActiveTheme();
+  const customs = appSettings.customThemes ?? [];
+  const [full, setFull] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const on = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", on);
+    return () => document.removeEventListener("fullscreenchange", on);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen?.();
+    else document.documentElement.requestFullscreen?.().catch(() => { });
+  };
   const { glass, fill } = useIconGlass();
   const ng = glass ? " mz-no-glass" : "";
   const tabs = [
@@ -225,6 +180,40 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
           {(close) => <NotificationsPanel t={t} lang={lang} interests={interests} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} close={close} />}
         </Dropdown>
 
+      <hr className="mx-2 my-1 w-8 border-border" />
+
+      <Dropdown side="beside" label={t("theme")} bare={glass} panelClass="min-w-[190px]" trigger={G(Palette, "#a855f7")}>
+        {(close) => (
+          <>
+            <p className="px-2 pb-1 pt-1 text-xs font-semibold text-muted">{t("theme")}</p>
+            {(Object.keys(themeNames) as Theme[]).map((th) => (
+              <button key={th} role="menuitemradio" aria-checked={activeId === th} onClick={() => { onTheme(th); close(); }} className="menu-item">
+                <Palette size={16} className="text-icon" />
+                <span className="flex-1 text-start">{themeNames[th][lang]}</span>
+                {activeId === th && <Check size={16} className="text-icon" />}
+              </button>
+            ))}
+            {customs.length > 0 && (
+              <>
+                <div className="my-1 h-px bg-border" aria-hidden />
+                <button role="menuitemradio" aria-checked={activeId === customs[0].id} onClick={() => { onTheme(customs[0].id); close(); }} className="menu-item">
+                  <Palette size={16} className="text-icon" />
+                  <span className="flex-1 text-start">{customs[0].name}</span>
+                  {activeId === customs[0].id && <Check size={16} className="text-icon" />}
+                </button>
+              </>
+            )}
+          </>
+        )}
+      </Dropdown>
+
+      <button type="button" aria-pressed={full} aria-label={t("fullscreen")} title={t("fullscreen")} onClick={toggleFull} className={`icon-btn${ng}`}>
+        {G(full ? Minimize2 : Maximize2, GREY)}
+      </button>
+
+      <button type="button" aria-label={t("settings")} title={t("settings")} onClick={onSettings} className={`icon-btn${ng}`}>
+        {G(Settings, GREY)}
+      </button>
     </nav>
   );
 }

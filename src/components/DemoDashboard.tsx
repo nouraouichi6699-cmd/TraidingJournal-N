@@ -117,7 +117,7 @@ export default function DemoDashboard() {
         <main className="min-w-0 flex-1 p-4">
           <DashboardView t={t} lang={lang} accounts={accounts} trades={trades} flows={flows} />
         </main>
-        <ToolRail lang={lang} t={t} onLang={setLang} onNews={nothing} onCalendar={nothing} onCharts={nothing} interests={noInterests} calc={<SizeCalc lang={lang} accounts={accounts} trades={trades} balances={balances} flows={flows} />} />
+        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={(id) => { if (id === "dark" || id === "light" || id === "black") setTheme(id); }} onSettings={nothing} onNews={nothing} onCalendar={nothing} onCharts={nothing} interests={noInterests} calc={<SizeCalc lang={lang} accounts={accounts} trades={trades} balances={balances} flows={flows} />} />
       </div>
       <Watermark feedback={t("feedback")} lang={lang} />
     </div>
