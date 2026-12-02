@@ -34,11 +34,11 @@ import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 
-/** A market mover's short name ("NFP", "CPI"...) on a gold ticket-shaped tag, so the big releases stand apart. */
-function MoverTag({ tag, big = false }: { tag: string; big?: boolean }) {
+/** A market mover's short name ("NFP", "CPI"...) on a ticket-shaped tag in its impact colour, so the big releases stand apart. */
+function MoverTag({ tag, color, big = false }: { tag: string; color: string; big?: boolean }) {
   return (
-    <span className={`inline-flex shrink-0 items-center font-black uppercase tracking-wider text-[#1a1203] ${big ? "h-7 ps-3 pe-4 text-sm" : "h-5 ps-2 pe-3 text-[10px]"}`}
-      style={{ background: "linear-gradient(135deg, #fde68a, #f59e0b)", clipPath: "polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 5px 50%)", filter: "drop-shadow(0 0 6px rgba(245,158,11,.45))" }}>
+    <span className={`inline-flex shrink-0 items-center font-black uppercase tracking-wider text-white ${big ? "h-7 ps-3 pe-4 text-sm" : "h-5 ps-2 pe-3 text-[10px]"}`}
+      style={{ background: color, clipPath: "polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 5px 50%)" }}>
       {tag}
     </span>
   );
@@ -436,7 +436,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
 
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-          <div className={`hidden border-b border-border bg-primary-tint px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`}>
+          <div className={`hidden border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`} style={{ background: "color-mix(in srgb, var(--text) 4%, var(--surface))" }}>
             <span>{t("colDate")}</span><span>{t("colLeft")}</span><span>{t("colCur")}</span><span>{t("colEvent")}</span>
             <span className="text-end">{t("colPrev")}</span><span className="text-end">{LL(TX.fa)}</span><span className="text-end">{LL(TX.rec)}</span>
             <Heart size={15} className="justify-self-center text-icon" aria-label={t("follow")} />
@@ -451,7 +451,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
 
           {groups.map(([k, list]) => (
             <div key={k}>
-              <div className="sticky top-0 z-10 border-y border-border bg-bg px-4 py-1.5 text-sm font-bold text-icon backdrop-blur">{dayLabel(k)}</div>
+              <div className="sticky top-0 z-10 border-y border-border bg-bg px-4 py-1.5 text-sm font-bold text-text backdrop-blur">{dayLabel(k)}</div>
               {(() => {
                 const isLow = (e: Ev) => e.impact === "low" && !marketMoverTag(e.title, e.currency); // a mover is never folded away
                 const lows = list.filter(isLow), folded = lows.length > 1 && !lowOpen.has(k);
@@ -465,8 +465,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                 const open = openId === e.id;
                 const mover = marketMoverTag(e.title, e.currency);
                 return (
-                  <div key={e.id} className="border-b border-border last:border-0"
-                    style={mover ? { background: "linear-gradient(90deg, color-mix(in srgb, #f59e0b 12%, transparent), transparent 55%)", boxShadow: "inset 3px 0 0 #f59e0b" } : undefined}>
+                  <div key={e.id} className="border-b border-border last:border-0">
                     <div role="row" tabIndex={0} onClick={() => setOpenId(open ? null : e.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setOpenId(open ? null : e.id))}
                       className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm transition-colors hover:bg-primary-tint ${grid}`}>
                       <span className="tnum text-muted">{dateCell(e)}</span>
@@ -477,10 +476,10 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                       </span>
                       <span className="flex items-center gap-2 font-semibold"><Flag cur={e.currency} />{e.currency}</span>
                       <span dir="auto" className="flex min-w-0 flex-1 basis-full items-center gap-2 font-medium md:basis-auto">
-                        {/* market movers: a diamond instead of the dot, and their short name on a gold tag */}
+                        {/* market movers: a diamond instead of the dot, and their short name on a tag */}
                         <span title={t(IMP_KEY[e.impact])} aria-label={t(IMP_KEY[e.impact])} className={`shrink-0 ${mover ? "h-3 w-3 rotate-45 rounded-[2px]" : `rounded-full ${e.impact === "high" ? "h-3 w-3" : "h-2.5 w-2.5"}`}`}
                           style={{ background: IMP_DOT[e.impact], boxShadow: e.impact === "high" || mover ? `0 0 8px ${IMP_DOT[e.impact]}` : undefined }} />
-                        {mover && <MoverTag tag={mover} />}
+                        {mover && <MoverTag tag={mover} color={IMP_DOT[e.impact]} />}
                         <span className={`truncate ${e.impact === "high" || mover ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
                       </span>
                       <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}: </span>{e.previous || "—"}</span>
@@ -554,25 +553,26 @@ function NextBigCard({ e, now, rec, openN, money, LL, dateCell }: {
   const hh = String(Math.floor((ms % 864e5) / 36e5)).padStart(2, "0"), mm = String(Math.floor((ms % 36e5) / 6e4)).padStart(2, "0"), ss = String(Math.floor((ms % 6e4) / 1e3)).padStart(2, "0");
   const soon = ms < 30 * 60_000;
   return (
-    <div className="relative overflow-hidden rounded-2xl border p-4 sm:p-5" style={{ borderColor: "color-mix(in srgb, var(--impact-high) 45%, transparent)", background: "linear-gradient(120deg, color-mix(in srgb, var(--impact-high) 12%, var(--surface)), var(--surface) 60%)" }}>
-      <span aria-hidden className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full blur-3xl" style={{ background: "color-mix(in srgb, var(--impact-high) 25%, transparent)" }} />
+    <div className="relative overflow-hidden rounded-2xl border border-border bg-surface p-4 sm:p-5">
+      {/* a thin line in the impact colour along the top */}
+      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px]" style={{ background: "var(--impact-high)" }} />
       <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide" style={{ color: "var(--impact-high)" }}>
-            <span className="h-2.5 w-2.5 animate-pulse rounded-full" style={{ background: "var(--impact-high)" }} />{LL(TX.next)}
+          <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-muted">
+            <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--impact-high)" }} />{LL(TX.next)}
           </div>
-          <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span>{(() => { const m = marketMoverTag(e.title, e.currency); return m ? <MoverTag tag={m} big /> : null; })()}<span dir="auto" className="truncate">{e.title}</span></div>
+          <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span>{(() => { const m = marketMoverTag(e.title, e.currency); return m ? <MoverTag tag={m} color="var(--impact-high)" big /> : null; })()}<span dir="auto" className="truncate">{e.title}</span></div>
           <div className="tnum mt-0.5 text-xs text-muted">{dateCell(e)} · F {e.forecast || "—"} · P {e.previous || "—"}</div>
         </div>
         <div className="flex items-center gap-2" dir="ltr">
-          <Timer size={22} style={{ color: soon ? "var(--impact-high)" : "var(--icon)" }} />
+          <Timer size={22} style={{ color: soon ? "var(--impact-high)" : "var(--muted)" }} />
           <span className={`tnum text-3xl font-black ${soon ? "animate-pulse" : ""}`} style={{ color: soon ? "var(--impact-high)" : "var(--text)" }}>
             {d > 0 ? `${d}d ` : ""}{hh}:{mm}:{ss}
           </span>
         </div>
         <div className="flex basis-full flex-wrap gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg/40 px-2.5 py-1">
-            <History size={13} className="text-icon" />
+            <History size={13} className="text-muted" />
             {rec ? fill(LL(TX.recLine), { n: rec.trades, w: Math.round(rec.winRate), net: money(rec.net) }) : LL(TX.recNone)}
           </span>
           {openN > 0 && (
