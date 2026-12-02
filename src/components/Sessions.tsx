@@ -72,7 +72,7 @@ export default function Sessions({ t }: { t: (k: Key) => string }) {
         aria-expanded={showAll}
         aria-label={t("sessAll")}
         onClick={() => setPinned(!pinned)}
-        className={`flex h-10 items-center gap-3 rounded-xl border bg-surface px-3 ${soonRow ? "sess-soon border-icon" : "border-border"}`}
+        className={`flex h-10 items-center gap-3 rounded-xl border px-3 transition-colors hover:bg-primary-tint ${soonRow ? "sess-soon border-icon bg-surface" : "border-transparent"}`}
       >
         <Clock size={18} strokeWidth={1.9} className="shrink-0 text-icon" aria-hidden />
         {soonRow ? (

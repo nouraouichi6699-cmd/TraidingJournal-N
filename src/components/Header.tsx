@@ -39,8 +39,8 @@ interface Props {
 }
 
 const GOLD = "#e6b84a", GREY = "#94a3b8";
-/** One frame for every group of the bar, so they all share a height, border and surface. */
-const BAR = "flex h-10 items-center gap-0.5 rounded-xl border border-border bg-surface px-1";
+/** Every group of the bar: same height, no frame -- the groups are told apart by spacing alone. */
+const BAR = "flex h-10 items-center gap-0.5";
 const ic = { size: 18, strokeWidth: 1.9, className: "text-icon" };
 // A header icon: plain as before, or (icon style "glass") a coloured tile. `plain` is the plain size/stroke/class.
 const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; strokeWidth?: number; className?: string } = ic) =>
@@ -103,8 +103,8 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
         <Sessions t={t} />
       </div>
 
-      {/* right: pages, tools, account -- every group the same height and frame */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* right: pages, tools, account -- frameless, set apart by spacing */}
+      <div className="flex flex-wrap items-center gap-5">
         <div className={`${BAR} hidden lg:flex`}>
           {tabs.map(({ icon, color, label, onClick }) => (
             <button key={label} type="button" aria-label={label} title={label} onClick={onClick} className="flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-primary-tint">
@@ -160,7 +160,7 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
             panelClass="w-[min(92vw,380px)]"
             trigger={
               <span className={`relative flex items-center justify-center ${interests.unread > 0 ? "bell-ringing" : ""}`}>
-                {glass ? <GlassIcon icon={Bell} size={30} color="#f97316" fill={fill} className="bell-ico" /> : <Bell {...ic} className="bell-ico" />}
+                {glass ? <GlassIcon icon={Bell} size={30} color="#f97316" fill={fill} className="bell-ico" /> : <Bell {...ic} className="bell-ico text-icon" />}
                 {interests.unread > 0 && (
                   <span className="absolute -end-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[10px] font-bold text-white">{interests.unread > 9 ? "9+" : interests.unread}</span>
                 )}
