@@ -5,7 +5,7 @@ import { readSettings } from "../useSettings";
 import { useConverted } from "../useConverted";
 import FxWarning from "./FxWarning";
 import { motion } from "motion/react";
-import { GripVertical, LayoutGrid, RotateCcw, Plus, X, Check, Pencil, Info, ChevronDown } from "lucide-react";
+import { GripVertical, LayoutGrid, RotateCcw, Plus, X, Check, Pencil, Info, ChevronDown, Eye, EyeOff } from "lucide-react";
 import Dropdown from "./Dropdown";
 import TradeModeBadge from "./TradeModeBadge";
 import { sharedTradeMode } from "../lib/tradeMode";
@@ -79,8 +79,9 @@ const fromKey = (r: string) => {
 
 export default function DashboardView({ lang, accounts: accountsIn, trades: allIn, flows: flowsIn = [], userId, onOpenDay }: Props) {
   const { glass } = useIconGlass();
+  const privacy = usePrivacy();
   const { editing, toggle } = useDashEdit();
-  const { hidden } = usePrivacy();
+  const { hidden } = privacy;
   const [cells, setCells] = useState<Cell[]>(load);
   const [drag, setDrag] = useState<{ id: string; px: { x: number; y: number; w: number; h: number }; cell: Cell } | null>(null);
   const [W, setW] = useState(1200);
@@ -160,7 +161,7 @@ export default function DashboardView({ lang, accounts: accountsIn, trades: allI
 
   const order = [...live].sort((a, b) => a.y - b.y || a.x - b.x);
   const TT = {
-    title: TR("Dashboard", "لوحة التحكم", "Tableau de bord"), custom: TR("Customize", "تخصيص", "Personnaliser"), done: TR("Done", "تم", "Terminé"),
+    title: TR("Dashboard", "لوحة التحكم", "Tableau de bord"), custom: TR("Customize", "تخصيص", "Personnaliser"), privHide: TR("Hide balances and numbers", "إخفاء الأرصدة والأرقام", "Masquer soldes et chiffres"), privShow: TR("Show balances and numbers", "إظهار الأرصدة والأرقام", "Afficher soldes et chiffres"), done: TR("Done", "تم", "Terminé"),
     tools: TR("Analysis tools — press + to add to your dashboard", "أدوات التحليل — اضغط + لإضافتها إلى لوحتك", "Outils d'analyse — appuyez sur + pour ajouter"),
     all: TR("Everything is already on your dashboard.", "كل الأدوات مضافة إلى لوحتك.", "Tout est déjà sur votre tableau de bord."),
     arrange: TR("Auto-arrange", "ترتيب تلقائي", "Organiser"), hint: TR("Drag any card · pull an edge or corner to resize · cards snap to the grid", "اسحب أي بطاقة · اسحب حافة أو زاوية لتغيير الحجم · تلتصق البطاقات بالشبكة", "Glissez une carte · tirez un bord pour redimensionner · aimantation à la grille"),
@@ -206,6 +207,12 @@ export default function DashboardView({ lang, accounts: accountsIn, trades: allI
               <button type="button" aria-label="reset" onClick={() => setCells(flow(DEFAULT_IDS))} className={`icon-btn${glass ? " mz-no-glass" : ""} !h-8 !w-8`}><StyledIcon icon={RotateCcw} size={26} color="#94a3b8" plain={{ size: 14, className: "text-icon" }} /></button>
             </>
           )}
+          {/* privacy: hide or show every balance and amount */}
+          <button type="button" aria-pressed={privacy.hidden} onClick={privacy.toggle}
+            aria-label={L(privacy.hidden ? TT.privShow : TT.privHide)} title={L(privacy.hidden ? TT.privShow : TT.privHide)}
+            className="flex h-[34px] w-[34px] items-center justify-center rounded-xl border border-border bg-surface transition hover:bg-primary-tint">
+            {privacy.hidden ? <EyeOff size={16} className="text-muted" /> : <Eye size={16} className="text-icon" />}
+          </button>
           <button type="button" onClick={toggle} className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition ${editing ? "border-primary bg-primary text-on-primary" : "border-border bg-surface hover:bg-primary-tint"}`}>
             {editing ? <Check size={15} /> : <Pencil size={15} />}{editing ? L(TT.done) : L(TT.custom)}
           </button>

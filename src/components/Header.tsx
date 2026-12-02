@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { Eye, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, Check } from "lucide-react";
+import { Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, Check } from "lucide-react";
 import { useEffect, useState } from "react";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
@@ -11,7 +11,6 @@ import { useDashAccount } from "../useDashAccount";
 import { sharedTradeMode } from "../lib/tradeMode";
 import Sessions from "./Sessions";
 import NotificationsPanel from "./NotificationsPanel";
-import { usePrivacy } from "../usePrivacy";
 import type { Interests } from "../useInterests";
 import { languages, themeNames, type Key } from "../i18n";
 import { useActiveTheme, useSettings } from "../useSettings";
@@ -82,10 +81,9 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile }: P
   );
 }
 
-/** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then the calculator,
- *  privacy, language and notifications. Their menus open beside the bar. */
+/** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then language and
+ *  notifications, theme, full screen and settings. Their menus open beside the bar. */
 export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "onTheme" | "onSettings">) {
-  const privacy = usePrivacy();
   const appSettings = useSettings();
   const activeId = useActiveTheme();
   const customs = appSettings.customThemes ?? [];
@@ -115,9 +113,6 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
         <hr className="mx-2 my-1 w-8 border-border" />
 
 
-        <button type="button" aria-pressed={privacy.hidden} aria-label={t(privacy.hidden ? "privacyOff" : "privacyOn")} title={t(privacy.hidden ? "privacyOff" : "privacyOn")} onClick={privacy.toggle} className={`icon-btn${ng}`}>
-          {privacy.hidden ? G(EyeOff, GREY) : G(Eye, "#22c55e")}
-        </button>
 
         <Dropdown side="beside" label={t("language")} bare={glass} trigger={G(Globe, "#3b82f6")}>
           {(close) =>
