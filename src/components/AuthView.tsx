@@ -46,10 +46,15 @@ interface Props {
   onAttempt?: () => void;
   /** Called once this screen is finished with, whether it succeeded or not. */
   onDone?: () => void;
+  /** Opened from a password-reset email (already signed in by the link): ask for the new password. */
+  recovery?: boolean;
+  /** The new password is saved: App lets the journal open. */
+  onRecovered?: () => void;
 }
 
-export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) {
-  const [mode, setMode] = useState<"in" | "up">("in");
+export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery = false, onRecovered }: Props) {
+  // in / up: sign in or create an account; forgot: ask for a reset email; reset: choose the new password (from the email).
+  const [mode, setMode] = useState<"in" | "up" | "forgot" | "reset">(recovery ? "reset" : "in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,6 +86,7 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (mode === "forgot" || mode === "reset") return void recover();
     setBusy(true);
     setMsg(null);
     onAttempt?.();
@@ -108,7 +114,28 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) 
     window.setTimeout(() => onDone?.(), still ? 0 : CELEBRATE_MS);
   };
 
+  // Password reset: the email carries a link back here (Supabase signs in with it and App passes `recovery`).
+  const recover = async () => {
+    setBusy(true);
+    setMsg(null);
+    if (mode === "forgot") {
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin });
+      setBusy(false);
+      // The same answer whether or not the address has an account, so the form does not reveal who is registered.
+      if (error && !/not.?found|no user/i.test(error.message)) { shake(); setMsg({ text: error.message, ok: false }); return; }
+      setMsg({ text: t("resetSent"), ok: true });
+      return;
+    }
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) { setBusy(false); shake(); setMsg({ text: error.message, ok: false }); return; }
+    try { history.replaceState(null, "", location.pathname + location.search); } catch { /* keep the hash */ }
+    setMsg({ text: t("passwordSaved"), ok: true });
+    news("up");
+    window.setTimeout(() => onRecovered?.(), still ? 300 : 1200);
+  };
   const soon = () => setMsg({ text: t("comingSoon"), ok: true });
+  const go = (m: "in" | "forgot") => { setMode(m); setMsg(null); };
+  const head = mode === "forgot" ? [t("forgotTitle"), t("forgotSub")] : mode === "reset" ? [t("newPasswordTitle"), t("newPasswordSub")] : [t("welcomeBack"), t("welcomeSub")];
 
   const oauth = async (provider: "google" | "facebook") => {
     if (!ENABLED.includes(provider)) return soon();
@@ -138,28 +165,34 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) 
             <span style={{ fontFamily: "'Parisienne', cursive", color: GOLD, fontSize: 15, marginTop: 3 }}>by Nour Aouichi</span>
           </div>
 
-          <h1 className="mt-7 font-heading text-2xl font-bold text-[#141414]">{t("welcomeBack")}</h1>
-          <p className="mt-1.5 text-sm text-[#5d5d5d]">{t("welcomeSub")}</p>
+          <h1 className="mt-7 font-heading text-2xl font-bold text-[#141414]">{head[0]}</h1>
+          <p className="mt-1.5 text-sm text-[#5d5d5d]">{head[1]}</p>
 
           <form ref={form} onSubmit={submit} className="mt-7 flex w-full flex-col gap-3">
             {/* The placeholders carry the names on screen; the labels stay for anything that reads the page. */}
-            <label className="sr-only" htmlFor="au-email">{t("email")}</label>
-            <input
-              id="au-email" className={field} type="email" required autoComplete="email" placeholder={t("email")} value={email}
-              onChange={(e) => { setEmail(e.target.value); typed(); }}
-              style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
-            />
-            <label className="sr-only" htmlFor="au-password">{t("password")}</label>
-            <input
-              id="au-password" className={field} type="password" required minLength={6} placeholder={t("password")}
-              autoComplete={mode === "in" ? "current-password" : "new-password"} value={password}
-              onChange={(e) => { setPassword(e.target.value); typed(); }}
-              style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
-            />
+            {mode !== "reset" && <>
+              <label className="sr-only" htmlFor="au-email">{t("email")}</label>
+              <input
+                id="au-email" className={field} type="email" required autoComplete="email" placeholder={t("email")} value={email}
+                onChange={(e) => { setEmail(e.target.value); typed(); }}
+                style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
+              />
+            </>}
+            {mode !== "forgot" && <>
+              <label className="sr-only" htmlFor="au-password">{mode === "reset" ? t("newPassword") : t("password")}</label>
+              <input
+                id="au-password" className={field} type="password" required minLength={6} placeholder={mode === "reset" ? t("newPassword") : t("password")}
+                autoComplete={mode === "in" ? "current-password" : "new-password"} value={password}
+                onChange={(e) => { setPassword(e.target.value); typed(); }}
+                style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
+              />
+            </>}
 
-            <button type="button" onClick={soon} className="mx-auto text-xs font-medium underline-offset-2 hover:underline" style={{ color: GOLD_LINK }}>
-              {t("forgotPassword")}
-            </button>
+            {mode === "in" && (
+              <button type="button" onClick={() => go("forgot")} className="mx-auto text-xs font-medium underline-offset-2 hover:underline" style={{ color: GOLD_LINK }}>
+                {t("forgotPassword")}
+              </button>
+            )}
 
             {/* Politely announced, so a screen reader is not interrupted mid-sentence. */}
             <p role="status" aria-live="polite" className="min-h-5 text-center text-xs font-medium" style={{ color: msg?.ok ? GOLD_LINK : "#C0392B" }}>
@@ -171,9 +204,16 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) 
               className="w-full rounded-full px-4 py-3 text-sm font-bold transition hover:brightness-95 disabled:opacity-60"
               style={{ background: GOLD_BTN, color: "#2a1d00" }}
             >
-              {mode === "in" ? t("signIn") : t("signUp")}
+              {mode === "in" ? t("signIn") : mode === "up" ? t("signUp") : mode === "forgot" ? t("sendResetLink") : t("savePassword")}
             </button>
           </form>
+
+          {mode === "forgot" && (
+            <button type="button" onClick={() => go("in")} className="mt-6 text-xs font-medium underline-offset-2 hover:underline" style={{ color: GOLD_LINK }}>
+              {t("backToSignIn")}
+            </button>
+          )}
+          {(mode === "in" || mode === "up") && <>
 
           <div aria-hidden="true" className="my-5 flex w-full items-center gap-3">
             <span className="h-px flex-1" style={{ background: "#e4e4e4" }} />
@@ -199,6 +239,7 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone }: Props) 
           >
             {mode === "in" ? t("noAccount") : t("haveAccount")}
           </button>
+          </>}
 
           {onLang && (
             <div className="mt-6 flex items-center justify-center gap-1.5" dir="ltr">

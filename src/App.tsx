@@ -1,7 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase } from "./lib/supabase";
+import { recoveryLink, supabase } from "./lib/supabase";
 import { initialSync, startRowSync, haltSync, resumeSync } from "./lib/rowSync";
 import { initialSettingsSync, startSettingsSync, settingsIdle } from "./lib/settingsSync";
 import { useInterests } from "./useInterests";
@@ -342,6 +342,7 @@ export default function App() {
   const [theme, setTheme] = useState<Theme>(() => read("mizan-theme", ["dark", "light", "black"], "dark", { cream: "black" }));
   const t = makeT(lang);
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const [recovery, setRecovery] = useState(recoveryLink);
   const [readyFor, setReadyFor] = useState<string | null>(null);
   const reduce = useReduceMotion();
 
@@ -362,7 +363,8 @@ export default function App() {
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
+    const { data } = supabase.auth.onAuthStateChange((e, s) => {
+      if (e === "PASSWORD_RECOVERY") setRecovery(true);
       setSession((prev) => {
         // Sign-out (or switching to a different account): drop this device's cached news so the
         // next person signed in here never sees rows that were fetched for someone else.
@@ -394,12 +396,13 @@ export default function App() {
   }, [holdAuth]);
 
   // Waiting for the session, or for the first sync of the signed-in user's rows.
-  const loading = !holdAuth && (session === undefined || (session !== null && readyFor !== session.user.id));
-  const showAuth = session === null || holdAuth;
+  // Opened from a password-reset email: the link signs in, but the login screen asks for the new password first.
+  const showAuth = session === null || holdAuth || (recovery && session !== undefined);
+  const loading = !showAuth && (session === undefined || (session !== null && readyFor !== session.user.id));
   return (
     <>
       {showAuth
-        ? <ChunkErrorBoundary t={t}><Suspense fallback={<LoadingScreen t={t} lang={lang} />}><AuthView t={t} lang={lang} onLang={setLang} onAttempt={() => setHoldAuth(true)} onDone={() => setHoldAuth(false)} /></Suspense></ChunkErrorBoundary>
+        ? <ChunkErrorBoundary t={t}><Suspense fallback={<LoadingScreen t={t} lang={lang} />}><AuthView t={t} lang={lang} onLang={setLang} onAttempt={() => setHoldAuth(true)} onDone={() => setHoldAuth(false)} recovery={recovery && !!session} onRecovered={() => setRecovery(false)} /></Suspense></ChunkErrorBoundary>
         : !loading && session
           ? <Main lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} email={session.user.email ?? ""} userId={session.user.id} />
           : null}
