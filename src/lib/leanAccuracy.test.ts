@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/leanAccuracy.test.ts
-import { scoreCalls, summarize } from "./leanAccuracy";
+import { scoreAdaptive, scoreCalls, summarize } from "./leanAccuracy";
 let pass = 0, fail = 0;
 const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
 const num = (s: string) => { const v = parseFloat(s.replace(/[^\d.-]/g, "")); return v; };
@@ -24,4 +24,13 @@ is("NFP listed by its short name", s.byEvent.some((e) => e.label === "NFP" && e.
 is("claims has too few calls for the event list", !s.byEvent.some((e) => e.label === "Claims"));
 is("by currency", s.byCurrency[0].currency === "USD" && s.byCurrency[0].tally.n === 6);
 is("strong + weak = all", s.strong.n + s.weak.n === s.all.n);
+// a market where "forecast better than previous" is always followed by a disappointment
+const contrarian = Array.from({ length: 40 }, (_, i) => {
+  const up = i % 2 === 0; // forecast above previous on even releases ... and the figure always disappoints
+  return { time: new Date(Date.UTC(2025, 0, 1) + i * 9 * 864e5).toISOString(), title: `Index ${i % 4}`, currency: "USD", actual: up ? "90" : "110", forecast: "100", previous: up ? "95" : "105" };
+});
+const old = summarize(scoreCalls(contrarian, num)).all, neu = summarize(scoreAdaptive(contrarian, num)).all;
+is("old lean is worse than a coin on a contrarian market", old.n > 0 && old.hits / old.n < 0.5, JSON.stringify(old));
+is("adaptive lean learns to flip it", neu.n > 10 && neu.hits / neu.n > 0.7, JSON.stringify(neu));
+is("adaptive makes no call before it has learnt", scoreAdaptive(contrarian.slice(0, 3), num).length === 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

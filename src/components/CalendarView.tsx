@@ -34,7 +34,7 @@ import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 import { eventReaction, hypotheticalLean, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
-import { scoreCalls, summarize, type Call, type Tally } from "../lib/leanAccuracy";
+import { scoreAdaptive, scoreCalls, summarize, type Call, type Tally } from "../lib/leanAccuracy";
 
 /** Past high / medium releases of a currency over two years (saved ForexFactory rows + the user's MT5 rows), fetched
  *  once per currency per visit: the history behind the hypothetical lean. */
@@ -208,6 +208,9 @@ const TX = {
   accCur: ["By currency", "حسب العملة", "Par devise"],
   accMiss: ["Latest misses, and why", "آخر الأخطاء ولماذا", "Dernières erreurs, et pourquoi"],
   accNote: ["Replayed on two years of saved releases: the lean is worked out with only what was known before each release, then checked against the surprise (actual better or worse than forecast). It scores the direction of the surprise, not the price move.", "أُعيد حسابها على أحداث محفوظة لعامين: يُحسب الترجيح بما كان معروفاً قبل كل خبر فقط، ثم يُقارن بالمفاجأة (الفعلي أفضل أو أسوأ من المتوقع). تقيس جهة المفاجأة، لا حركة السعر.", "Rejoué sur deux ans d'annonces : le penchant est calculé avec ce qui était connu avant chaque annonce, puis comparé à la surprise (réel meilleur ou pire que prévu). Mesure le sens de la surprise, pas le mouvement du prix."],
+  cmp: ["Test", "اختبار", "Test"],
+  cmpOld: ["Current lean", "الترجيح الحالي", "Penchant actuel"],
+  cmpNew: ["Learning lean (experimental)", "الترجيح المتعلّم (تجريبي)", "Penchant appris (expérimental)"],
   accNone: ["Not enough past releases with figures yet.", "لا توجد أخبار سابقة كافية بالأرقام بعد.", "Pas encore assez d'annonces passées avec chiffres."],
   missF: ["Forecast pointed {c} {d}, the figure came the other way", "المتوقع أشار إلى {c} {d}، لكن الرقم جاء عكس ذلك", "Le prévu indiquait {c} {d}, le chiffre est venu à l'inverse"],
   missH: ["History pointed {c} {d} ({b}/{n}), this time it broke", "التاريخ أشار إلى {c} {d} ({b}/{n})، هذه المرة انكسر", "L'historique indiquait {c} {d} ({b}/{n}), cette fois non"],
@@ -316,6 +319,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const [pastAll, setPastAll] = useState<PastFull[]>([]);
   useEffect(() => { let live = true; void allPast().then((r) => live && setPastAll(r)); return () => { live = false; }; }, []);
   const calls = useMemo(() => scoreCalls(pastAll, num), [pastAll]);
+  // TEMPORARY: the experimental learning lean, scored on the same releases, for the side-by-side line in the accuracy tab
+  const adaptive = useMemo(() => summarize(scoreAdaptive(pastAll, num)), [pastAll]);
   const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of calls) m.set(`${c.key}|${c.day}`, c); return m; }, [calls]);
   const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
   // The weekly feed carries no actuals: take them from the saved events (MT5) when they are there.
@@ -546,6 +551,15 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
+      {tab === "acc" && calls.length > 0 && (
+        // TEMPORARY comparison while the learning lean is being evaluated
+        <div className="tnum flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-dashed border-border px-4 py-2.5 text-sm">
+          <span className="text-xs font-bold uppercase tracking-wide text-muted">{LL(TX.cmp)}</span>
+          <span>{LL(TX.cmpOld)}: <b style={{ color: pctColor(summarize(calls).all) }}>{pct(summarize(calls).all)}%</b> <span className="text-muted">({summarize(calls).all.hits}/{summarize(calls).all.n})</span></span>
+          <span>{LL(TX.cmpNew)}: <b style={{ color: pctColor(adaptive.all) }}>{pct(adaptive.all)}%</b> <span className="text-muted">({adaptive.all.hits}/{adaptive.all.n})</span></span>
+          <span className="text-muted">{LL(TX.accStrong)}: {pct(adaptive.strong)}% ({adaptive.strong.n}) · {LL(TX.accWeak)}: {pct(adaptive.weak)}% ({adaptive.weak.n})</span>
+        </div>
+      )}
       {tab === "acc" && <AccuracyCard calls={calls} LL={LL} />}
 
       {events && tab !== "acc" && (
