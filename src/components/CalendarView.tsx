@@ -6,6 +6,24 @@ import {
   Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
+import { econEventsByDay, mergeEconByDay, mt5CoverageRange, type StoredEconEvent } from "../lib/econEvents";
+
+/** The events saved in the database (ForexFactory rows the site stored + the user's MT5 rows, MT5 winning on the days it
+ *  covers -- the same rule as everywhere else), for last week to the week after next. Used when the live feed comes
+ *  back empty, so the page and the top bar's count read the same events. */
+async function loadSavedCalendar(): Promise<Ev[]> {
+  const start = new Date(Date.now() - 10 * 864e5).toISOString(), end = new Date(Date.now() + 16 * 864e5).toISOString();
+  const cols = "id,time,currency,title,impact,previous,forecast,actual";
+  const [ff, mt5] = await Promise.all([
+    supabase.from("econ_events").select(cols).gte("time", start).lte("time", end).order("time").limit(1000),
+    supabase.from("econ_events_mt5").select(cols).gte("time", start).lte("time", end).order("time").limit(1000),
+  ]);
+  const ffRows = (ff.data ?? []) as StoredEconEvent[], mt5Rows = (mt5.data ?? []) as StoredEconEvent[];
+  const merged = mergeEconByDay(econEventsByDay(mt5Rows), econEventsByDay(ffRows), mt5CoverageRange(mt5Rows));
+  return [...merged.values()].flatMap((d) => d.events)
+    .map((e) => ({ id: e.id, time: e.time, currency: e.currency, title: e.title, impact: e.impact as Impact, previous: e.previous ?? "", forecast: e.forecast ?? "", actual: e.actual ?? "" }))
+    .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
+}
 import type { Key } from "../i18n";
 import type { Lang } from "../types";
 import HeartButton from "./HeartButton";
@@ -101,6 +119,7 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
   const ibtn = glass ? "icon-btn mz-no-glass" : "icon-btn border border-border"; // a coloured tile brings its own surface
   const [events, setEvents] = useState<Ev[] | null>(null);
   const [err, setErr] = useState(false);
+  const [saved, setSaved] = useState(false); // showing the saved events (live feed empty)
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [draft, setDraft] = useState<Prefs>(prefs);
@@ -128,9 +147,14 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
     setBusy(true);
     setErr(false);
     const { data, error } = await supabase.functions.invoke("NEWS", { body: { type: "calendar" } });
+    const live = !error && Array.isArray(data?.events) ? (data.events as Ev[]) : [];
+    // The live feed failed or came back empty: show the events saved in the database instead.
+    const fallback = live.length ? null : await loadSavedCalendar().catch(() => [] as Ev[]);
     setBusy(false);
+    setSaved(!!fallback?.length);
+    if (fallback?.length) return setEvents(fallback);
     if (error || !Array.isArray(data?.events)) return setErr(true);
-    setEvents(data.events as Ev[]);
+    setEvents(live);
   };
   useEffect(() => { void load(); }, []);
   useEffect(() => {
@@ -348,6 +372,11 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
       </div>
 
       {err && <p role="alert" className="rounded-xl border border-loss/40 p-4 text-sm text-loss">{t("calError")}</p>}
+      {saved && (
+        <p className="rounded-xl border border-border px-4 py-2 text-xs text-muted">
+          {{ en: "The live calendar feed is not answering right now: showing the events saved earlier.", ar: "مصدر التقويم المباشر لا يستجيب الآن: نعرض الأحداث المحفوظة سابقاً.", fr: "Le flux du calendrier ne répond pas pour l'instant : affichage des événements enregistrés." }[lang]}
+        </p>
+      )}
       {!err && !events && (
         <div className="flex flex-col gap-2" aria-busy="true">{[0, 1, 2, 3, 4, 5].map((k) => <div key={k} className="news-skel h-12 rounded-xl" />)}</div>
       )}
