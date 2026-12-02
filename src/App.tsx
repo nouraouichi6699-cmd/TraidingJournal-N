@@ -308,7 +308,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
                   />
                 </LazyView>
               )}
-              {view === "calendar" && <LazyView t={t} lang={lang}><CalendarView t={t} lang={lang} interests={interests} /></LazyView>}
+              {view === "calendar" && <LazyView t={t} lang={lang}><CalendarView t={t} lang={lang} interests={interests} trades={journal.trades} /></LazyView>}
               {view === "news" && <LazyView t={t} lang={lang}><NewsView t={t} lang={lang} interests={interests} /></LazyView>}
               {view === "calculators" && <LazyView t={t} lang={lang}><CalculatorsView t={t} lang={lang} theme={theme} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} nav={calcNav} onNavDone={() => setCalcNav(null)} /></LazyView>}
               {view === "gloria" && <LazyView t={t} lang={lang}><GloriaPage userId={userId} lang={lang} trades={journal.trades} accounts={accounts} playerName={profile.name} onExit={() => setView("dashboard")} /></LazyView>}

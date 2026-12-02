@@ -3,6 +3,7 @@ import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
+  Timer, ChevronDown, History, AlertTriangle,
   Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -25,7 +26,12 @@ async function loadSavedCalendar(): Promise<Ev[]> {
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
 import type { Key } from "../i18n";
-import type { Lang } from "../types";
+import type { Lang, Trade } from "../types";
+import { useEconEvents } from "../useEconEvents";
+import { useSettings } from "../useSettings";
+import { usePrivacy } from "../usePrivacy";
+import { fmtMoney } from "../lib/money";
+import { eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import HeartButton from "./HeartButton";
 import DateInput from "./DateInput";
 import { evKey, type Interests } from "../useInterests";
@@ -114,7 +120,28 @@ function Flag({ cur }: { cur: string }) {
   );
 }
 
-export default function CalendarView({ t, lang, interests }: { t: (k: Key) => string; lang: Lang; interests: Interests }) {
+type L3 = readonly [string, string, string];
+const TX = {
+  next: ["Next big event", "الخبر القوي القادم", "Prochaine annonce majeure"],
+  noNext: ["No high-impact event ahead in your currencies.", "لا يوجد خبر قوي قادم بعملاتك.", "Aucune annonce majeure à venir dans vos devises."],
+  rec: ["Your record", "سجلّك", "Votre historique"],
+  recLine: ["You traded it {n} times · win {w}% · {net}", "تداولت وقته {n} مرات · ربح {w}% · {net}", "Tradé {n} fois · gain {w} % · {net}"],
+  recNone: ["You never traded this release", "لم تتداول وقت هذا الخبر من قبل", "Jamais tradé sur cette annonce"],
+  open: ["{n} open trades in {c}", "{n} صفقات مفتوحة بـ {c}", "{n} trades ouverts en {c}"],
+  fa: ["Forecast → Actual", "المتوقع ← الفعلي", "Prévu → Réel"],
+  lows: ["{n} low-impact events", "{n} أخبار ضعيفة التأثير", "{n} annonces à faible impact"],
+  hide: ["Hide", "إخفاء", "Masquer"],
+} satisfies Record<string, L3>;
+const IMP_DOT: Record<Impact, string> = { high: "var(--impact-high)", medium: "var(--impact-medium)", low: "var(--impact-low)", none: "var(--muted)", holiday: "var(--muted)" };
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+
+export default function CalendarView({ t, lang, interests, trades = [] }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[] }) {
+  const LL = (x: L3) => x[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
+  const { newsWindowMin } = useSettings();
+  const { hidden } = usePrivacy();
+  // amounts bidi-isolated so the minus stays in front inside Arabic text
+  const money = (v: number) => `\u2066${hidden ? "••••" : fmtMoney(v, { sign: true })}\u2069`;
+  const [lowOpen, setLowOpen] = useState<Set<string>>(() => new Set());
   const { glass } = useIconGlass();
   const ibtn = glass ? "icon-btn mz-no-glass" : "icon-btn border border-border"; // a coloured tile brings its own surface
   const [events, setEvents] = useState<Ev[] | null>(null);
@@ -178,6 +205,14 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
       default: return [from || "0000-00-00", to || from || "9999-99-99"];
     }
   }, [quick, todayKey, from, to]);
+
+  // Your record on each event: every past release in the saved calendar since your first trade.
+  const firstDay = useMemo(() => trades.reduce<string | null>((m, x) => (x.entryTime && (!m || x.entryTime < m) ? x.entryTime : m), null)?.slice(0, 10) ?? null, [trades]);
+  const { allEventsByDay } = useEconEvents(firstDay, firstDay ? todayKey : null);
+  const records = useMemo(() => eventRecords(trades, [...allEventsByDay.values()].flatMap((d) => d.events), newsWindowMin), [trades, allEventsByDay, newsWindowMin]);
+  const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
+  // The next high-impact release in your currencies, for the countdown card.
+  const nextBig = useMemo(() => (events ?? []).find((e) => e.impact === "high" && prefs.currencies.includes(e.currency) && Date.parse(e.time) > now) ?? null, [events, prefs.currencies, now]);
 
   const currenciesInData = useMemo(() => Array.from(new Set((events ?? []).map((e) => e.currency))).sort(), [events]);
   const others = currenciesInData.filter((c) => !MAJOR.includes(c));
@@ -247,7 +282,7 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
   const pill = (on: boolean) =>
     `rounded-lg border px-3 py-1.5 text-sm font-medium ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
   const quickBtns: [typeof quick, Key][] = [["yesterday", "calYesterday"], ["today", "calToday"], ["tomorrow", "calTomorrow"], ["week", "calThisWeek"], ["next", "calNextWeek"]];
-  const grid = "md:grid md:grid-cols-[110px_90px_80px_minmax(0,1fr)_88px_72px_72px_72px_40px] md:items-center md:gap-3";
+  const grid = "md:grid md:grid-cols-[110px_90px_80px_minmax(0,1fr)_72px_150px_140px_40px] md:items-center md:gap-3";
 
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -381,11 +416,15 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
         <div className="flex flex-col gap-2" aria-busy="true">{[0, 1, 2, 3, 4, 5].map((k) => <div key={k} className="news-skel h-12 rounded-xl" />)}</div>
       )}
 
+      {events && tab === "cal" && (
+        <NextBigCard e={nextBig} now={now} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
+      )}
+
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <div className={`hidden border-b border-border bg-primary-tint px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`}>
-            <span>{t("colDate")}</span><span>{t("colLeft")}</span><span>{t("colCur")}</span><span>{t("colEvent")}</span><span>{t("colImpact")}</span>
-            <span className="text-end">{t("colPrev")}</span><span className="text-end">{t("colForecast")}</span><span className="text-end">{t("colActual")}</span>
+            <span>{t("colDate")}</span><span>{t("colLeft")}</span><span>{t("colCur")}</span><span>{t("colEvent")}</span>
+            <span className="text-end">{t("colPrev")}</span><span className="text-end">{LL(TX.fa)}</span><span className="text-end">{LL(TX.rec)}</span>
             <Heart size={15} className="justify-self-center text-icon" aria-label={t("follow")} />
           </div>
 
@@ -399,7 +438,12 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
           {groups.map(([k, list]) => (
             <div key={k}>
               <div className="sticky top-0 z-10 border-y border-border bg-bg px-4 py-1.5 text-sm font-bold text-icon backdrop-blur">{dayLabel(k)}</div>
-              {list.map((e) => {
+              {(() => {
+                const lows = list.filter((e) => e.impact === "low"), folded = lows.length > 1 && !lowOpen.has(k);
+                const shown = folded ? list.filter((e) => e.impact !== "low") : list;
+                const flip = () => setLowOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+                return <>
+              {shown.map((e) => {
                 const l = left(e);
                 const mins = (now - +new Date(e.time)) / 60e3;
                 const on = interests.has(evKey(e));
@@ -415,13 +459,25 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
                           : <span className="text-muted">{t("calReleased")}</span>)}
                       </span>
                       <span className="flex items-center gap-2 font-semibold"><Flag cur={e.currency} />{e.currency}</span>
-                      <span dir="auto" className="min-w-0 flex-1 basis-full font-medium md:basis-auto">
-                        {e.title}{isSpeech(e.title) && <Mic size={13} className="ms-1.5 inline text-icon" aria-hidden />}
+                      <span dir="auto" className="flex min-w-0 flex-1 basis-full items-center gap-2 font-medium md:basis-auto">
+                        <span title={t(IMP_KEY[e.impact])} aria-label={t(IMP_KEY[e.impact])} className={`shrink-0 rounded-full ${e.impact === "high" ? "h-3 w-3" : "h-2.5 w-2.5"}`}
+                          style={{ background: IMP_DOT[e.impact], boxShadow: e.impact === "high" ? `0 0 8px ${IMP_DOT.high}` : undefined }} />
+                        <span className={`truncate ${e.impact === "high" ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
                       </span>
-                      <span><span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-bold uppercase ${IMP_STYLE[e.impact]}`}>{t(IMP_KEY[e.impact])}</span></span>
                       <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}: </span>{e.previous || "—"}</span>
-                      <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colForecast")}: </span>{e.forecast || "—"}</span>
-                      <span className={`tnum font-bold md:text-end ${actualTone(e)}`}><span className="font-normal text-muted md:hidden">{t("colActual")}: </span>{e.actual || "—"}</span>
+                      <span className="tnum md:text-end">
+                        <span className="text-muted md:hidden">{LL(TX.fa)}: </span>
+                        <span className="text-muted">{e.forecast || "—"}</span>
+                        <span className="mx-1 text-muted" aria-hidden>{lang === "ar" ? "←" : "→"}</span>
+                        <span className={`font-bold ${actualTone(e)}`}>{e.actual || "…"}</span>
+                        {e.actual && actualTone(e).includes("profit") && <span className="ms-1 text-[var(--profit)]">▲</span>}
+                        {e.actual && actualTone(e).includes("loss") && <span className="ms-1 text-[var(--loss)]">▼</span>}
+                      </span>
+                      <span className="tnum text-xs md:text-end">
+                        {(() => { const r = recOf(e); return r
+                          ? <span className="font-semibold" title={fill(LL(TX.recLine), { n: r.trades, w: Math.round(r.winRate), net: money(r.net) })}>{r.trades} · <span style={{ color: r.net >= 0 ? "var(--profit)" : "var(--loss)" }}>{money(r.net)}</span></span>
+                          : <span className="text-muted">—</span>; })()}
+                      </span>
                       <HeartButton on={on} label={on ? t("unfollow") : t("follow")} onClick={() => toggleFollow(e)} className="ms-auto justify-self-center md:ms-0" />
                     </div>
                     {open && (
@@ -444,6 +500,15 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
                   </div>
                 );
               })}
+              {lows.length > 1 && (
+                <button type="button" onClick={flip} aria-expanded={!folded} className="flex w-full items-center gap-2 px-4 py-2 text-xs font-semibold text-muted transition hover:bg-primary-tint">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: IMP_DOT.low }} />
+                  {folded ? fill(LL(TX.lows), { n: lows.length }) : LL(TX.hide)}
+                  <ChevronDown size={14} className={`transition-transform ${folded ? "" : "rotate-180"}`} />
+                </button>
+              )}
+                </>;
+              })()}
             </div>
           ))}
         </div>
@@ -458,5 +523,46 @@ export default function CalendarView({ t, lang, interests }: { t: (k: Key) => st
         document.body,
       )}
     </section>
+  );
+}
+
+/** The countdown to the next high-impact release in your currencies, with your own record on that event. */
+function NextBigCard({ e, now, rec, openN, money, LL, dateCell }: {
+  e: Ev | null; now: number; rec?: EventRecord; openN: number; money: (v: number) => string; LL: (x: L3) => string; dateCell: (e: Ev) => string;
+}) {
+  if (!e) return <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-muted">{LL(TX.noNext)}</p>;
+  const ms = Math.max(0, Date.parse(e.time) - now), d = Math.floor(ms / 864e5);
+  const hh = String(Math.floor((ms % 864e5) / 36e5)).padStart(2, "0"), mm = String(Math.floor((ms % 36e5) / 6e4)).padStart(2, "0"), ss = String(Math.floor((ms % 6e4) / 1e3)).padStart(2, "0");
+  const soon = ms < 30 * 60_000;
+  return (
+    <div className="relative overflow-hidden rounded-2xl border p-4 sm:p-5" style={{ borderColor: "color-mix(in srgb, var(--impact-high) 45%, transparent)", background: "linear-gradient(120deg, color-mix(in srgb, var(--impact-high) 12%, var(--surface)), var(--surface) 60%)" }}>
+      <span aria-hidden className="pointer-events-none absolute -end-10 -top-10 h-40 w-40 rounded-full blur-3xl" style={{ background: "color-mix(in srgb, var(--impact-high) 25%, transparent)" }} />
+      <div className="relative flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wide" style={{ color: "var(--impact-high)" }}>
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full" style={{ background: "var(--impact-high)" }} />{LL(TX.next)}
+          </div>
+          <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span><span dir="auto" className="truncate">{e.title}</span></div>
+          <div className="tnum mt-0.5 text-xs text-muted">{dateCell(e)} · F {e.forecast || "—"} · P {e.previous || "—"}</div>
+        </div>
+        <div className="flex items-center gap-2" dir="ltr">
+          <Timer size={22} style={{ color: soon ? "var(--impact-high)" : "var(--icon)" }} />
+          <span className={`tnum text-3xl font-black ${soon ? "animate-pulse" : ""}`} style={{ color: soon ? "var(--impact-high)" : "var(--text)" }}>
+            {d > 0 ? `${d}d ` : ""}{hh}:{mm}:{ss}
+          </span>
+        </div>
+        <div className="flex basis-full flex-wrap gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg/40 px-2.5 py-1">
+            <History size={13} className="text-icon" />
+            {rec ? fill(LL(TX.recLine), { n: rec.trades, w: Math.round(rec.winRate), net: money(rec.net) }) : LL(TX.recNone)}
+          </span>
+          {openN > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold" style={{ borderColor: "color-mix(in srgb, var(--impact-medium) 50%, transparent)", color: "var(--impact-medium)" }}>
+              <AlertTriangle size={13} />{fill(LL(TX.open), { n: openN, c: e.currency })}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
