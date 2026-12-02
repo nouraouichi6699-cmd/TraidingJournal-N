@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { LayoutDashboard, PenLine, SquarePlus, LineChart, ClipboardList, ArrowUpDown, Target, Trophy, Route, PanelLeftClose, PanelLeftOpen, Flag, Gamepad2 } from "lucide-react";
+import { LayoutDashboard, PenLine, SquarePlus, LineChart, ClipboardList, ArrowUpDown, Target, Trophy, PanelLeftClose, PanelLeftOpen, Flag, Gamepad2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
@@ -11,7 +11,7 @@ import type { Lang } from "../types";
 const GOLD = "#e6b84a";
 const COLOR: Record<string, string> = {
   dashboard: "#3b82f6", journal: "#22c55e", charts: "#06b6d4", calculators: GOLD, reports: "#94a3b8",
-  accounts: "#14b8a6", import: "#f97316", roadmap: "#8b5cf6",
+  accounts: "#14b8a6", import: "#f97316",
   advisor: "#d946ef", challenges: "#ef4444", strategies: "#ec4899", achievements: "#f59e0b",
   gloria: "#8b5cf6",
 };
@@ -24,7 +24,7 @@ const groups = [
   },
   {
     id: "g2", label: { en: "Manage", ar: "الإدارة", fr: "Gestion" }, items: [
-      { id: "accounts", icon: SquarePlus }, { id: "import", icon: ArrowUpDown }, { id: "roadmap", icon: Route },
+      { id: "accounts", icon: SquarePlus }, { id: "import", icon: ArrowUpDown },
     ]
   },
   {
