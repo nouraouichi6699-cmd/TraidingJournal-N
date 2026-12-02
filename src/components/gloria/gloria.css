@@ -471,3 +471,44 @@
 [data-reduce-motion="1"] .gz-tome-step, [data-reduce-motion="1"] .gz-tome-arrow, [data-reduce-motion="1"] .gz-tome-here,
 [data-reduce-motion="1"] .gz-tome-mine, [data-reduce-motion="1"] .gz-tome-fill, [data-reduce-motion="1"] .gz-tome-stair,
 [data-reduce-motion="1"] .gz-tome-marker { animation: none !important; }
+
+/* ---- player HUD (GloriaPlayerHUD) ----------------------------------------------------------------------- */
+
+/* the frame: dark leather with a double gold trim */
+.gz-hud {
+  background: linear-gradient(180deg, #1f150b 0%, #120c06 100%);
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55), inset 0 0 0 3px #120c06, inset 0 0 0 4px rgba(180, 120, 40, 0.35), 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+@keyframes gz-hud-glint { 0%, 70% { left: -10%; } 100% { left: 110%; } }
+.gz-hud-glint { animation: gz-hud-glint 7s ease-in-out infinite; }
+/* the hero's tier halo turning slowly behind the portrait */
+@keyframes gz-hud-halo { to { transform: rotate(360deg); } }
+.gz-hud-halo { animation: gz-hud-halo 6s linear infinite; opacity: 0.85; }
+/* the rank crest: a shield shape */
+.gz-hud-crest { clip-path: polygon(50% 0, 100% 15%, 100% 60%, 50% 100%, 0 60%, 0 15%); }
+/* the XP bar: a gold-framed groove with notches every 10% and a spark at its tip */
+.gz-hud-xpbar { background: #0b0704; box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(251, 191, 36, 0.5), 0 0 0 2px #120c06; }
+.gz-hud-ticks { background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(0, 0, 0, 0.45) calc(10% - 1px) 10%); }
+@keyframes gz-hud-tip { 0%, 100% { opacity: 0.6; transform: translate(-50%, -50%) scale(0.8); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.15); } }
+.gz-hud-tip { animation: gz-hud-tip 1.6s ease-in-out infinite; }
+[dir="rtl"] .gz-hud-tip { animation-name: gz-hud-tip-rtl; }
+@keyframes gz-hud-tip-rtl { 0%, 100% { opacity: 0.6; transform: translate(50%, -50%) scale(0.8); } 50% { opacity: 1; transform: translate(50%, -50%) scale(1.15); } }
+/* "+N XP" rising and fading out */
+@keyframes gz-hud-gain { 0% { opacity: 0; transform: translateY(6px) scale(0.8); } 15% { opacity: 1; transform: translateY(0) scale(1.1); } 100% { opacity: 0; transform: translateY(-26px) scale(1); } }
+.gz-hud-gain { animation: gz-hud-gain 1.8s ease-out forwards; }
+/* badges: earned medals catch a glint; the rest are engraved empty sockets */
+.gz-hud-medal { box-shadow: 0 0 8px rgba(251, 191, 36, 0.5); }
+.gz-hud-medal::after { content: ""; position: absolute; inset: -40%; background: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, 0.75) 50%, transparent 60%); animation: gz-hud-shine 3.5s ease-in-out infinite; }
+@keyframes gz-hud-shine { 0%, 60% { transform: translateX(-60%); } 100% { transform: translateX(60%); } }
+.gz-hud-socket { background: radial-gradient(circle at 50% 40%, #0b0704, #1c140b); box-shadow: inset 0 2px 3px rgba(0, 0, 0, 0.9), inset 0 -1px 1px rgba(251, 191, 36, 0.15), 0 0 0 1px rgba(251, 191, 36, 0.25); }
+/* the check button: a small gold-trimmed game button */
+.gz-hud-btn { background: linear-gradient(180deg, #3a2812, #1f150b); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.55), 0 2px 4px rgba(0, 0, 0, 0.5); }
+.gz-hud-btn:hover:not(:disabled) { background: linear-gradient(180deg, #4d3517, #2a1c0e); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, 0.85), 0 0 10px rgba(251, 191, 36, 0.25); }
+
+@media (prefers-reduced-motion: reduce) {
+  .gz-hud-glint, .gz-hud-halo, .gz-hud-tip, .gz-hud-gain, .gz-hud-medal::after { animation: none !important; }
+  .gz-hud-glint, .gz-hud-medal::after { display: none; }
+}
+[data-reduce-motion="1"] .gz-hud-glint, [data-reduce-motion="1"] .gz-hud-halo, [data-reduce-motion="1"] .gz-hud-tip,
+[data-reduce-motion="1"] .gz-hud-gain, [data-reduce-motion="1"] .gz-hud-medal::after { animation: none !important; }
+[data-reduce-motion="1"] .gz-hud-glint, [data-reduce-motion="1"] .gz-hud-medal::after { display: none; }

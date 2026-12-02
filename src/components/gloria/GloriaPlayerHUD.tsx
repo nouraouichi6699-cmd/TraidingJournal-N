@@ -1,6 +1,7 @@
 // GLORIA_RPG: the top HUD -- hero avatar, name + tier, XP bar toward the next rank, rank badge, Elf Meter gauge,
 // and a tiny 7-axis radar of this month's trader stats (hover/focus it for the exact values).
-import { Crown, RefreshCw, Sparkles } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Crown, Lock, RefreshCw, Sparkles } from "lucide-react";
 import type { Lang } from "../../types";
 import type { GloriaRadarStats, GloriaRank, GloriaStatFocus } from "../../types/gloria";
 import { GLORIA_RANK_THRESHOLDS } from "../../types/gloria";
@@ -34,7 +35,7 @@ function Radar({ radar, lang }: { radar: GloriaRadarStats; lang: Lang }) {
   const shape = AXES.map((k, i) => pt(i, Math.max(4, radar[k] ?? 0)).join(",")).join(" ");
   return (
     <div className="group relative" tabIndex={0} aria-label={`${t("radar")}: ${AXES.map((k) => `${STAT_TEXT[k][lang]} ${Math.round(radar[k] ?? 0)}`).join(", ")}`}>
-      <svg viewBox="-38 -38 76 76" className="h-16 w-16 text-muted" aria-hidden>
+      <svg viewBox="-38 -38 76 76" className="h-16 w-16 text-amber-200/50" aria-hidden>
         {[33, 66, 100].map((v) => (
           <polygon key={v} points={ring(v)} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeWidth={0.7} />
         ))}
@@ -75,13 +76,13 @@ function ElfGauge({ value, lang }: { value: number; lang: Lang }) {
             <stop offset="1" stopColor="#facc15" />
           </linearGradient>
         </defs>
-        <path d={arc} fill="none" stroke="currentColor" className="text-border" strokeWidth={6} strokeLinecap="round" />
-        <path d={arc} fill="none" stroke="url(#gz-elf)" strokeWidth={6} strokeLinecap="round" strokeDasharray={`${(len * v) / 100} ${len}`} style={{ transition: "stroke-dasharray 1s ease" }} />
-        <text y={-3} textAnchor="middle" fontSize={12} fontWeight={800} className="fill-text" direction="ltr">
+        <path d={arc} fill="none" stroke="rgba(255,255,255,.12)" strokeWidth={6} strokeLinecap="round" />
+        <path d={arc} fill="none" stroke="url(#gz-elf)" strokeWidth={6} strokeLinecap="round" strokeDasharray={`${(len * v) / 100} ${len}`} style={{ transition: "stroke-dasharray 1s ease", filter: v >= 70 ? "drop-shadow(0 0 4px #facc15)" : undefined }} />
+        <text y={-3} textAnchor="middle" fontSize={12} fontWeight={800} fill="#fef3c7" direction="ltr">
           {Math.round(v)}%
         </text>
       </svg>
-      <span className="mt-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-muted">
+      <span className="mt-0.5 flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-200/60">
         <Sparkles size={10} className="text-amber-400" /> {t("elfMeter")}
       </span>
     </div>
@@ -109,13 +110,14 @@ interface Props {
 const BADGES_TEXT: Record<Lang, string> = { en: "Badges", ar: "الشارات", fr: "Badges" };
 const LOCKED_BADGE_TEXT: Record<Lang, string> = { en: "Beat this land's boss to win it", ar: "اهزم زعيم هذه الأرض لتربحها", fr: "Battez le boss de cette terre pour le gagner" };
 
-/** The badge collection: one medal per land, gold once its boss is beaten, a dim "?" until then. */
+/** The badge collection: one medal per land, gold (with a glint passing over it) once its boss is beaten, an
+ *  engraved empty socket until then. */
 function BadgeStrip({ badges, lang }: { badges: { badge: GloriaBadge; earned: boolean }[]; lang: Lang }) {
   if (!badges.length) return null;
   const got = badges.filter((b) => b.earned).length;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-bold uppercase tracking-wider text-muted">
+      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/60">
         {BADGES_TEXT[lang]} <span dir="ltr" className="tabular-nums">{got}/{badges.length}</span>
       </span>
       <ul className="flex gap-1">
@@ -124,13 +126,11 @@ function BadgeStrip({ badges, lang }: { badges: { badge: GloriaBadge; earned: bo
             key={badge.zoneId}
             title={earned ? badge.name[lang] : LOCKED_BADGE_TEXT[lang]}
             aria-label={earned ? badge.name[lang] : LOCKED_BADGE_TEXT[lang]}
-            className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${
-              earned
-                ? "border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-700 shadow-[0_0_8px_rgba(251,191,36,.5)]"
-                : "border border-white/15 bg-black/30 text-[11px] font-bold text-muted"
+            className={`relative flex h-7 w-7 items-center justify-center overflow-hidden rounded-full text-sm ${
+              earned ? "gz-hud-medal border-2 border-amber-300 bg-gradient-to-b from-amber-400 to-amber-700" : "gz-hud-socket"
             }`}
           >
-            <span aria-hidden>{earned ? badge.icon : "?"}</span>
+            {earned ? <span aria-hidden>{badge.icon}</span> : <Lock size={11} className="text-stone-600" aria-hidden />}
           </li>
         ))}
       </ul>
@@ -149,9 +149,23 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
   const pct = next ? Math.max(0, Math.min(100, ((totalXp - cur) / (next[1] - cur)) * 100)) : 100;
   const rankColor = RANK_COLOR[rank];
 
+  // "+N XP" floats up from the bar whenever the total goes up while the HUD is on screen (not on first load)
+  const prevXp = useRef<number | null>(null);
+  const [gain, setGain] = useState<{ n: number; key: number } | null>(null);
+  useEffect(() => {
+    if (prevXp.current != null && totalXp > prevXp.current) setGain({ n: totalXp - prevXp.current, key: Date.now() });
+    prevXp.current = totalXp;
+  }, [totalXp]);
+  useEffect(() => {
+    if (!gain) return;
+    const id = window.setTimeout(() => setGain(null), 1800);
+    return () => window.clearTimeout(id);
+  }, [gain]);
+
   return (
-    <div className="gz-root relative flex flex-wrap items-center gap-x-5 gap-y-3 overflow-hidden rounded-2xl border border-border bg-surface px-4 py-3">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-amber-400/70 to-transparent" />
+    <div className="gz-root gz-hud relative flex flex-wrap items-center gap-x-5 gap-y-3 overflow-hidden rounded-2xl px-4 py-3 text-stone-100">
+      {/* a glint of light sweeping across the frame now and then */}
+      <div className="gz-hud-glint pointer-events-none absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-amber-200/10 to-transparent" aria-hidden />
 
       {/* hero */}
       <button
@@ -162,9 +176,14 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
         title={HERO_TEXT.openHero[lang]}
         className="group -m-1 flex min-w-0 items-center gap-3 rounded-xl p-1 text-start transition enabled:cursor-pointer enabled:hover:bg-white/[0.04] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400"
       >
-        <GloriaPortrait id={character} level={info?.level ?? null} size={56} glow={info?.level === "legendary"} />
+        <span className="relative inline-flex">
+          <span className="gz-hud-halo absolute -inset-1.5 rounded-full" style={{ background: `conic-gradient(from 0deg, ${tier.ring}, transparent 30%, ${tier.ring}aa 50%, transparent 80%, ${tier.ring})` }} aria-hidden />
+          <span className="relative rounded-full bg-[#140d07] p-0.5">
+            <GloriaPortrait id={character} level={info?.level ?? null} size={56} glow={info?.level === "legendary"} />
+          </span>
+        </span>
         <div className="min-w-0">
-          <div className="truncate font-heading text-base font-bold leading-tight text-text">{info ? info.name[lang] : t("noHero")}</div>
+          <div className="truncate font-heading text-lg font-black leading-tight text-amber-50 [text-shadow:0_1px_2px_#000]">{info ? info.name[lang] : t("noHero")}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
             {info ? (
               <>
@@ -174,7 +193,7 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
                 {isStarter && <span className="rounded-full bg-amber-400/15 px-1.5 py-px font-bold text-amber-400">{HERO_TEXT.freeStarter[lang]}</span>}
               </>
             ) : (
-              <span className="text-muted">{t("noHeroHint")}</span>
+              <span className="text-stone-400">{t("noHeroHint")}</span>
             )}
           </div>
         </div>
@@ -182,31 +201,48 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
 
       {/* rank + xp */}
       <div className="flex min-w-[220px] flex-1 items-center gap-3">
-        <div
-          className="flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-black uppercase tracking-wider"
-          style={{ color: rankColor, background: `${rankColor}1a`, boxShadow: `inset 0 0 0 1px ${rankColor}55` }}
-        >
-          <Crown size={14} /> {RANK_TEXT[rank][lang]}
+        <div className="flex shrink-0 flex-col items-center gap-0.5">
+          <span
+            className="gz-hud-crest flex h-11 w-10 items-center justify-center text-black/70"
+            style={{ background: `linear-gradient(180deg, ${rankColor}, ${rankColor}99)`, filter: `drop-shadow(0 0 6px ${rankColor}88)` }}
+            aria-hidden
+          >
+            <Crown size={18} />
+          </span>
+          <span className="text-[10px] font-black uppercase tracking-wider" style={{ color: rankColor }}>{RANK_TEXT[rank][lang]}</span>
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2 text-[11px] text-muted">
-            <span dir="ltr" className="font-mono font-bold tabular-nums text-text">
+          <div className="flex items-baseline justify-between gap-2 text-[11px] text-stone-400">
+            <span dir="ltr" className="font-mono font-bold tabular-nums text-amber-100">
               {totalXp.toLocaleString("en-US")}
-              {next && <span className="text-muted"> / {next[1].toLocaleString("en-US")}</span>} {t("xp")}
+              {next && <span className="text-stone-400"> / {next[1].toLocaleString("en-US")}</span>} {t("xp")}
             </span>
             <span className="truncate">{next ? `${t("nextRank")} ${RANK_TEXT[next[0]][lang]}` : t("maxRank")}</span>
           </div>
           <div
-            className="relative mt-1 h-3 overflow-hidden rounded-full bg-black/30 ring-1 ring-inset ring-white/10"
+            className="gz-hud-xpbar relative mt-1 h-3.5 rounded-full"
             role="progressbar"
             aria-valuemin={cur}
             aria-valuemax={next?.[1] ?? totalXp}
             aria-valuenow={totalXp}
             aria-label={t("xp")}
           >
-            <div className="relative h-full overflow-hidden rounded-full transition-[width] duration-1000" style={{ width: `${pct}%`, background: `linear-gradient(90deg, #a855f7, ${rankColor})` }}>
-              <div className="gz-xp-sheen absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+            <div className="absolute inset-0 overflow-hidden rounded-full">
+              <div className="relative h-full overflow-hidden rounded-full transition-[width] duration-1000" style={{ width: `${pct}%`, background: `linear-gradient(90deg, #7c3aed, #a855f7, ${rankColor})` }}>
+                <div className="gz-xp-sheen absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent" />
+              </div>
+              {/* notches every 10% */}
+              <div className="gz-hud-ticks absolute inset-0" aria-hidden />
             </div>
+            {/* a glowing spark at the tip of the fill */}
+            {pct > 0 && pct < 100 && (
+              <span className="gz-hud-tip absolute top-1/2 h-4 w-4 rounded-full" style={{ insetInlineStart: `${pct}%`, transition: "inset-inline-start 1000ms cubic-bezier(0.4, 0, 0.2, 1)", background: `radial-gradient(circle, #fff, ${rankColor} 45%, transparent 70%)` }} aria-hidden />
+            )}
+            {gain && (
+              <span key={gain.key} dir="ltr" className="gz-hud-gain absolute -top-1 end-0 text-sm font-black text-amber-300 [text-shadow:0_1px_3px_#000]">
+                +{gain.n} XP
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -219,7 +255,7 @@ export default function GloriaPlayerHUD({ lang, character, isStarter, onOpenHero
         type="button"
         onClick={onRefresh}
         disabled={evaluating}
-        className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-muted transition hover:text-text disabled:opacity-60"
+        className="gz-hud-btn flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-amber-100 transition disabled:opacity-60"
       >
         <RefreshCw size={14} className={evaluating ? "animate-spin" : ""} />
         {evaluating ? t("checking") : t("checkNow")}
