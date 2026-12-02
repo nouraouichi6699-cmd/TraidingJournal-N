@@ -599,5 +599,5 @@
   background: linear-gradient(90deg, #67e8f9, #a5f3fc 50%, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 6px rgba(103, 232, 249, .45));
 }
-.gz-topbar-sign { opacity: .8; filter: drop-shadow(0 0 6px rgba(251, 191, 36, .4)); }
-.gz-credit-sign { opacity: .45; filter: drop-shadow(0 0 5px rgba(251, 191, 36, .35)); }
+.gz-sign-by { font-family: "Parisienne", cursive; font-size: 30px; color: #fcd34d; opacity: .75; text-shadow: 0 0 10px rgba(251, 191, 36, .35); }
+.gz-sign-img { opacity: .7; filter: drop-shadow(0 0 6px rgba(251, 191, 36, .4)); }
