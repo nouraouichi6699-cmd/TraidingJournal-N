@@ -2,8 +2,8 @@ import type { LucideIcon } from "lucide-react";
 import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { Calculator, Coins, Delete, Eye, Percent, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, ChevronDown, Check } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { Eye, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, Check } from "lucide-react";
+import { useEffect, useState } from "react";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
 import Dropdown from "./Dropdown";
@@ -15,7 +15,6 @@ import { usePrivacy } from "../usePrivacy";
 import type { Interests } from "../useInterests";
 import { languages, themeNames, type Key } from "../i18n";
 import { useActiveTheme, useSettings } from "../useSettings";
-import { openCalculator } from "../useCalculators";
 import type { Account, Lang, Theme } from "../types";
 
 interface Props {
@@ -32,7 +31,6 @@ interface Props {
   onSettings: () => void;
   onNews: () => void;
   onCalendar: () => void;
-  calc?: ReactNode; // position size calculator panel
   onDashboard: () => void;
   onCharts?: () => void;
   interests: Interests;
@@ -44,15 +42,6 @@ const ic = { size: 18, strokeWidth: 1.9, className: "text-icon" };
 const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; strokeWidth?: number; className?: string } = ic) =>
   <StyledIcon icon={icon} size={size} color={color} plain={plain} className="transition hover:brightness-110" />;
 
-const calcLabel: Record<Lang, string> = { en: "Position size", ar: "حجم الصفقة", fr: "Taille de position" };
-const generalTools: Record<Lang, string> = { en: "General tools", ar: "أدوات عامة", fr: "Outils généraux" };
-const generalItems: { key: string; icon: typeof Delete; label: Record<Lang, string> }[] = [
-  { key: "std", icon: Delete, label: { en: "Calculator", ar: "آلة حاسبة", fr: "Calculatrice" } },
-  { key: "fx", icon: Coins, label: { en: "Currency converter", ar: "محوّل العملات", fr: "Convertisseur de devises" } },
-  { key: "pct", icon: Percent, label: { en: "Percentage", ar: "النسبة المئوية", fr: "Pourcentage" } },
-];
-const genColor: Record<string, string> = { std: "#94a3b8", fx: "#22c55e", pct: "#f97316" };
-const allCalcs: Record<Lang, string> = { en: "All calculators", ar: "كل الحاسبات", fr: "Toutes les calculatrices" };
 
 /** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
  *  tools live on ToolRail (below). */
@@ -95,7 +84,7 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile }: P
 
 /** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then the calculator,
  *  privacy, language and notifications. Their menus open beside the bar. */
-export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, calc, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "calc" | "onTheme" | "onSettings">) {
+export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, onTheme, onSettings }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "onTheme" | "onSettings">) {
   const privacy = usePrivacy();
   const appSettings = useSettings();
   const activeId = useActiveTheme();
@@ -125,28 +114,6 @@ export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, intere
         ))}
         <hr className="mx-2 my-1 w-8 border-border" />
 
-        {calc && (
-          <Dropdown side="beside" label={calcLabel[lang]} panelClass="w-[min(92vw,360px)]" bare={glass} trigger={G(Calculator, GOLD)}>
-            {(close) => (
-              <>
-                {calc}
-                <div className="flex items-center justify-between gap-2 border-t border-border px-4 pb-1.5 pt-2">
-                  <div className="flex items-center gap-1" role="group" aria-label={generalTools[lang]}>
-                    {generalItems.map(({ key, icon: Icon, label }) => (
-                      <button key={key} type="button" aria-label={label[lang]} title={label[lang]} onClick={() => { close(); openCalculator(key); }} className={`icon-btn${ng}`}>
-                        {G(Icon, genColor[key], 28, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
-                      </button>
-                    ))}
-                  </div>
-                  <button type="button" onClick={() => { openCalculator(); close(); }} className="inline-flex items-center gap-1 text-xs font-semibold text-icon hover:underline">
-                    {allCalcs[lang]}
-                    <ChevronDown size={14} className="-rotate-90 rtl:rotate-90" aria-hidden />
-                  </button>
-                </div>
-              </>
-            )}
-          </Dropdown>
-        )}
 
         <button type="button" aria-pressed={privacy.hidden} aria-label={t(privacy.hidden ? "privacyOff" : "privacyOn")} title={t(privacy.hidden ? "privacyOff" : "privacyOn")} onClick={privacy.toggle} className={`icon-btn${ng}`}>
           {privacy.hidden ? G(EyeOff, GREY) : G(Eye, "#22c55e")}

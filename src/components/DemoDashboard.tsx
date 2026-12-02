@@ -9,7 +9,6 @@ import { useEffect, useState } from "react";
 import Header, { ToolRail } from "./Header";
 import Sidebar from "./Sidebar";
 import DashboardView from "./DashboardView";
-import SizeCalc from "./SizeCalc";
 import { Watermark } from "./Brand";
 import { makeT } from "../i18n";
 import { rng } from "../lib/chartAnalytics";
@@ -110,14 +109,13 @@ export default function DemoDashboard() {
         lang={lang} t={t} theme={theme} name="CLIENT" avatar={null} onLang={setLang} onTheme={(id) => { if (id === "dark" || id === "light" || id === "black") setTheme(id); }}
         onProfile={nothing} onSettings={nothing} onNews={nothing} onCalendar={nothing} onDashboard={nothing} onCharts={nothing}
         interests={noInterests} accounts={accounts}
-        calc={<SizeCalc lang={lang} accounts={accounts} trades={trades} balances={balances} flows={flows} />}
       />
       <div className="flex">
         <Sidebar t={t} lang={lang} view="dashboard" onView={nothing} />
         <main className="min-w-0 flex-1 p-4">
           <DashboardView t={t} lang={lang} accounts={accounts} trades={trades} flows={flows} />
         </main>
-        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={(id) => { if (id === "dark" || id === "light" || id === "black") setTheme(id); }} onSettings={nothing} onNews={nothing} onCalendar={nothing} onCharts={nothing} interests={noInterests} calc={<SizeCalc lang={lang} accounts={accounts} trades={trades} balances={balances} flows={flows} />} />
+        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={(id) => { if (id === "dark" || id === "light" || id === "black") setTheme(id); }} onSettings={nothing} onNews={nothing} onCalendar={nothing} onCharts={nothing} interests={noInterests} />
       </div>
       <Watermark feedback={t("feedback")} lang={lang} />
     </div>

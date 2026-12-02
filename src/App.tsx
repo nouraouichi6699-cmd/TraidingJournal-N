@@ -39,7 +39,6 @@ const loadProfile = () => import("./components/ProfileView");
 const loadSettingsView = () => import("./components/SettingsView");
 const loadCalculators = () => import("./components/CalculatorsView");
 const loadGloria = () => import("./pages/GloriaPage");
-const loadSizeCalc = () => import("./components/SizeCalc"); // the header dropdown's panel: fetched on first open
 
 const AccountsList = lazy(loadAccounts);
 const ImportView = lazy(loadImport);
@@ -55,7 +54,6 @@ const ProfileView = lazy(loadProfile);
 const SettingsView = lazy(loadSettingsView);
 const CalculatorsView = lazy(loadCalculators);
 const GloriaPage = lazy(loadGloria);
-const SizeCalc = lazy(loadSizeCalc);
 const loadAuth = () => import("./components/AuthView"); // signed-out only
 const loadConnect = () => import("./components/ConnectAccountModal"); // only when the modal opens
 const loadDashboard = () => import("./components/DashboardView");
@@ -245,7 +243,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
       {/* The light sits over the page colour and under everything else; the wrapper below keeps content on top. */}
       <AmbientErrorBoundary theme={theme} />
       <div className="relative z-10">
-      <Header lang={lang} t={t} theme={theme} name={profile.name} avatar={profile.avatar} onLang={setLang} onTheme={handleTheme} onProfile={() => setView("profile")} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onDashboard={() => setView("dashboard")} onCharts={() => setView("charts")} interests={interests} accounts={accounts} calc={<ChunkErrorBoundary t={t}><Suspense fallback={<div className="min-h-[220px]" aria-busy="true" />}><SizeCalc lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} /></Suspense></ChunkErrorBoundary>} />
+      <Header lang={lang} t={t} theme={theme} name={profile.name} avatar={profile.avatar} onLang={setLang} onTheme={handleTheme} onProfile={() => setView("profile")} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onDashboard={() => setView("dashboard")} onCharts={() => setView("charts")} interests={interests} accounts={accounts} />
       <div className="flex">
         <Sidebar t={t} lang={lang} view={view} onView={(v) => { if (v === "calculators") setCalcNav({ key: null }); setView(v); }} />
         <main className="min-w-0 flex-1 p-4">
@@ -329,7 +327,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
             </motion.div>
           </AnimatePresence>
         </main>
-        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={handleTheme} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onCharts={() => setView("charts")} interests={interests} calc={<ChunkErrorBoundary t={t}><Suspense fallback={<div className="min-h-[220px]" aria-busy="true" />}><SizeCalc lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} /></Suspense></ChunkErrorBoundary>} />
+        <ToolRail lang={lang} t={t} onLang={setLang} onTheme={handleTheme} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onCharts={() => setView("charts")} interests={interests} />
       </div>
       </div>
       <Watermark feedback={t("feedback")} lang={lang} userId={userId} author={profile.name || email.split("@")[0]} />
