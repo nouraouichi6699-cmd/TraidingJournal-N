@@ -2,7 +2,7 @@
 // (fog + lock / pulsing "play me" glow / conquered shine + check), the boss alarm, and a hover tooltip.
 import { useId, type KeyboardEvent } from "react";
 import type { Lang } from "../../types";
-import { Castle, LockGlyph, Palm, Peak, Pine, Rays, Ship, SkullGlyph, Throne, Volcano, wavePath } from "./gloriaArt";
+import { LockGlyph, Rays, SkullGlyph } from "./gloriaArt";
 import type { MapZone, ZoneTheme } from "./gloriaZones";
 import { gt, ZONE_STATE_TEXT } from "./gloriaText";
 
@@ -10,84 +10,37 @@ const R_SCENE = 34;
 const R_RING = 40;
 const RING_LEN = 2 * Math.PI * R_RING;
 
-const SKY: Record<ZoneTheme, [string, string]> = {
-  oasis: ["#7dd3fc", "#fde68a"],
-  forest: ["#86efac", "#14532d"],
-  mountain: ["#bfdbfe", "#a8a29e"],
-  sea: ["#38bdf8", "#075985"],
-  castle: ["#93c5fd", "#e7e5e4"],
-  volcano: ["#7f1d1d", "#1c1917"],
-  throne: ["#fef9c3", "#a16207"],
+/** Each zone's medallion picture: its own land painting, cropped square on its landmark (public/gloria-medallions/,
+ *  192px, made from the land images) -- so the map shows the very places the player walks in. */
+const MEDALLION: Record<ZoneTheme, string> = {
+  oasis: "/gloria-medallions/oasis.jpg",
+  forest: "/gloria-medallions/forest.jpg",
+  mountain: "/gloria-medallions/mountain.jpg",
+  sea: "/gloria-medallions/sea.jpg",
+  castle: "/gloria-medallions/castle.jpg",
+  volcano: "/gloria-medallions/volcano.jpg",
+  throne: "/gloria-medallions/throne.jpg",
 };
 
-/** The zone's miniature illustration, drawn in a circle of radius 34 around (0, 0). Also used by the side panel. */
+/** The zone's miniature, drawn in a circle of radius 34 around (0, 0): its land painting, with a soft inner shade at
+ *  the rim so it sits in the medallion's frame. Also used by the side panel. */
 export function ZoneScene({ theme }: { theme: ZoneTheme }) {
   const uid = useId().replace(/:/g, "");
-  const clip = `gz-scene-clip-${uid}`, sky = `gz-scene-sky-${uid}`;
+  const clip = `gz-scene-clip-${uid}`, shade = `gz-scene-shade-${uid}`;
   return (
     <g className="gz-scene">
       <defs>
         <clipPath id={clip}>
           <circle r={R_SCENE} />
         </clipPath>
-        <linearGradient id={sky} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={SKY[theme][0]} />
-          <stop offset="1" stopColor={SKY[theme][1]} />
-        </linearGradient>
+        <radialGradient id={shade}>
+          <stop offset="0.72" stopColor="#000" stopOpacity={0} />
+          <stop offset="1" stopColor="#000" stopOpacity={0.45} />
+        </radialGradient>
       </defs>
       <g clipPath={`url(#${clip})`}>
-        <rect x={-R_SCENE} y={-R_SCENE} width={R_SCENE * 2} height={R_SCENE * 2} fill={`url(#${sky})`} />
-        {theme === "oasis" && (
-          <>
-            <circle cx={17} cy={-15} r={6} fill="#fef08a" />
-            <ellipse cx={0} cy={30} rx={46} ry={20} fill="#e9c46a" />
-            <ellipse cx={-8} cy={19} rx={17} ry={5} fill="#38bdf8" stroke="#0284c7" strokeWidth={0.8} />
-            <Palm x={10} y={22} s={0.7} />
-            <Palm x={-20} y={18} s={0.5} flip />
-          </>
-        )}
-        {theme === "forest" && (
-          <>
-            <ellipse cx={0} cy={34} rx={46} ry={16} fill="#14532d" />
-            <Pine x={-17} y={26} s={0.7} />
-            <Pine x={15} y={28} s={0.8} />
-            <Pine x={0} y={30} s={1} dark="#166534" light="#22c55e" />
-          </>
-        )}
-        {theme === "mountain" && (
-          <>
-            <Peak x={-12} y={34} w={50} h={46} />
-            <Peak x={14} y={36} w={52} h={58} />
-          </>
-        )}
-        {theme === "sea" && (
-          <>
-            {[2, 12, 22].map((y, i) => (
-              <path key={y} className={i % 2 ? "gz-wave-r" : "gz-wave"} d={wavePath(-80, 80, y, 16, 3)} fill="none" stroke="#e0f2fe" strokeWidth={1.4} opacity={0.75} />
-            ))}
-            <Ship x={0} y={6} s={0.85} />
-          </>
-        )}
-        {theme === "castle" && (
-          <>
-            <ellipse cx={0} cy={36} rx={46} ry={14} fill="#4d7c0f" />
-            <Castle x={0} y={28} s={0.34} />
-          </>
-        )}
-        {theme === "volcano" && (
-          <>
-            <Volcano x={0} y={36} s={0.36} smoke={false} />
-            {[0, 1, 2].map((i) => (
-              <circle key={i} className="gz-smoke" style={{ animationDelay: `${-i * 1.6}s` }} cx={-1 + i * 2} cy={-18} r={4 + (i % 2) * 2} fill="#a8a29e" opacity={0.7} />
-            ))}
-          </>
-        )}
-        {theme === "throne" && (
-          <>
-            <Rays x={0} y={-4} r={50} n={12} color="#fffbeb" opacity={0.45} />
-            <Throne x={0} y={30} s={0.42} />
-          </>
-        )}
+        <image href={MEDALLION[theme]} x={-R_SCENE} y={-R_SCENE} width={R_SCENE * 2} height={R_SCENE * 2} preserveAspectRatio="xMidYMid slice" />
+        <circle r={R_SCENE} fill={`url(#${shade})`} />
       </g>
     </g>
   );
