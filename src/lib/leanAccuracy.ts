@@ -160,3 +160,30 @@ export function leanFor(L: Learner, e: { time: string; title: string; currency: 
   const before = (L.seen.get(key) ?? []).filter((x) => Date.parse(x.time) < at);
   return decide(key, e.title, e.forecast, e.previous, before, L, num).lean;
 }
+
+/** The big releases, always reported even with few calls: how many times each came out, how many landed exactly on the
+ *  forecast (no surprise to call), and our record on the rest. Ordered by importance. */
+export interface MoverReport { tag: string; currency: string; releases: number; inLine: number; noData: number; calls: Tally }
+const MOVER_ORDER = ["NFP", "CPI", "Core CPI", "PPI", "Core PPI", "FOMC", "PCE", "Core PCE", "GDP", "Retail", "Unemployment", "Claims", "ISM", "JOLTS", "ADP", "ECB", "BoE", "BoJ", "BoC", "RBA", "RBNZ", "SNB"];
+export function moverReport(L: Learner, num: Num): MoverReport[] {
+  const out = new Map<string, MoverReport>();
+  for (const list of L.seen.values()) {
+    for (const r of list) {
+      const tag = marketMoverTag(r.title, r.currency);
+      if (!tag) continue;
+      const id = `${r.currency.toUpperCase()}|${tag}`;
+      const m = out.get(id) ?? { tag, currency: r.currency.toUpperCase(), releases: 0, inLine: 0, noData: 0, calls: { hits: 0, n: 0 } };
+      const a = num(r.actual ?? ""), f = num(r.forecast ?? "");
+      m.releases++;
+      if (isNaN(a) || isNaN(f)) m.noData++; else if (a === f) m.inLine++;
+      out.set(id, m);
+    }
+  }
+  for (const c of L.calls) {
+    if (!c.tag) continue;
+    const m = out.get(`${c.currency}|${c.tag}`);
+    if (m) { m.calls.n++; if (c.hit) m.calls.hits++; }
+  }
+  const rank = (t: string) => { const i = MOVER_ORDER.indexOf(t); return i < 0 ? 99 : i; };
+  return [...out.values()].sort((a, b) => rank(a.tag) - rank(b.tag) || (a.currency === "USD" ? -1 : b.currency === "USD" ? 1 : a.currency.localeCompare(b.currency)));
+}

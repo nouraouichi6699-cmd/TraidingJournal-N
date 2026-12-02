@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/leanAccuracy.test.ts
-import { learnAdaptive, leanFor, scoreAdaptive, scoreCalls, summarize } from "./leanAccuracy";
+import { learnAdaptive, leanFor, moverReport, scoreAdaptive, scoreCalls, summarize } from "./leanAccuracy";
 let pass = 0, fail = 0;
 const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
 const num = (s: string) => { const v = parseFloat(s.replace(/[^\d.-]/g, "")); return v; };
@@ -38,4 +38,8 @@ is("adaptive makes no call before it has learnt", scoreAdaptive(contrarian.slice
   is("leanFor: forecast above previous, learnt backwards -> down", l.dir === "down" && l.uses.some((u) => u.sig === "forecast" && u.flipped && u.rate < 0.45), JSON.stringify(l));
   const c = L.calls[0]; is("calls carry the signals used", !!c.uses?.length); }
 is("events need 6 calls by default", summarize(calls).byEvent.length === 0);
+{ const L = learnAdaptive([...rows, R("06-05", "CPI m/m", "0.3%", "0.3%", "0.2%"), R("07-10", "CPI m/m", "", "0.3%", "0.3%")], num);
+  const rep = moverReport(L, num), nfp = rep.find((m) => m.tag === "NFP"), cpi = rep.find((m) => m.tag === "CPI");
+  is("NFP first, 5 releases", rep[0].tag === "NFP" && nfp?.releases === 5, JSON.stringify(rep));
+  is("CPI: one in line, one without figure, no call", cpi?.releases === 2 && cpi.inLine === 1 && cpi.noData === 1 && cpi.calls.n === 0); }
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

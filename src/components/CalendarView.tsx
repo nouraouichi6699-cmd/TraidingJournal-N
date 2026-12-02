@@ -34,7 +34,7 @@ import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 import { eventReaction, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
-import { learnAdaptive, leanFor, summarize, type Call, type Learner, type SignalUse, type Tally } from "../lib/leanAccuracy";
+import { learnAdaptive, leanFor, moverReport, summarize, type Call, type Learner, type SignalUse, type Tally } from "../lib/leanAccuracy";
 
 type Past = { time: string; title: string; currency: string; actual: string | null; forecast: string | null };
 /** Every currency's past high / medium releases over two years, with previous values: what the accuracy replay
@@ -197,6 +197,12 @@ const TX = {
   scopeAll: ["on all releases", "على كل الأخبار", "sur toutes les annonces"],
   useOk: ["right {r}% {scope} ({n})", "صحيحة {r}% {scope} ({n})", "juste {r} % {scope} ({n})"],
   useFlip: ["usually wrong ({r}% {scope}, {n}), so read backwards", "تخطئ عادة ({r}% {scope}، {n}) فقلبناها", "se trompe d'habitude ({r} % {scope}, {n}), donc inversé"],
+  bigTitle: ["The big releases", "الأخبار الكبيرة", "Les grandes annonces"],
+  bigNone: ["No call yet", "لم نرجّح بعد", "Pas encore de penchant"],
+  bigReleases: ["{n} releases saved", "{n} مرات محفوظة", "{n} publications"],
+  bigInLine: ["{n} exactly on forecast", "{n} مطابقة للمتوقع", "{n} pile au prévu"],
+  bigNoData: ["{n} without figures", "{n} بلا أرقام", "{n} sans chiffres"],
+  bigFew: ["Little data so far", "بيانات قليلة", "Peu de données"],
   accHits: ["{h} of {n} right", "صبنا {h} من {n}", "{h} justes sur {n}"],
   callHit: ["Our lean: {c} {d} · right", "ترجيحنا: {c} {d} · صحيح", "Notre penchant : {c} {d} · juste"],
   callMiss: ["Our lean: {c} {d} · wrong", "ترجيحنا: {c} {d} · خطأ", "Notre penchant : {c} {d} · faux"],
@@ -534,7 +540,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} learner={learner} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {tab === "acc" && <AccuracyCard calls={calls} LL={LL} />}
+      {tab === "acc" && <AccuracyCard calls={calls} learner={learner} LL={LL} />}
 
       {events && tab !== "acc" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
@@ -768,9 +774,10 @@ const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? 
 
 /** "How accurate is our lean" (its own tab beside Holidays): a one-line summary over the numbers -- overall, strong vs weak, where we are
  *  strong / weak, by currency, and the latest misses with the reason. */
-function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
+function AccuracyCard({ calls, learner, LL }: { calls: Call[]; learner: Learner; LL: (x: L3) => string }) {
   const [open, setOpen] = useState(true); // its own tab now: opens unfolded
   const s = useMemo(() => summarize(calls), [calls]);
+  const movers = useMemo(() => moverReport(learner, num), [learner]);
   const bar = (t: Tally) => (
     <div dir="ltr" className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }}>
       <div className="h-full rounded-full" style={{ width: `${pct(t)}%`, background: pctColor(t) }} />
@@ -821,6 +828,29 @@ function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
                 </span>))}</div>
             </div>
           </div>
+          {movers.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-bold text-muted">{LL(TX.bigTitle)}</p>
+              {/* the big releases, always shown, even with few calls -- with why the count is small */}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {movers.map((m) => (
+                  <div key={m.currency + m.tag} className="rounded-xl border border-border p-2.5">
+                    <div className="flex items-center gap-1.5 text-xs"><Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" /></div>
+                    <div className="mt-1.5 text-sm font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>
+                      {m.calls.n ? fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n }) : LL(TX.bigNone)}
+                      {m.calls.n > 0 && <span className="ms-1 font-normal text-muted">· {pct(m.calls)}%</span>}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted">
+                      {fill(LL(TX.bigReleases), { n: m.releases })}
+                      {m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}
+                      {m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}
+                    </div>
+                    {m.calls.n > 0 && m.calls.n < 6 && <div className="mt-1 inline-block rounded-full border border-border px-1.5 text-[10px] text-muted">{LL(TX.bigFew)}</div>}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
           {s.misses.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-bold text-muted">{LL(TX.accMiss)}</p>
