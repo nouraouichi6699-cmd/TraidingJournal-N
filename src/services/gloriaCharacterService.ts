@@ -134,6 +134,46 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
   };
 }
 
+/**
+ * The same stats as calculateMonthlyStats, over any date range (YYYY-MM-DD, both ends included) -- a week, a quarter
+ * or a year -- so a hero card for one of those periods is picked by exactly the same rules as the monthly hero.
+ * `prev` is the equal period just before (for previousMonthWasLoss, which then means "the previous period lost").
+ * `month` is set to the range's first month (only ever shown, never matched on).
+ */
+export function calculatePeriodStats(
+  allTrades: Trade[], from: string, to: string, accounts: Account[] = [], prev?: { from: string; to: string },
+): GloriaMonthlyStats {
+  const day = (t: Trade) => closeKey(t).slice(0, 10);
+  const inRange = (t: Trade, a: string, b: string) => t.status === "closed" && t.pnl != null && day(t) >= a && day(t) <= b;
+  const closed = allTrades.filter((t) => inRange(t, from, to));
+  const core = tradeCore(closed);
+  const rAvg = averageR(closed);
+  const revenge = tiltSplit(allTrades).afterLossBigger.some((t) => day(t) >= from && day(t) <= to);
+  const answers = readAnswers();
+  const answered = closed.filter((t) => answers[t.key]);
+  const followedPlanRate = answered.length
+    ? (answered.filter((t) => answers[t.key].done && answers[t.key].b.length === 0).length / answered.length) * 100
+    : null;
+  const prevClosed = prev ? allTrades.filter((t) => inRange(t, prev.from, prev.to)) : [];
+  const base = accounts.reduce((sum, a) => sum + a.startBalance, 0);
+  const before = allTrades.filter((t) => t.status === "closed" && t.pnl != null && day(t) !== "" && day(t) < from);
+  return {
+    month: from.slice(0, 7),
+    totalTrades: core.n,
+    winRate: core.winRate,
+    maxDrawdown: monthlyDrawdownPct(closed, base + before.reduce((sum, t) => sum + (t.pnl as number), 0)),
+    avgRR: rAvg.avg,
+    rTradesUsed: rAvg.used,
+    rTradesFlagged: rAvg.flagged,
+    profitFactor: core.pf,
+    uniquePairsCount: new Set(closed.map((t) => t.symbol)).size,
+    hadRevengeTrades: revenge,
+    followedPlanRate,
+    previousMonthWasLoss: prevClosed.length > 0 && tradeCore(prevClosed).net < 0,
+    netPnl: core.net,
+  };
+}
+
 // Matching, radar and Elf meter live in gloriaCharacterRules (pure, shared with the roster / progress UI).
 // Re-exported so existing imports keep working.
 export { calculateElfMeter, calculateRadarStats, determineCharacters, pickCharacter } from "./gloriaCharacterRules";

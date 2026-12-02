@@ -3,7 +3,7 @@
 // (read from the same requirement table determineCharacters uses). Tapping a card opens that character's own page.
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ChevronRight, Lock } from "lucide-react";
-import type { Lang } from "../../types";
+import type { Account, Lang, Trade } from "../../types";
 import type { GloriaRadarStats } from "../../types/gloria";
 import { characterProgress } from "../../services/gloriaCharacterRules";
 import type { GloriaCharacterId, GloriaMonthlyStats } from "../../services/gloriaCharacterService";
@@ -20,6 +20,8 @@ const CHARACTER_IDS = Object.keys(CHARACTER_INFO) as GloriaCharacterId[];
 export interface GloriaHeroPanelData {
   hero: GloriaHero;
   live: { stats: GloriaMonthlyStats; radar: GloriaRadarStats };
+  /** What the hero card export needs (the current hero's page offers it). */
+  card?: { playerName: string; trades: Trade[]; accounts: Account[] };
 }
 
 export default function CharactersTab({ lang, data, initialCharacter }: { lang: Lang; data: GloriaHeroPanelData; initialCharacter?: GloriaCharacterId | null }) {
@@ -50,7 +52,7 @@ export default function CharactersTab({ lang, data, initialCharacter }: { lang: 
   if (selected) {
     return (
       <div ref={rootRef}>
-        <GloriaCharacterDetail id={selected} lang={lang} hero={hero} live={live} onBack={close} />
+        <GloriaCharacterDetail id={selected} lang={lang} hero={hero} live={live} onBack={close} card={data.card} />
       </div>
     );
   }

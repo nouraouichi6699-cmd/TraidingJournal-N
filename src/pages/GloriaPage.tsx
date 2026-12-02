@@ -83,7 +83,10 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
     const radar = calculateRadarStats(stats);
     return { stats, radar, elfMeter: calculateElfMeter(radar) };
   }, [trades, accounts]);
-  const heroData = useMemo(() => ({ hero, live: { stats: live.stats, radar: live.radar } }), [hero, live]);
+  const heroData = useMemo(
+    () => ({ hero, live: { stats: live.stats, radar: live.radar }, card: { playerName: playerName ?? "", trades, accounts } }),
+    [hero, live, playerName, trades, accounts],
+  );
 
   const totalXp = playerStats?.totalXp ?? 0;
   const rank = playerStats?.currentRank ?? getRank(totalXp);

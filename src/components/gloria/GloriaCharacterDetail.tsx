@@ -6,7 +6,9 @@
 // CURRENT numbers are to that character's requirements; it is a preview, and never changes the hero, which only
 // moves at the scheduled updates.
 import { Check, ChevronLeft, Circle } from "lucide-react";
-import type { Lang } from "../../types";
+import { useState } from "react";
+import type { Account, Lang, Trade } from "../../types";
+import GloriaHeroCardModal from "./GloriaHeroCardModal";
 import type { GloriaRadarStats, GloriaStatFocus } from "../../types/gloria";
 import { characterProgress, STARTER_CHARACTER, type CriterionResult } from "../../services/gloriaCharacterRules";
 import type { GloriaCharacterId, GloriaMonthlyStats } from "../../services/gloriaCharacterService";
@@ -82,9 +84,14 @@ interface Props {
   /** This month's live stats and radar (presentation only). */
   live: { stats: GloriaMonthlyStats; radar: GloriaRadarStats };
   onBack: () => void;
+  /** Enables "Export my hero card" on the current hero's page. */
+  card?: { playerName: string; trades: Trade[]; accounts: Account[] };
 }
 
-export default function GloriaCharacterDetail({ id, lang, hero, live, onBack }: Props) {
+const CARD_BTN: Record<Lang, string> = { en: "Export my hero card", ar: "صدّر بطاقة بطلي", fr: "Exporter ma carte de héros" };
+
+export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, card }: Props) {
+  const [cardOpen, setCardOpen] = useState(false);
   const t = heroT(lang);
   const { name, level } = CHARACTER_INFO[id];
   const tier = TIER_STYLE[level];
@@ -156,6 +163,18 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack }: 
         <p className="mt-3 text-[13px] leading-relaxed text-stone-200/85">{CHARACTER_DESC[id][lang]}</p>
         {isStarter && <p className="mt-1.5 text-xs font-semibold text-amber-300/90">{t("starterNote")}</p>}
       </div>
+      {isCurrent && card && (
+        <button
+          type="button"
+          onClick={() => setCardOpen(true)}
+          className="gz-hud-btn mt-3 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-black text-amber-100"
+        >
+          <span className="text-amber-300" aria-hidden>★</span> {CARD_BTN[lang]}
+        </button>
+      )}
+      {cardOpen && card && (
+        <GloriaHeroCardModal lang={lang} playerName={card.playerName} trades={card.trades} accounts={card.accounts} onClose={() => setCardOpen(false)} />
+      )}
       </div>
 
       <div className="lg:[&>section:first-child]:mt-0">
