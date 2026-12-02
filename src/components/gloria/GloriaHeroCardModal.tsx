@@ -5,6 +5,7 @@ import { Download, Lock, Star, X } from "lucide-react";
 import type { Account, Lang, Trade } from "../../types";
 import { CARD_H, CARD_PERIODS, CARD_W, dmy, drawHeroCard, heroForPeriod, MIN_TRADES, PERIOD_STARS, PERIOD_TEXT, type CardPeriod } from "./gloriaHeroCard";
 import { CHARACTER_INFO } from "./gloriaText";
+import { CARD_FONTS, loadCardFonts } from "./gloriaCardFonts";
 
 type L = Record<Lang, string>;
 const TEXT = {
@@ -61,7 +62,8 @@ export default function GloriaHeroCardModal({ lang, playerName, trades, accounts
     if (!hero || !canvasRef.current) return;
     let alive = true;
     setBusy(true);
-    drawHeroCard(canvasRef.current, { hero, playerName: name, lang, showStats })
+    loadCardFonts()
+      .then(() => canvasRef.current && drawHeroCard(canvasRef.current, { hero, playerName: name, lang, showStats, fonts: CARD_FONTS }))
       .catch(() => undefined)
       .finally(() => alive && setBusy(false));
     return () => {

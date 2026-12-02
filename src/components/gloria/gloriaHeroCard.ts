@@ -95,6 +95,20 @@ const CARD_TEXT = {
   trades: { en: "Trades", ar: "الصفقات", fr: "Trades" },
 } satisfies Record<string, L>;
 
+/** Each hero's own colour (from its poster), for the card's frame, glow and name: so a Warrior card is red and a
+ *  Tank card steel blue, not all one tier colour. The tier is still on the card, in its pill. */
+export const CHARACTER_COLOR: Record<GloriaCharacterId, string> = {
+  savage: "#e0782f",
+  rogue: "#8b7bb8",
+  warrior: "#e23b3b",
+  sniper: "#4f9d4a",
+  tank: "#6b8fb8",
+  healer: "#2fc4b2",
+  mage: "#9b5cf6",
+  assassin: "#c0182f",
+  elf: "#f3dfa2",
+};
+
 const METAL: Record<Metal, [string, string, string, string]> = {
   // light, mid, dark, outline
   bronze: ["#ffd9a8", "#c98a4b", "#7a4a1d", "#3b2410"],
@@ -228,6 +242,8 @@ export interface HeroCardInput {
   lang: Lang;
   showStats: boolean;
   exportedOn?: Date;
+  /** Display font families for the hero's name and the period title (gloriaCardFonts), already loaded. */
+  fonts?: { title: string; titleAr: string };
 }
 
 const FONT_HEAD = '"Readex Pro", "IBM Plex Sans Arabic", sans-serif';
@@ -240,7 +256,9 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   const id = hero.character;
   const info = CHARACTER_INFO[id];
   const tier = TIER_STYLE[info.level];
+  const color = CHARACTER_COLOR[id];
   const metal = PERIOD_METAL[hero.kind];
+  const display = input.fonts ? `"${ar ? input.fonts.titleAr : input.fonts.title}", ${FONT_HEAD}` : FONT_HEAD;
   canvas.width = CARD_W;
   canvas.height = CARD_H;
   const ctx = canvas.getContext("2d")!;
@@ -250,7 +268,7 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   ctx.direction = ar ? "rtl" : "ltr";
   // background: deep night with the tier's colour glowing behind the art
   const bg = ctx.createRadialGradient(CARD_W / 2, 380, 60, CARD_W / 2, 600, 900);
-  bg.addColorStop(0, `${tier.ring}55`);
+  bg.addColorStop(0, `${color}55`);
   bg.addColorStop(0.5, "#120c08");
   bg.addColorStop(1, "#050302");
   ctx.fillStyle = bg;
@@ -260,9 +278,9 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   roundRect(ctx, 18, 18, CARD_W - 36, CARD_H - 36, 36);
   ctx.lineWidth = 12;
   const fg = ctx.createLinearGradient(0, 0, CARD_W, CARD_H);
-  fg.addColorStop(0, tier.ring);
+  fg.addColorStop(0, color);
   fg.addColorStop(0.5, "#fde68a");
-  fg.addColorStop(1, tier.ring);
+  fg.addColorStop(1, color);
   ctx.strokeStyle = fg;
   ctx.stroke();
   roundRect(ctx, 36, 36, CARD_W - 72, CARD_H - 72, 26);
@@ -307,25 +325,42 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   ctx.textBaseline = "middle";
   ctx.fillText(tierLabel, tx + tw / 2, 118);
 
-  // the hero's name over the bottom of the art
-  ctx.font = `900 92px ${FONT_HEAD}`;
-  ctx.fillStyle = "#fff7e6";
-  ctx.shadowColor = "rgba(0,0,0,.9)";
-  ctx.shadowBlur = 18;
-  ctx.fillText(info.name[lang], CARD_W / 2, ay + ah - 70);
+  // the hero's name over the bottom of the art, as if engraved in gold: a dark rim, a gold fill, a glow in its colour
+  const heroName = info.name[lang];
+  let ns = ar ? 104 : 88;
+  ctx.font = `${ar ? 700 : 900} ${ns}px ${display}`;
+  while (ctx.measureText(heroName).width > aw - 80 && ns > 48) {
+    ns -= 4;
+    ctx.font = `${ar ? 700 : 900} ${ns}px ${display}`;
+  }
+  const ny = ay + ah - 72;
+  ctx.lineJoin = "round";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = 30;
+  ctx.lineWidth = Math.max(6, ns * 0.09);
+  ctx.strokeStyle = "#1c0f04";
+  ctx.strokeText(heroName, CARD_W / 2, ny);
   ctx.shadowColor = "transparent";
+  const gold = ctx.createLinearGradient(0, ny - ns * 0.55, 0, ny + ns * 0.45);
+  gold.addColorStop(0, "#fffbe6");
+  gold.addColorStop(0.45, "#f7d774");
+  gold.addColorStop(0.55, "#d9a521");
+  gold.addColorStop(1, "#8a5a0b");
+  ctx.fillStyle = gold;
+  ctx.fillText(heroName, CARD_W / 2, ny);
 
   // the stars (and the year's diamond)
   const n = PERIOD_STARS[hero.kind];
   const R = n >= 5 ? 44 : 52;
   const gap = R * 2.5;
-  const starsY = 836;
+  // the year's row sits a little lower so its diamond clears the hero's name above it
+  const starsY = hero.kind === "year" ? 852 : 836;
   const x0 = CARD_W / 2 - ((n - 1) * gap) / 2;
   for (let i = 0; i < n; i++) drawBadgeStar(ctx, x0 + i * gap, starsY, R, metal);
-  if (hero.kind === "year") drawDiamond(ctx, CARD_W / 2, starsY - R - 46, 58);
+  if (hero.kind === "year") drawDiamond(ctx, CARD_W / 2, starsY - R - 34, 52);
 
   // the period's title and its dates
-  ctx.font = `800 54px ${FONT_HEAD}`;
+  ctx.font = `700 ${ar ? 60 : 48}px ${display}`;
   const tg = ctx.createLinearGradient(0, 900, 0, 960);
   tg.addColorStop(0, METAL[metal][0]);
   tg.addColorStop(1, METAL[metal][1]);
@@ -338,7 +373,7 @@ export async function drawHeroCard(canvas: HTMLCanvasElement, input: HeroCardInp
   // the player's name
   ctx.font = `900 70px ${FONT_HEAD}`;
   ctx.fillStyle = "#ffffff";
-  ctx.shadowColor = `${tier.ring}aa`;
+  ctx.shadowColor = `${color}aa`;
   ctx.shadowBlur = 24;
   const name = playerName.trim() || "—";
   let size = 70;
