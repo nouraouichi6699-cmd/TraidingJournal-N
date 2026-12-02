@@ -23,7 +23,7 @@ const TEXT: Record<Lang, { pitch: string; idea: string; by: string }> = {
 export default function GloriaCredit({ lang }: { lang: Lang }) {
   const t = TEXT[lang], ar = lang === "ar";
   return (
-    <aside dir={ar ? "rtl" : "ltr"} className="gz-credit pointer-events-none absolute end-6 top-16 hidden w-[300px] rounded-xl p-5 text-[13px] leading-relaxed xl:block">
+    <aside dir={ar ? "rtl" : "ltr"} className="gz-credit pointer-events-none absolute end-6 top-16 hidden w-[300px] rounded-xl p-5 pb-16 text-[13px] leading-relaxed xl:block">
       <p className="text-stone-300">
         <b className="gz-credit-gloria">Gloria</b> {t.pitch}
       </p>
@@ -32,6 +32,7 @@ export default function GloriaCredit({ lang }: { lang: Lang }) {
       <p className="mt-1 text-stone-400">
         {t.by} <span className="gz-credit-name">{ar ? "نور عويشي" : "Nour Aouichi"}</span>
       </p>
+      <img src="/signature-nour.png" alt="" aria-hidden="true" draggable={false} className="gz-credit-sign absolute bottom-2.5 end-4 h-12 w-auto select-none" />
     </aside>
   );
 }

@@ -27,7 +27,7 @@ export default function GloriaTopBar({ lang, playerName, onExit }: { lang: Lang;
           </span>
         )}
         {/* the creator's signature, as a watermark */}
-        <span dir="ltr" className="gz-topbar-sign ms-1 hidden select-none text-lg leading-none md:inline" aria-label="by Nour Aouichi">by Nour Aouichi</span>
+        <img src="/signature-nour.png" alt="Nour Aouichi" draggable={false} className="gz-topbar-sign ms-2 hidden h-10 w-auto select-none md:block" />
       </div>
       <button type="button" onClick={onExit} title={ar ? "خروج (Esc)" : "Exit (Esc)"}
         className="gz-hud-btn flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:text-amber-50">
