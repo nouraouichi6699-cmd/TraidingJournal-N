@@ -25,6 +25,7 @@ import type { Lang } from "../../types";
 import { ZONE_ICON, type MapZone } from "./gloriaZones";
 import { getLandScene, getZoneLand, type LandGateId, type LandSceneId } from "./gloriaLands";
 import type { TriggerGateId } from "./gloriaGateTriggers";
+import { CHEST_ART_BY_THEME } from "./gloriaChestSpot";
 import GloriaLandCanvas from "./GloriaLandCanvas";
 import { guideLines } from "./gloriaGuideText";
 import { badgeOf, isChestOpened, markChestOpened, type GloriaBadge } from "./gloriaBadges";
@@ -168,7 +169,7 @@ export default function GloriaLandView({ mz, lang, onWorldMap, onExitGame, class
             bossHealth={mz.bossHealth}
             bossName={visual.boss[lang]}
             guideLines={guideLines(mz, lang, mz.bossDefeated && !!badge && !chestOpened)}
-            chest={mz.bossDefeated && badge ? { opened: chestOpened, onOpen: openChest } : undefined}
+            chest={mz.bossDefeated && badge ? { opened: chestOpened, onOpen: openChest, zoneId: badge.zoneId, art: CHEST_ART_BY_THEME[visual.theme] ?? "brown" } : undefined}
           />
         </div>
       ) : (

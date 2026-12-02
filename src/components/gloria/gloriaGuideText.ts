@@ -34,9 +34,9 @@ const TEXT = {
     fr: "{boss} a encore {hp} % de sa force.",
   },
   chest: {
-    ar: "كنزك ينتظرك في المكان الذي سقط فيه. اذهب وافتحه!",
-    en: "Your treasure waits where he fell. Go and open it!",
-    fr: "Ton trésor t'attend là où il est tombé. Va l'ouvrir !",
+    ar: "لقد خبّأ كنزه في مكان ما من هذه الأرض. ابحث عن البريق الذهبي وافتحه!",
+    en: "He hid his treasure somewhere in this land. Look for the golden glint and open it!",
+    fr: "Il a caché son trésor quelque part sur cette terre. Cherche l'éclat doré et ouvre-le !",
   },
   defeated: {
     ar: "لقد هزمت {boss}! هذه الأرض صارت آمنة بفضلك.",

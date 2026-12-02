@@ -33,6 +33,7 @@ import { prefersReducedMotion } from "./GloriaCloudTransition";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { ATTACK_STYLE, AttackEffect, GZ_ATTACK_MS } from "./gloriaAttackEffects";
 import GloriaBossSprite, { isBossType, type BossEncounterState } from "./GloriaBossSprite";
+import { chestSpotFor, type ChestArt } from "./gloriaChestSpot";
 import "./gloria.css";
 
 interface Props {
@@ -64,14 +65,18 @@ interface Props {
   /** What the guide (the land's "sage" sprite) says when the hero walks up to him, one line per paragraph, already
    *  in the player's language. */
   guideLines?: string[];
-  /** The boss's treasure chest, once it is defeated: stands where the boss stood, closed until the hero walks up to it
-   *  (it then opens and `onOpen` fires once), open for good after that. Omit it while the boss still stands. */
-  chest?: { opened: boolean; onOpen: () => void };
+  /** The boss's treasure chest, once it is defeated: hidden at a random spot of the boss's scene (chosen once per
+   *  zone, gloriaChestSpot), closed until the hero walks up to it; it then bursts open, `onOpen` fires once, and it
+   *  is gone after that. Omit it while the boss still stands. */
+  chest?: { opened: boolean; onOpen: () => void; zoneId: string; art: ChestArt };
 }
 
-const CHEST_FRAMES = ["/sprites/chest/chest-0.png", "/sprites/chest/chest-1.png", "/sprites/chest/chest-2.png"];
-/** The chest is 32px art drawn at this scale, so it reads as a big chest next to the 48-64px people. */
-const CHEST_SCALE = 1.6;
+/** The chest art is 48px frames around a ~44px chest, drawn a little larger than life so it reads next to people. */
+const CHEST_SCALE = 1.15;
+const CHEST_CORE = 44;
+/** The opening: the chest shakes, then bursts in gold light and fades away, then the badge card shows (onOpen). */
+const CHEST_SHAKE_MS = 650;
+const CHEST_OPEN_MS = 1150;
 
 /** The guide's speech bubble, just above his head (painting % coordinates, like the boss's health bar). */
 function GuideBubble({ x, y, height, lines, lang, w, h }: {
@@ -413,6 +418,21 @@ export default function GloriaLandCanvas({
   // the chest's own opening animation, between the hero reaching it and onOpen
   const [chestOpening, setChestOpening] = useState(false);
   useEffect(() => setChestOpening(false), [land.id, land.image]);
+  const chestZoneId = chest?.zoneId;
+  const chestPos = useMemo(
+    () => (chestZoneId && bossSprite ? chestSpotFor(chestZoneId, land, { x: bossSprite.x, y: bossSprite.y }) : null),
+    [chestZoneId, land, bossSprite],
+  );
+  // phase of the opening: shaking, then bursting; onOpen once it is over
+  const [chestBurst, setChestBurst] = useState(false);
+  const chestRef = useRef(chest);
+  chestRef.current = chest;
+  useEffect(() => {
+    if (!chestOpening) { setChestBurst(false); return; }
+    const a = window.setTimeout(() => setChestBurst(true), CHEST_SHAKE_MS);
+    const b = window.setTimeout(() => { setChestOpening(false); chestRef.current?.onOpen(); }, CHEST_OPEN_MS);
+    return () => { window.clearTimeout(a); window.clearTimeout(b); };
+  }, [chestOpening]);
   useEffect(() => setGuideTalking(false), [land.id, land.image]);
   const [bossState, setBossState] = useState<BossEncounterState>(bossDefeated ? "gone" : "idle");
   const wasDefeated = useRef(bossDefeated);
@@ -666,22 +686,13 @@ export default function GloriaLandCanvas({
               onDeathEnd={() => setBossState("gone")}
             />
           )}
-          {chest && bossSprite && bossState === "gone" && (
-            <GloriaSprite
-              key={chest.opened ? "open" : chestOpening ? "opening" : "closed"}
-              x={bossSprite.x}
-              y={bossSprite.y}
-              scale={CHEST_SCALE}
-              coreSize={32}
-              landWidth={w}
-              frames={chest.opened ? [CHEST_FRAMES[2]] : chestOpening ? CHEST_FRAMES : [CHEST_FRAMES[0]]}
-              frameDuration={220}
-              loop={false}
-              onAnimationEnd={() => {
-                setChestOpening(false);
-                chest.onOpen();
-              }}
-            />
+          {chest && chestPos && bossState === "gone" && !chest.opened && (
+            <div className={`gz-chest pointer-events-none absolute inset-0 ${chestOpening ? (chestBurst ? "gz-chest--burst" : "gz-chest--shake") : ""}`} style={{ zIndex: Math.round(chestPos.y * 10) }}>
+              <GloriaSprite x={chestPos.x} y={chestPos.y} scale={CHEST_SCALE} coreSize={CHEST_CORE} landWidth={w} frames={[`/sprites/chest/chest-${chest.art}.png`]} />
+              {/* a glint over the lid so the hidden chest catches the eye; the gold burst when it opens */}
+              <span aria-hidden="true" className="gz-chest-glint" style={{ left: `${chestPos.x}%`, top: `${chestPos.y}%`, width: `${(CHEST_CORE * CHEST_SCALE / w) * 100}%` }} />
+              {chestBurst && <span aria-hidden="true" className="gz-chest-burst" style={{ left: `${chestPos.x}%`, top: `${chestPos.y}%`, width: `${(190 / w) * 100}%` }} />}
+            </div>
           )}
           {guideSprite && (
             <GloriaSprite
@@ -735,7 +746,7 @@ export default function GloriaLandCanvas({
             onBossContact={strikeBoss}
             talkZone={guideSprite ? { x: guideSprite.x, y: guideSprite.y } : undefined}
             onTalkChange={setGuideTalking}
-            chestZone={chest && !chest.opened && !chestOpening && bossSprite && bossState === "gone" ? { x: bossSprite.x, y: bossSprite.y } : undefined}
+            chestZone={chest && chestPos && !chest.opened && !chestOpening && bossState === "gone" ? chestPos : undefined}
             onChestReach={() => {
               if (prefersReducedMotion()) chest?.onOpen(); // no animation to wait for
               else setChestOpening(true);
