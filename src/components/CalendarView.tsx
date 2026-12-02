@@ -220,6 +220,8 @@ const TX = {
   whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
   fBetter: ["better", "أفضل", "meilleur"],
   fWorse: ["worse", "أسوأ", "moins bon"],
+  fHigher: ["higher", "أعلى", "plus haut"],
+  fLower: ["lower", "أقل", "plus bas"],
   whyH: ["Better than forecast {b} of the last {n} times", "أفضل من المتوقع {b} من آخر {n} مرات", "Meilleur que prévu {b} des {n} dernières fois"],
   upcoming: ["Upcoming", "القادمة", "À venir"],
   released: ["Released", "صدرت", "Publiées"],
@@ -623,7 +625,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                         <span className="text-muted md:hidden">{LL(TX.fa)}: </span>
                         <span className="text-muted">{e.forecast || "—"}</span>
                         <span className="mx-1 text-muted" aria-hidden>{lang === "ar" ? "←" : "→"}</span>
-                        {e.actual ? <span className={`font-bold ${actualTone(e)}`}>{e.actual}</span> : <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span>}
+                        {e.actual ? <span className={`font-bold ${actualTone(e)}`}>{e.actual}</span> : Date.parse(e.time) > now ? <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span> : <span className="text-muted">—</span>}
                         {e.actual && actualTone(e).includes("profit") && <span className="ms-1 text-[var(--profit)]">▲</span>}
                         {e.actual && actualTone(e).includes("loss") && <span className="ms-1 text-[var(--loss)]">▼</span>}
                         {(() => {
@@ -698,7 +700,9 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
   const k = eventKey(e.currency, e.title);
   const lean = useMemo(() => hypotheticalLean(e.title, e.forecast, e.previous, past.filter((x) => eventKey(x.currency, x.title) === k && Date.parse(x.time) < Date.parse(e.time) - 36e5), num), [e, past, k]);
   // before the release: the scenario where the currency goes the more likely way
-  const favored = hit == null && lean.dir && r.currencyAbove ? (lean.dir === r.currencyAbove ? "above" : "below") : null;
+  // oil releases have no currency move: the lean reads as "more stock than before" (up) = oil down = the "above" side
+  const oil = !r.currencyAbove && r.above[0]?.symbol === "USOIL";
+  const favored = hit == null && lean.dir ? (r.currencyAbove ? (lean.dir === r.currencyAbove ? "above" : "below") : oil ? (lean.dir === "up" ? "above" : "below") : null) : null;
   if (!r.above.length) return null; // after the hooks
   const chip = (m: Move) => (
     <span key={m.symbol} title={m.mine ? LL(TX.yours) : undefined}
@@ -711,7 +715,8 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
   // the verdict: what happened (after the release), the more likely side (before), or "unclear"
   const side = hit ?? favored;
   const curDir = (sd: "above" | "below") => (r.currencyAbove ? (sd === "above" ? r.currencyAbove : r.currencyAbove === "up" ? "down" : "up") : null);
-  const vDir = side ? curDir(side) : null;
+  const vDir = side ? curDir(side) ?? (oil ? (side === "above" ? r.above : r.below)[0].dir : null) : null;
+  const vLabel = r.currencyAbove ? e.currency : oil ? "USOIL" : "";
   const tone = vDir === "up" ? "var(--profit)" : vDir === "down" ? "var(--loss)" : "var(--muted)";
   const bigChip = (m: Move) => (
     <span key={m.symbol} title={m.mine ? LL(TX.yours) : undefined} className="tnum inline-flex items-center gap-1.5 rounded-xl border border-border bg-bg/40 px-3 py-1.5 text-sm font-bold">
@@ -738,18 +743,22 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
         style={{ borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`, background: `color-mix(in srgb, ${tone} 9%, transparent)` }}>
         <div className="min-w-[150px]">
           <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{LL(hit ? TX.happened : side ? (lean.strength === "weak" ? TX.weak : TX.likely) : TX.unclear)}</div>
-          {r.currencyAbove && (side
-            ? <div className="tnum text-2xl font-black" style={{ color: tone }}>{e.currency} {vDir === "up" ? "▲" : "▼"}</div>
-            : <div className="text-sm font-semibold text-muted">{LL(TX.mixed)}</div>)}
+          {side && vLabel && vDir
+            ? <div className="tnum text-2xl font-black" style={{ color: tone }}>{vLabel} {vDir === "up" ? "▲" : "▼"}</div>
+            : !side && <div className="text-sm font-semibold text-muted">{LL(TX.mixed)}</div>}
         </div>
         {side && <div className="flex flex-wrap gap-1.5">{(side === "above" ? r.above : r.below).map(bigChip)}</div>}
       </div>
       {/* 2. both scenarios, small */}
       <div className="mt-2 space-y-1.5">{row("above")}{row("below")}</div>
       {/* 3. why, then the note */}
-      {hit == null && (lean.byForecast || lean.history) && r.currencyAbove && (
+      {hit == null && (lean.byForecast || lean.history) && (r.currencyAbove || oil) && (
         <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
-          {lean.byForecast && <span>{fill(LL(TX.whyF), { d: LL(lean.byForecast === "up" ? TX.fBetter : TX.fWorse) })} <b style={{ color: lean.byForecast === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {lean.byForecast === "up" ? "▲" : "▼"}</b></span>}
+          {lean.byForecast && (() => {
+            // oil: more stock expected = oil down
+            const d = oil ? (lean.byForecast === "up" ? "down" : "up") : lean.byForecast;
+            return <span>{fill(LL(TX.whyF), { d: LL(oil ? (lean.byForecast === "up" ? TX.fHigher : TX.fLower) : lean.byForecast === "up" ? TX.fBetter : TX.fWorse) })} <b style={{ color: d === "up" ? "var(--profit)" : "var(--loss)" }}>{oil ? "USOIL" : e.currency} {d === "up" ? "▲" : "▼"}</b></span>;
+          })()}
           {lean.history && <span>{fill(LL(TX.whyH), { b: lean.history.better, n: lean.history.n })}</span>}
         </p>
       )}
