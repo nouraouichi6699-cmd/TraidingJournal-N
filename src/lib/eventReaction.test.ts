@@ -32,6 +32,11 @@ const h = beatHistory("NFP", past, num);
 is("history: 3 of 4 better, one per day", h?.better === 3 && h?.n === 4, JSON.stringify(h));
 is("too little history: null", beatHistory("NFP", past.slice(0, 2), num) === null);
 is("both up: lean up", hypotheticalLean("NFP", "150", "100", past, num).dir === "up");
-is("forecast down + history up: no lean", hypotheticalLean("NFP", "90", "100", past, num).dir === null);
+is("both agree: strong", hypotheticalLean("NFP", "150", "100", past, num).strength === "strong");
+{ const l = hypotheticalLean("NFP", "90", "100", past, num); is("disagree, thin history: the forecast settles it, weak", l.dir === "down" && l.strength === "weak", JSON.stringify(l)); }
+const solidPast = Array.from({ length: 8 }, (_, i) => ({ time: `2026-0${i + 1}-07T13:30:00Z`, actual: i < 7 ? "120" : "80", forecast: "100" }));
+{ const l = hypotheticalLean("NFP", "90", "100", solidPast, num); is("disagree, solid history (7/8): history wins, weak", l.dir === "up" && l.strength === "weak", JSON.stringify(l)); }
+is("forecast only: weak", hypotheticalLean("NFP", "150", "100", [], num).strength === "weak");
+is("nothing: no lean", hypotheticalLean("Speech", "", "", [], num).dir === null);
 is("history only: lean up", hypotheticalLean("NFP", "", "", past, num).dir === "up");
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

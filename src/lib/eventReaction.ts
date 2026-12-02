@@ -65,8 +65,10 @@ export function scenarioOf(actual: string, forecast: string, num: (s: string) =>
 
 type Num = (s: string) => number;
 export interface Lean {
-  /** The currency's more likely direction, or null when the signals cancel out or are missing. */
+  /** The currency's more likely direction, or null when there is no signal at all. */
   dir: Dir | null;
+  /** strong: the signals agree (or the only one is clear-cut history); weak: one signal alone, or a disagreement settled. */
+  strength: "strong" | "weak" | null;
   /** Forecast better / worse than the previous figure (for the currency), when both are numbers. */
   byForecast: Dir | null;
   /** Of the last releases with both numbers: how many came in better than forecast (for the currency). */
@@ -96,11 +98,21 @@ export function beatHistory(title: string, past: { time: string; actual?: string
   return { better: rows.filter((r) => better(title, r.a, r.f)).length, n: rows.length };
 }
 
-/** Both signals vote; history counts when it leans 60/40 or more. */
+/** Both signals vote; history counts when it leans 60/40 or more. When they disagree, history wins only with a solid
+ *  record (6+ releases leaning 70/30 or more); otherwise the forecast settles it -- marked weak either way. */
 export function hypotheticalLean(title: string, forecast: string, previous: string, past: { time: string; actual?: string | null; forecast?: string | null }[], num: Num): Lean {
   const byForecast = forecastLean(title, forecast, previous, num);
   const history = beatHistory(title, past, num);
-  let vote = byForecast === "up" ? 1 : byForecast === "down" ? -1 : 0;
-  if (history) { const r = history.better / history.n; vote += r >= 0.6 ? 1 : r <= 0.4 ? -1 : 0; }
-  return { dir: vote > 0 ? "up" : vote < 0 ? "down" : null, byForecast, history };
+  const r = history ? history.better / history.n : 0.5;
+  const byHistory: Dir | null = history ? (r >= 0.6 ? "up" : r <= 0.4 ? "down" : null) : null;
+  const solid = !!history && history.n >= 6 && (r >= 0.7 || r <= 0.3);
+  let dir: Dir | null = null, strength: Lean["strength"] = null;
+  if (byForecast && byHistory) {
+    if (byForecast === byHistory) { dir = byForecast; strength = "strong"; }
+    else { dir = solid ? byHistory : byForecast; strength = "weak"; }
+  } else if (byForecast || byHistory) {
+    dir = (byForecast ?? byHistory)!;
+    strength = !byForecast && solid ? "strong" : "weak";
+  }
+  return { dir, strength, byForecast, history };
 }

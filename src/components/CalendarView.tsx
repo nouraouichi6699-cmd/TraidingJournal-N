@@ -172,11 +172,12 @@ const TX = {
   reactNote: ["Hypothetical analysis from the forecast and the release's history, not investment advice: markets can move the other way.", "تحليل افتراضي مبني على الأرقام المتوقعة وتاريخ الخبر، ليس نصيحة استثمارية: قد يتحرك السوق عكس ذلك.", "Analyse hypothétique fondée sur le prévu et l'historique de l'annonce, pas un conseil d'investissement : le marché peut aller dans l'autre sens."],
   likely: ["More likely · hypothetical", "الأرجح · تحليل افتراضي", "Plus probable · hypothétique"],
   unclear: ["Unclear", "غير واضح", "Incertain"],
+  weak: ["Weak lean · hypothetical", "ميلان ضعيف · تحليل افتراضي", "Penchant faible · hypothétique"],
   pending: ["Pending", "منتظر", "En attente"],
   atOnce: ["×{n}", "×{n}", "×{n}"],
   atOnceTip: ["{n} releases at the same minute: {c}", "{n} أخبار في نفس الدقيقة: {c}", "{n} annonces à la même minute : {c}"],
   bothHit: ["{p} moves on both", "{p} يتأثر بالخبرين", "{p} bouge sur les deux"],
-  mixed: ["The signals disagree", "الإشارات متعارضة", "Les signaux se contredisent"],
+  mixed: ["Not enough data to lean", "لا توجد بيانات كافية للترجيح", "Pas assez de données"],
   whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
   fBetter: ["better", "أفضل", "meilleur"],
   fWorse: ["worse", "أسوأ", "moins bon"],
@@ -684,7 +685,7 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border p-3"
         style={{ borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`, background: `color-mix(in srgb, ${tone} 9%, transparent)` }}>
         <div className="min-w-[150px]">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{LL(hit ? TX.happened : side ? TX.likely : TX.unclear)}</div>
+          <div className="text-[11px] font-bold uppercase tracking-wide text-muted">{LL(hit ? TX.happened : side ? (lean.strength === "weak" ? TX.weak : TX.likely) : TX.unclear)}</div>
           {r.currencyAbove && (side
             ? <div className="tnum text-2xl font-black" style={{ color: tone }}>{e.currency} {vDir === "up" ? "▲" : "▼"}</div>
             : <div className="text-sm font-semibold text-muted">{LL(TX.mixed)}</div>)}
