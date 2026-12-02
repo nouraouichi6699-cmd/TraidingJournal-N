@@ -46,14 +46,14 @@ const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; st
 /** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
  *  account tools (AccountTools) sit beside the avatar; theme and full screen (ViewTools) on the dashboard. */
 /** Calendar / News beside the sessions: a distinct icon and colour each, the name, and a red count. */
-function TopLink({ icon: Icon, color, label, count, countTitle, onClick }: { icon: LucideIcon; color: string; label: string; count: number; countTitle: string; onClick?: () => void }) {
+function TopLink({ icon: Icon, color, label, count, countTitle, onClick, badgeStart = false }: { icon: LucideIcon; color: string; label: string; count: number; countTitle: string; onClick?: () => void; /** the count on the start corner (the outer side for Calendar) */ badgeStart?: boolean }) {
   return (
     <button type="button" onClick={onClick} title={count ? countTitle : label} aria-label={count ? `${label} (${countTitle})` : label}
       className="relative flex h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold transition hover:bg-primary-tint">
       <Icon size={18} strokeWidth={2} style={{ color }} />
       <span className="hidden lg:inline">{label}</span>
       {count > 0 && (
-        <span className="tnum absolute -end-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--loss)] px-1 text-[10px] font-bold text-white shadow">{count > 9 ? "9+" : count}</span>
+        <span className={`tnum absolute ${badgeStart ? "-start-1.5" : "-end-1.5"} -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--loss)] px-1 text-[10px] font-bold text-white shadow`}>{count > 9 ? "9+" : count}</span>
       )}
     </button>
   );
@@ -83,7 +83,7 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile, onN
 
       {/* centre: the economic calendar, the market sessions, the news */}
       <div className="flex items-center gap-2 justify-self-center">
-        <TopLink icon={CalendarDays} color="#22d3ee" label={t("calendar")} count={highToday} onClick={onCalendar}
+        <TopLink icon={CalendarDays} color="#22d3ee" label={t("calendar")} count={highToday} onClick={onCalendar} badgeStart
           countTitle={{ en: `${highToday} high-impact events today`, ar: `${highToday} أخبار قوية اليوم`, fr: `${highToday} annonces à fort impact aujourd'hui` }[lang]} />
         <Sessions t={t} />
         <TopLink icon={Tv} color="#e879f9" label={t("news")} count={fresh} onClick={onNews}
