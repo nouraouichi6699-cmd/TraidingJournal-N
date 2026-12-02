@@ -586,3 +586,17 @@
   filter: drop-shadow(0 1px 0 #3b2208) drop-shadow(0 0 8px rgba(251, 191, 36, .35)); letter-spacing: .06em;
 }
 .gz-topbar-plaque { background: linear-gradient(180deg, rgba(120, 80, 20, .35), rgba(60, 40, 10, .35)); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .35); }
+
+/* ── Gloria's credit plaque beside the map (GloriaCredit) and the creator's signature in the top bar ── */
+.gz-credit {
+  background: linear-gradient(160deg, rgba(40, 28, 12, .92), rgba(14, 10, 5, .92));
+  box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .35), inset 0 0 0 4px rgba(0, 0, 0, .4), inset 0 0 0 5px rgba(251, 191, 36, .15), 0 14px 30px -12px #000;
+}
+.gz-credit-gloria { font-family: "Gloria Title", serif; font-weight: 900; color: #fcd34d; letter-spacing: .04em; }
+.gz-credit-rule { height: 1px; background: linear-gradient(90deg, transparent, rgba(251, 191, 36, .6), transparent); }
+.gz-credit-name {
+  font-weight: 800; white-space: nowrap;
+  background: linear-gradient(90deg, #67e8f9, #a5f3fc 50%, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 6px rgba(103, 232, 249, .45));
+}
+.gz-topbar-sign { font-family: "Parisienne", cursive; color: #fcd34d; opacity: .55; text-shadow: 0 0 8px rgba(251, 191, 36, .35); }

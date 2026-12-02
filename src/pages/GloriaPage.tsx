@@ -19,6 +19,7 @@ import { calculateElfMeter, calculateMonthlyStats, calculateRadarStats, mostRece
 import { getRank } from "../services/gloriaPlayerService";
 import GloriaPlayerHUD from "../components/gloria/GloriaPlayerHUD";
 import GloriaTopBar from "../components/gloria/GloriaTopBar";
+import GloriaCredit from "../components/gloria/GloriaCredit";
 import GloriaHeroReveal from "../components/gloria/GloriaHeroReveal";
 import GloriaGuidePanel, { type GuideTab } from "../components/gloria/GloriaGuidePanel";
 import type { GloriaCharacterId } from "../services/gloriaCharacterService";
@@ -217,6 +218,7 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
 
       {/* ── center: the adventure map or a land, full size, with the cloud curtain on top ── */}
       <div className="relative min-h-0 flex-1 overflow-hidden">
+        {scene === "map" && <GloriaCredit lang={lang} />}
         <div className={`h-full ${zoomOrigin ? "overflow-hidden" : "overflow-auto"}`} hidden={scene !== "map"}>
           {error && (
             <div role="alert" className="mx-4 mt-2 flex items-center gap-2 rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-400">
