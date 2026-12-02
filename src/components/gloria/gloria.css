@@ -513,9 +513,28 @@
 [data-reduce-motion="1"] .gz-hud-gain, [data-reduce-motion="1"] .gz-hud-medal::after { animation: none !important; }
 [data-reduce-motion="1"] .gz-hud-glint, [data-reduce-motion="1"] .gz-hud-medal::after { display: none; }
 
-/* ── The hidden treasure chest: a glint that catches the eye, a shake, then a burst of gold as it opens ── */
-.gz-chest-glint, .gz-chest-burst { position: absolute; aspect-ratio: 1 / 1; pointer-events: none; }
-.gz-chest-glint { transform: translate(-50%, -100%); }
+/* ── The hidden treasure chest (GloriaChest): a glint that catches the eye; opening shakes it, lifts the lid over a
+   heap of glowing gold with a burst of light, and it stays open, shining softly ── */
+.gz-chest-gold, .gz-chest-glint, .gz-chest-burst, .gz-chest-shine { position: absolute; pointer-events: none; }
+.gz-chest-gold {
+  left: 10%; top: 36%; width: 66%; height: 24%; border-radius: 50%; opacity: 0;
+  border: 2px solid #3b2208; image-rendering: pixelated;
+  background:
+    radial-gradient(circle at 28% 45%, #fffbe6 0 7%, transparent 8%), radial-gradient(circle at 52% 32%, #fffbe6 0 6%, transparent 7%),
+    radial-gradient(circle at 72% 52%, #fffbe6 0 6%, transparent 7%), radial-gradient(circle at 40% 64%, #fef3c7 0 5%, transparent 6%),
+    radial-gradient(circle at 63% 72%, #fef3c7 0 5%, transparent 6%),
+    repeating-radial-gradient(circle at 50% 120%, #f59e0b 0 6%, #fbbf24 6% 11%, #d97706 11% 15%);
+  box-shadow: 0 0 12px 4px rgba(253, 224, 71, .6), inset 0 -3px 0 rgba(120, 53, 15, .6);
+}
+/* the lid swings up from its seam to stand behind the box (origin = the front seam; it ends with its edge on the back rim) */
+.gz-chest-lid { transform-origin: 50% 52%; transition: transform .45s cubic-bezier(.2, 1.5, .4, 1); }
+.gz-chest--opening .gz-chest-lid, .gz-chest--open .gz-chest-lid { transform: translateY(-16%) scaleY(.85); }
+.gz-chest--opening .gz-chest-gold, .gz-chest--open .gz-chest-gold { opacity: 1; transition: opacity .25s ease-out; }
+.gz-chest-inside { opacity: 0; background: linear-gradient(#1c0f05, #3b2208); clip-path: polygon(4% 40%, 64% 40%, 96% 28%, 96% 42%, 66% 54%, 4% 54%); }
+.gz-chest--opening .gz-chest-inside, .gz-chest--open .gz-chest-inside { opacity: 1; transition: opacity .2s ease-out; }
+.gz-chest--shaking .gz-chest-box { animation: gz-chest-shake .12s linear infinite; }
+@keyframes gz-chest-shake { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: -2px 0; rotate: -3deg; } 75% { translate: 2px -1px; rotate: 3deg; } }
+.gz-chest-glint { inset: 0; }
 .gz-chest-glint::before, .gz-chest-glint::after {
   content: ""; position: absolute; width: 26%; aspect-ratio: 1 / 1; top: 4%; right: 8%;
   background: radial-gradient(circle, #fff 0 12%, #fde68a 13% 22%, transparent 24%),
@@ -524,16 +543,20 @@
 }
 .gz-chest-glint::after { top: 30%; right: auto; left: 4%; width: 18%; animation-delay: 1.6s; }
 @keyframes gz-glint { 0%, 62%, 100% { opacity: 0; transform: scale(.3) rotate(0deg); } 72% { opacity: 1; transform: scale(1) rotate(45deg); } 84% { opacity: 0; transform: scale(.5) rotate(90deg); } }
-.gz-chest--shake > div:first-child { animation: gz-chest-shake .13s linear infinite; }
-@keyframes gz-chest-shake { 0%, 100% { translate: 0 0; rotate: 0deg; } 25% { translate: -2px 0; rotate: -3deg; } 75% { translate: 2px -1px; rotate: 3deg; } }
-.gz-chest--burst > div:first-child { animation: gz-chest-pop .5s ease-out forwards; }
-@keyframes gz-chest-pop { 0% { scale: 1; opacity: 1; } 35% { scale: 1.25; opacity: 1; filter: brightness(2.2) drop-shadow(0 0 10px #fde047); } 100% { scale: 1.4; opacity: 0; filter: brightness(3); } }
-.gz-chest--burst .gz-chest-glint { display: none; }
 .gz-chest-burst {
-  transform: translate(-50%, -62%) scale(.2);
-  background: radial-gradient(circle, rgba(255,250,220,.95) 0 10%, rgba(253,224,71,.75) 22%, rgba(251,191,36,.35) 42%, transparent 66%),
-    repeating-conic-gradient(from 0deg, rgba(254,240,138,.55) 0 6deg, transparent 6deg 30deg);
-  border-radius: 50%; mix-blend-mode: screen; animation: gz-chest-burst .5s ease-out forwards;
+  left: 44%; top: 46%; width: 360%; aspect-ratio: 1 / 1; border-radius: 50%; mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(255,250,220,.95) 0 8%, rgba(253,224,71,.7) 20%, rgba(251,191,36,.3) 40%, transparent 64%),
+    repeating-conic-gradient(from 0deg, rgba(254,240,138,.5) 0 6deg, transparent 6deg 30deg);
+  animation: gz-chest-burst .7s ease-out forwards;
 }
-@keyframes gz-chest-burst { 0% { transform: translate(-50%, -62%) scale(.2) rotate(0deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -62%) scale(1.2) rotate(40deg); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .gz-chest-glint::before, .gz-chest-glint::after { animation: none; opacity: .9; transform: none; } }
+@keyframes gz-chest-burst { 0% { transform: translate(-50%, -50%) scale(.15) rotate(0deg); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1) rotate(40deg); opacity: 0; } }
+.gz-chest-shine {
+  left: 44%; top: 40%; width: 120%; aspect-ratio: 1 / 1; border-radius: 50%; transform: translate(-50%, -50%); mix-blend-mode: screen;
+  background: radial-gradient(circle, rgba(253,224,71,.45), transparent 62%); animation: gz-chest-shine 2.4s ease-in-out infinite;
+}
+@keyframes gz-chest-shine { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .gz-chest-glint::before, .gz-chest-glint::after { animation: none; opacity: .9; transform: none; }
+  .gz-chest-lid { transition: none; }
+  .gz-chest-shine { animation: none; }
+}

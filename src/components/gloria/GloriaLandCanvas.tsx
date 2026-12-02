@@ -34,6 +34,7 @@ import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { ATTACK_STYLE, AttackEffect, GZ_ATTACK_MS } from "./gloriaAttackEffects";
 import GloriaBossSprite, { isBossType, type BossEncounterState } from "./GloriaBossSprite";
 import { chestSpotFor, type ChestArt } from "./gloriaChestSpot";
+import GloriaChest from "./GloriaChest";
 import "./gloria.css";
 
 interface Props {
@@ -67,14 +68,14 @@ interface Props {
   guideLines?: string[];
   /** The boss's treasure chest, once it is defeated: hidden at a random spot of the boss's scene (chosen once per
    *  zone, gloriaChestSpot), closed until the hero walks up to it; it then bursts open, `onOpen` fires once, and it
-   *  is gone after that. Omit it while the boss still stands. */
+   *  stays open after that. Omit it while the boss still stands. */
   chest?: { opened: boolean; onOpen: () => void; zoneId: string; art: ChestArt };
 }
 
-/** The chest art is 48px frames around a ~44px chest, drawn a little larger than life so it reads next to people. */
+/** The chest is drawn a little larger than life so it reads next to people. */
 const CHEST_SCALE = 1.15;
-const CHEST_CORE = 44;
-/** The opening: the chest shakes, then bursts in gold light and fades away, then the badge card shows (onOpen). */
+/** The opening: the chest shakes, then the lid lifts over the gold in a burst of light, then the badge card shows
+ *  (onOpen); it stays open after that. */
 const CHEST_SHAKE_MS = 650;
 const CHEST_OPEN_MS = 1150;
 
@@ -686,13 +687,9 @@ export default function GloriaLandCanvas({
               onDeathEnd={() => setBossState("gone")}
             />
           )}
-          {chest && chestPos && bossState === "gone" && !chest.opened && (
-            <div className={`gz-chest pointer-events-none absolute inset-0 ${chestOpening ? (chestBurst ? "gz-chest--burst" : "gz-chest--shake") : ""}`} style={{ zIndex: Math.round(chestPos.y * 10) }}>
-              <GloriaSprite x={chestPos.x} y={chestPos.y} scale={CHEST_SCALE} coreSize={CHEST_CORE} landWidth={w} frames={[`/sprites/chest/chest-${chest.art}.png`]} />
-              {/* a glint over the lid so the hidden chest catches the eye; the gold burst when it opens */}
-              <span aria-hidden="true" className="gz-chest-glint" style={{ left: `${chestPos.x}%`, top: `${chestPos.y}%`, width: `${(CHEST_CORE * CHEST_SCALE / w) * 100}%` }} />
-              {chestBurst && <span aria-hidden="true" className="gz-chest-burst" style={{ left: `${chestPos.x}%`, top: `${chestPos.y}%`, width: `${(190 / w) * 100}%` }} />}
-            </div>
+          {chest && chestPos && bossState === "gone" && (
+            <GloriaChest x={chestPos.x} y={chestPos.y} art={chest.art} scale={CHEST_SCALE} landWidth={w}
+              state={chest.opened ? "open" : chestOpening ? (chestBurst ? "opening" : "shaking") : "closed"} />
           )}
           {guideSprite && (
             <GloriaSprite
