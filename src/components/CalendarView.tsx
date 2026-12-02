@@ -4,7 +4,7 @@ import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
   Timer, ChevronDown, History, AlertTriangle, CheckCircle2, Zap, Target, Check, XCircle,
-  Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
+  Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal, Maximize2, Minimize2, LayoutGrid, Flame, Info,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { econEventsByDay, mergeEconByDay, mt5CoverageRange, type StoredEconEvent } from "../lib/econEvents";
@@ -210,6 +210,10 @@ const TX = {
   bigInLine: ["{n} exactly on forecast", "{n} مطابقة للمتوقع", "{n} pile au prévu"],
   bigNoData: ["{n} without figures", "{n} بلا أرقام", "{n} sans chiffres"],
   bigFew: ["Little data so far", "بيانات قليلة", "Peu de données"],
+  bigFewTip: ["Fewer than 6 calls: this percentage can still move a lot", "أقل من 6 ترجيحات: النسبة هذي مازالت تنجم تتبدّل برشا", "Moins de 6 penchants : ce pourcentage peut encore beaucoup bouger"],
+  vSum: ["Summary", "ملخّص", "Résumé"],
+  expand: ["Full screen", "ملء الشاشة", "Plein écran"],
+  shrink: ["Half screen", "نصف الشاشة", "Demi-écran"],
   accHits: ["{h} of {n} right", "صبنا {h} من {n}", "{h} justes sur {n}"],
   callHit: ["Our lean: {c} {d} · right", "ترجيحنا: {c} {d} · صحيح", "Notre penchant : {c} {d} · juste"],
   callMiss: ["Our lean: {c} {d} · wrong", "ترجيحنا: {c} {d} · خطأ", "Notre penchant : {c} {d} · faux"],
@@ -557,7 +561,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} learner={learner} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {accOpen && createPortal(<AccuracyPanel onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}><AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
+      {accOpen && createPortal(<AccuracyPanel LL={LL} onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}><AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
 
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
@@ -792,7 +796,11 @@ const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? 
 /** "How accurate is our lean" (its own tab beside Holidays): a one-line summary over the numbers -- overall, strong vs weak, where we are
  *  strong / weak, by currency, and the latest misses with the reason. */
 /** A side panel over the page (closes with the cross, Esc or a click outside); it scrolls on its own. */
-function AccuracyPanel({ title, dir, onClose, children }: { title: string; dir: "rtl" | "ltr"; onClose: () => void; children: ReactNode }) {
+const WIDE_KEY = "mizan-acc-wide";
+function AccuracyPanel({ title, dir, onClose, children, LL }: { title: string; dir: "rtl" | "ltr"; onClose: () => void; children: ReactNode; LL: (x: L3) => string }) {
+  // half screen by default; the reader can widen it to the whole screen (kept for next time)
+  const [wide, setWide] = useState(() => { try { return localStorage.getItem(WIDE_KEY) === "1"; } catch { return false; } });
+  const toggle = () => setWide((w) => { try { localStorage.setItem(WIDE_KEY, w ? "0" : "1"); } catch { /* not kept */ } return !w; });
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", k);
@@ -803,12 +811,15 @@ function AccuracyPanel({ title, dir, onClose, children }: { title: string; dir: 
   return (
     <div dir={dir} className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-[2px]" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="news-panel flex h-full w-[min(760px,100vw)] flex-col border-s border-border bg-bg shadow-2xl">
+        className={`news-panel flex h-full flex-col border-s border-border bg-bg shadow-2xl transition-[width] duration-200 ${wide ? "w-screen" : "w-[min(760px,100vw)]"}`}>
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
           <Target size={18} className="text-muted" /><span className="font-heading font-bold">{title}</span>
-          <button type="button" onClick={onClose} aria-label="close" className="icon-btn ms-auto !h-8 !w-8"><X size={16} /></button>
+          <button type="button" onClick={toggle} aria-label={LL(wide ? TX.shrink : TX.expand)} title={LL(wide ? TX.shrink : TX.expand)} className="icon-btn ms-auto hidden !h-8 !w-8 md:inline-flex">
+            {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          </button>
+          <button type="button" onClick={onClose} aria-label="close" className="icon-btn ms-auto !h-8 !w-8 md:ms-0"><X size={16} /></button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4"><div className={wide ? "mx-auto max-w-6xl" : ""}>{children}</div></div>
       </div>
     </div>
   );
@@ -817,6 +828,7 @@ function AccuracyPanel({ title, dir, onClose, children }: { title: string; dir: 
 /** Accuracy regions: most traders follow the US or Europe. */
 const REGION_CUR: Record<string, string[] | null> = { all: null, us: ["USD"], eu: ["EUR", "GBP", "CHF"], asia: ["JPY", "AUD", "NZD", "CNY"], ca: ["CAD"] };
 const REGION_KEY = "mizan-acc-region";
+const VIEW_KEY = "mizan-acc-view";
 
 /** A titled block that folds. */
 function Fold({ title, extra, open: initial, children }: { title: string; extra?: ReactNode; open?: boolean; children: ReactNode }) {
@@ -846,7 +858,9 @@ function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner
     const m = allMovers.filter((x) => inRegion(x.currency));
     return [...m.filter((x) => x.calls.n > 0), ...m.filter((x) => x.calls.n === 0)];
   }, [allMovers, region]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [moreMovers, setMoreMovers] = useState(false);
+  // two views in the panel: the summary, and the big releases on their own (the last one picked is kept)
+  const [view, setView] = useState<"sum" | "big">(() => { try { return localStorage.getItem(VIEW_KEY) === "big" ? "big" : "sum"; } catch { return "sum"; } });
+  const pickView = (v: "sum" | "big") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* not kept */ } };
   const bar = (t: Tally, w = "w-full") => (
     <div dir="ltr" className={`h-1.5 overflow-hidden rounded-full ${w}`} style={{ background: "var(--gauge-track)" }}>
       <div className="h-full rounded-full" style={{ width: `${pct(t)}%`, background: pctColor(t) }} />
@@ -883,6 +897,18 @@ function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner
         ))}
       </div>
 
+      {/* view switch */}
+      <div role="tablist" className="inline-flex rounded-xl border border-border p-0.5">
+        {([["sum", TX.vSum, LayoutGrid], ["big", TX.bigTitle, Flame]] as const).map(([id, label, Icon]) => (
+          <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => pickView(id)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${view === id ? "bg-primary-tint text-text" : "text-muted hover:text-text"}`}>
+            <Icon size={14} />{LL(label)}{id === "big" && <span className="tnum text-[10px] text-muted">{movers.length}</span>}
+          </button>
+        ))}
+      </div>
+
+      {view === "sum" && (
+        <>
       {/* headline + the three tiles */}
       <div className="rounded-2xl border border-border bg-surface p-4">
         <div className="mb-3 flex flex-wrap items-center gap-3">
@@ -895,28 +921,6 @@ function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner
         </div>
         {s.all.n > 0 && <div className="grid grid-cols-3 gap-2">{tile(LL(TX.accAll), s.all)}{tile(LL(TX.accStrong), s.strong)}{tile(LL(TX.accWeak), s.weak)}</div>}
       </div>
-
-      {/* the big releases: a compact table, 6 rows then "show all" */}
-      {movers.length > 0 && (
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <p className="mb-2 text-sm font-bold">{LL(TX.bigTitle)}</p>
-          <ul className="divide-y divide-border">
-            {(moreMovers ? movers : movers.slice(0, 6)).map((m) => (
-              <li key={m.currency + m.tag} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 text-xs sm:grid-cols-[150px_150px_minmax(0,1fr)_auto] ${m.calls.n ? "" : "opacity-60"}`}>
-                <span className="flex items-center gap-1.5"><Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" /></span>
-                <span className="font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>{m.calls.n ? fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n }) : LL(TX.bigNone)}</span>
-                <span className="hidden items-center gap-2 sm:flex">{m.calls.n > 0 && <>{bar(m.calls, "w-24")}<span className="tnum text-muted">{pct(m.calls)}%</span></>}{m.calls.n > 0 && m.calls.n < 6 && <span className="rounded-full border border-border px-1.5 text-[10px] text-muted">{LL(TX.bigFew)}</span>}</span>
-                <span className="text-end text-[11px] text-muted">{fill(LL(TX.bigReleases), { n: m.releases })}{m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}{m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}</span>
-              </li>
-            ))}
-          </ul>
-          {movers.length > 6 && (
-            <button type="button" onClick={() => setMoreMovers((v) => !v)} className="mt-2 flex items-center gap-1 text-xs font-semibold text-muted hover:text-text">
-              {moreMovers ? LL(TX.hide) : fill(LL(TX.showAll), { n: movers.length })}<ChevronDown size={13} className={moreMovers ? "rotate-180" : ""} />
-            </button>
-          )}
-        </div>
-      )}
 
       {/* the rest, folded */}
       {s.all.n > 0 && (
@@ -948,6 +952,27 @@ function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner
           )}
         </>
       )}
+        </>
+      )}
+      {/* the big releases, on their own: name and score on the first line, the counts under it, the bar across */}
+      {view === "big" && (movers.length === 0
+        ? <p className="text-sm text-muted">{LL(TX.accNone)}</p>
+        : <ul className="grid gap-2 lg:grid-cols-2">
+            {movers.map((m) => (
+              <li key={m.currency + m.tag} className={`rounded-xl border border-border bg-surface px-3 py-2.5 ${m.calls.n ? "" : "opacity-60"}`}>
+                <div className="flex items-center gap-2 text-sm">
+                  <Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" />
+                  {m.calls.n > 0 && m.calls.n < 6 && <span title={LL(TX.bigFewTip)} aria-label={LL(TX.bigFew)} className="text-muted"><Info size={13} /></span>}
+                  <span className="ms-auto font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>
+                    {m.calls.n ? <>{fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n })} <span className="tnum">· {pct(m.calls)}%</span></> : LL(TX.bigNone)}
+                  </span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted">{fill(LL(TX.bigReleases), { n: m.releases })}{m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}{m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}</div>
+                {m.calls.n > 0 && <div className="mt-2">{bar(m.calls)}</div>}
+              </li>
+            ))}
+          </ul>)}
+
       <p className="text-[11px] text-muted">{LL(TX.accNote)}</p>
     </div>
   );
