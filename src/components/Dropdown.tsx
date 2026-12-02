@@ -32,6 +32,7 @@ export default function Dropdown({ label, trigger, children, panelClass = "min-w
       <button
         type="button"
         aria-label={label}
+        title={label}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

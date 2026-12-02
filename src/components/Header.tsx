@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { Calculator, Coins, Delete, Eye, Percent, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, ChevronDown, Check, MoreHorizontal } from "lucide-react";
+import { Calculator, Coins, Delete, Eye, Percent, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, ChevronDown, Check } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
@@ -39,6 +39,8 @@ interface Props {
 }
 
 const GOLD = "#e6b84a", GREY = "#94a3b8";
+/** One frame for every group of the bar, so they all share a height, border and surface. */
+const BAR = "flex h-10 items-center gap-0.5 rounded-xl border border-border bg-surface px-1";
 const ic = { size: 18, strokeWidth: 1.9, className: "text-icon" };
 // A header icon: plain as before, or (icon style "glass") a coloured tile. `plain` is the plain size/stroke/class.
 const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; strokeWidth?: number; className?: string } = ic) =>
@@ -84,28 +86,35 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
-      <div className="flex items-center gap-2">
-        <Brand lang={lang} />
-        <TradeModeBadge mode={tradeMode} lang={lang} showMessage />
+      {/* left: the brand and who is signed in */}
+      <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
+          <Brand lang={lang} />
+          <TradeModeBadge mode={tradeMode} lang={lang} showMessage />
+        </div>
+        <div className="hidden min-w-0 flex-col border-s border-border ps-3 leading-tight 2xl:flex">
+          <span className="text-[11px] text-muted">{t("greeting")}</span>
+          <span className="max-w-[200px] truncate font-heading text-sm font-bold">{name}</span>
+        </div>
       </div>
 
-      <p className="hidden font-heading text-base font-semibold 2xl:block">
-        {t("greeting")} {name}
-      </p>
-
-      <div className="ms-auto flex flex-wrap items-center gap-2">
+      {/* centre: market sessions */}
+      <div className="ms-auto">
         <Sessions t={t} />
+      </div>
 
-        <div className="flex items-center gap-1 rounded-xl border border-border bg-surface p-1 text-sm">
-          <div className="hidden items-center gap-1 lg:flex">
-            {tabs.map(({ icon, color, label, onClick }) => (
-              <button key={label} type="button" aria-label={label} onClick={onClick} className="flex items-center gap-2 rounded-lg px-3 py-1.5 font-medium hover:bg-primary-tint">
-                {G(icon, color, 24, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
-                <span className="hidden 2xl:inline">{label}</span>
-              </button>
-            ))}
-            <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-          </div>
+      {/* right: pages, tools, account -- every group the same height and frame */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className={`${BAR} hidden lg:flex`}>
+          {tabs.map(({ icon, color, label, onClick }) => (
+            <button key={label} type="button" aria-label={label} title={label} onClick={onClick} className="flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-primary-tint">
+              {G(icon, color, 24, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
+              <span className="hidden 2xl:inline">{label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className={BAR}>
 
           {calc && (
             <Dropdown label={calcLabel[lang]} panelClass="w-[min(92vw,360px)]" bare={glass} trigger={G(Calculator, GOLD)}>
@@ -161,9 +170,28 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
             {(close) => <NotificationsPanel t={t} lang={lang} interests={interests} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} close={close} />}
           </Dropdown>
 
-          <Dropdown label={t("settings")} bare={glass} trigger={G(MoreHorizontal, GREY)}>
+        </div>
+
+        {/* the account menu: profile, settings, full screen and theme (what the "..." menu used to hold) */}
+        <Dropdown
+          label={t("profile")}
+          bare
+          panelClass="min-w-[210px]"
+          trigger={
+            <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-surface" style={{ boxShadow: "0 0 10px 0 color-mix(in srgb, var(--primary) 40%, transparent)" }}>
+              {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <User {...ic} />}
+            </span>
+          }
+        >
             {(close) => (
               <>
+                <div className="flex items-center gap-2.5 px-2 pb-2 pt-1">
+                  <span className="truncate text-sm font-bold">{name}</span>
+                </div>
+                <button type="button" onClick={() => { onProfile(); close(); }} className="menu-item">
+                  <User size={16} className="text-icon" />
+                  <span className="flex-1 text-start">{t("profile")}</span>
+                </button>
                 <button type="button" onClick={() => { toggleFull(); close(); }} className="menu-item">
                   {full ? <Minimize2 size={16} className="text-icon" /> : <Maximize2 size={16} className="text-icon" />}
                   <span className="flex-1 text-start">{t("fullscreen")}</span>
@@ -193,12 +221,7 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
                 )}
               </>
             )}
-          </Dropdown>
-
-          <button type="button" aria-label={t("profile")} title={t("profile")} onClick={onProfile} className="icon-btn mz-no-glass overflow-hidden rounded-full border-2 border-primary" style={{ boxShadow: "0 0 10px 0 color-mix(in srgb, var(--primary) 45%, transparent)" }}>
-            {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <User {...ic} />}
-          </button>
-        </div>
+        </Dropdown>
       </div>
     </header>
   );

@@ -57,6 +57,8 @@ export default function Sessions({ t }: { t: (k: Key) => string }) {
   const chip = (r: (typeof rows)[number], i: number) => (
     <div key={r.z.key} className="flex items-center gap-1.5">
       {i > 0 && <span className="h-3.5 w-px bg-border" aria-hidden />}
+      {/* open: a live green dot */}
+      <span className="relative flex h-2 w-2" aria-hidden><span className="absolute inset-0 animate-ping rounded-full bg-[var(--profit)] opacity-60 motion-reduce:animate-none" /><span className="relative h-2 w-2 rounded-full bg-[var(--profit)]" /></span>
       <img src={r.z.flag} alt="" className="h-3.5 w-5 rounded-[2px] object-cover" />
       <span className="text-sm font-semibold">{r.name}</span>
       <span className="tnum text-sm font-semibold text-icon">{r.c.text}</span>
@@ -70,8 +72,7 @@ export default function Sessions({ t }: { t: (k: Key) => string }) {
         aria-expanded={showAll}
         aria-label={t("sessAll")}
         onClick={() => setPinned(!pinned)}
-        className={`flex items-center gap-3 rounded-xl border bg-surface px-3 py-1.5 ${soonRow ? "sess-soon border-icon" : openRows.length ? "border-icon" : "border-border"
-          }`}
+        className={`flex h-10 items-center gap-3 rounded-xl border bg-surface px-3 ${soonRow ? "sess-soon border-icon" : "border-border"}`}
       >
         <Clock size={18} strokeWidth={1.9} className="shrink-0 text-icon" aria-hidden />
         {soonRow ? (
@@ -92,6 +93,7 @@ export default function Sessions({ t }: { t: (k: Key) => string }) {
           <p className="px-2 pb-1 pt-1 text-xs font-semibold text-muted">{t("sessAll")}</p>
           {rows.map((r) => (
             <div key={r.z.key} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm">
+              <span className={`h-2 w-2 shrink-0 rounded-full ${r.open ? "bg-[var(--profit)]" : "bg-[var(--muted)] opacity-50"}`} aria-hidden />
               <img src={r.z.flag} alt="" className="h-3.5 w-5 rounded-[2px] object-cover" />
               <span className="flex-1 font-medium">{r.name}</span>
               <span className="tnum font-semibold">{r.c.text}</span>
