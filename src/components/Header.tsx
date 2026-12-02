@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { Calculator, Coins, Delete, Eye, Percent, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, ChevronDown, Plus, Pencil, Check, MoreHorizontal } from "lucide-react";
+import { Calculator, Coins, Delete, Eye, Percent, EyeOff, Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Newspaper, ChevronDown, Check, MoreHorizontal } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
@@ -12,7 +12,6 @@ import { sharedTradeMode } from "../lib/tradeMode";
 import Sessions from "./Sessions";
 import NotificationsPanel from "./NotificationsPanel";
 import { usePrivacy } from "../usePrivacy";
-import { useDashEdit } from "../useDashEdit";
 import type { Interests } from "../useInterests";
 import { languages, stT, themeNames, type Key } from "../i18n";
 import { useActiveTheme, useSettings } from "../useSettings";
@@ -55,7 +54,7 @@ const generalItems: { key: string; icon: typeof Delete; label: Record<Lang, stri
 const genColor: Record<string, string> = { std: "#94a3b8", fx: "#22c55e", pct: "#f97316" };
 const allCalcs: Record<Lang, string> = { en: "All calculators", ar: "كل الحاسبات", fr: "Toutes les calculatrices" };
 
-export default function Header({ lang, t, theme, name, accounts, avatar, onLang, onTheme, onProfile, onSettings, onNews, onCalendar, onDashboard, onCharts, interests, calc }: Props) {
+export default function Header({ lang, t, theme, name, accounts, avatar, onLang, onTheme, onProfile, onSettings, onNews, onCalendar, onCharts, interests, calc }: Props) {
   const privacy = usePrivacy();
   // The badge of the account the dashboard is filtered on; "all" shows one only when every account shares the same mode.
   const dashAcc = useDashAccount();
@@ -63,7 +62,6 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
   const tradeMode = current ? current.tradeMode : sharedTradeMode(accounts);
   const { glass, fill } = useIconGlass();
   const ng = glass ? " mz-no-glass" : ""; // the coloured tile brings its own surface, so the frosted one steps aside
-  const dash = useDashEdit();
   const appSettings = useSettings();
   const activeId = useActiveTheme();
   const customs = appSettings.customThemes ?? [];
@@ -106,18 +104,6 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
                 <span className="hidden 2xl:inline">{label}</span>
               </button>
             ))}
-            <div className="flex items-center gap-0.5 rounded-lg border border-border bg-bg/40 p-0.5">
-              <button type="button" className="flex items-center gap-2 rounded-md px-2.5 py-1 text-sm font-medium hover:bg-primary-tint">
-                {t("boards")}
-                <ChevronDown size={14} className="text-icon" />
-              </button>
-              <button type="button" aria-label={t("addBoard")} className={`icon-btn${ng} !h-7 !w-7`}>
-                {G(Plus, "#22c55e", 24, { size: 15, className: "text-icon" })}
-              </button>
-              <button type="button" aria-label={t("editBoards")} aria-pressed={dash.editing} onClick={() => { onDashboard(); dash.toggle(); }} className={`icon-btn${ng} !h-7 !w-7 ${dash.editing ? "!bg-primary" : ""}`}>
-                {G(Pencil, "#8b5cf6", 24, { size: 14, className: dash.editing ? "text-on-primary" : "text-icon" })}
-              </button>
-            </div>
             <span className="mx-1 h-5 w-px bg-border" aria-hidden />
           </div>
 
