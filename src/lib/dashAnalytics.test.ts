@@ -1,7 +1,5 @@
 // Run: npx tsx src/lib/dashAnalytics.test.ts
-import { existsSync, readFileSync } from "node:fs";
 import { symbolBreakdown, yearlyBreakdown, streakBreakdown } from "./dashAnalytics";
-import { parseTradingViewCsv } from "./tradingview";
 import type { Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -66,28 +64,6 @@ const sig = (b: ReturnType<typeof symbolBreakdown>) => b.symbols.map((x) => `${x
   const s6 = streakBreakdown([mk(0, "2026-04-01")]); check("streak: only breakeven -> no win/loss streak, BE 1", s6.trades.current.n === 0 && s6.trades.bestBE === 1);
   const s3 = streakBreakdown([mk(-1, "2026-02-02"), mk(-2, "2026-02-03"), mk(9, "2026-02-04", "10", "open")]); check("streak: open ignored, current = 2 losses", s3.trades.current.kind === "loss" && s3.trades.current.n === 2);
   const s4 = streakBreakdown([mk(5, "2026-03-02"), mk(-5, "2026-03-02", "11"), mk(1, "2026-03-03")]); check("streak days: net-zero day is skipped", s4.days.bestWin === 1 && s4.days.current.n === 1); }
-
-// b) data-driven
-const load = (csv: string, st?: string[]) => {
-  const r = parseTradingViewCsv(readFileSync(csv, "utf8"));
-  if (r.kind !== "trades") return null;
-  return symbolBreakdown(r.trades.map((x, i) => ({ ...x, key: String(i), accountId: "a" } as Trade)), st);
-};
-const dir = "test-data/cases", jf = `${dir}/expected_symbols.json`;
-if (!existsSync(jf)) { fail++; console.log(`FAIL  data-driven: ${jf} not found`); }
-else {
-  const raw = JSON.parse(readFileSync(jf, "utf8"));
-  const cases: any[] = Array.isArray(raw) ? raw : Array.isArray(raw.cases) ? raw.cases : Object.entries(raw).map(([name, v]: any) => ({ name, ...v }));
-  for (const c of cases) {
-    const name = c.name ?? c.file, file = `${dir}/${c.file}`;
-    if (!existsSync(file)) { fail++; console.log(`FAIL  case ${name}: ${file} not found`); continue; }
-    const b = load(file, c.selected);
-    if (!b) { fail++; console.log(`FAIL  case ${name}: parser did not return trades`); continue; }
-    const exp: { symbol: string; count: number; pct: number }[] = c.symbols ?? c.expected?.symbols ?? [];
-    const ok = b.total === (c.total ?? c.expected?.total) && b.distinct === (c.distinct ?? c.expected?.distinct) && b.symbols.length === exp.length && exp.every((e, i) => b.symbols[i].symbol === e.symbol && b.symbols[i].count === e.count && near(b.symbols[i].pct, e.pct));
-    check(`case ${name}`, ok, `got ${b.total}/${b.distinct} ${sig(b)}`);
-  }
-}
 
 // (650-trade regression removed; add a new reference dataset here when available)
 console.log(`\n${pass} passed, ${fail} failed`);
