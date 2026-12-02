@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/eventReaction.test.ts
-import { eventReaction, pairOf, scenarioOf } from "./eventReaction";
+import { beatHistory, eventReaction, forecastLean, hypotheticalLean, pairOf, scenarioOf } from "./eventReaction";
 let pass = 0, fail = 0;
 const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
 const d = (r: { symbol: string; dir: string }[], s: string) => r.find((m) => m.symbol === s)?.dir;
@@ -24,4 +24,14 @@ const num = (s: string) => parseFloat(s.replace(/[^\d.-]/g, ""));
 is("scenario above", scenarioOf("182K", "150K", num) === "above");
 is("scenario below", scenarioOf("0.1%", "0.3%", num) === "below");
 is("in line or not out yet", scenarioOf("0.3%", "0.3%", num) === null && scenarioOf("", "0.3%", num) === null);
+is("forecast above previous: up", forecastLean("GDP q/q", "0.5%", "0.3%", num) === "up");
+is("claims forecast above previous: down", forecastLean("Unemployment Claims", "220K", "210K", num) === "down");
+is("no numbers: null", forecastLean("Speech", "", "", num) === null);
+const past = [["2026-11-06", "120", "100"], ["2026-10-02", "90", "100"], ["2026-09-04", "130", "100"], ["2026-08-07", "110", "100"], ["2026-08-07", "1", "100"]].map(([d, a, f]) => ({ time: d + "T13:30:00Z", actual: a, forecast: f }));
+const h = beatHistory("NFP", past, num);
+is("history: 3 of 4 better, one per day", h?.better === 3 && h?.n === 4, JSON.stringify(h));
+is("too little history: null", beatHistory("NFP", past.slice(0, 2), num) === null);
+is("both up: lean up", hypotheticalLean("NFP", "150", "100", past, num).dir === "up");
+is("forecast down + history up: no lean", hypotheticalLean("NFP", "90", "100", past, num).dir === null);
+is("history only: lean up", hypotheticalLean("NFP", "", "", past, num).dir === "up");
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

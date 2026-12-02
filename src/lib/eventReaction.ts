@@ -60,3 +60,47 @@ export function scenarioOf(actual: string, forecast: string, num: (s: string) =>
   if (!actual || isNaN(a) || isNaN(f) || a === f) return null;
   return a > f ? "above" : "below";
 }
+
+// ---------- hypothetical lean: which way the currency more likely goes before the figure is out ----------
+
+type Num = (s: string) => number;
+export interface Lean {
+  /** The currency's more likely direction, or null when the signals cancel out or are missing. */
+  dir: Dir | null;
+  /** Forecast better / worse than the previous figure (for the currency), when both are numbers. */
+  byForecast: Dir | null;
+  /** Of the last releases with both numbers: how many came in better than forecast (for the currency). */
+  history: { better: number; n: number } | null;
+}
+
+const better = (title: string, a: number, b: number) => (LOWER_BETTER.test(title) ? a < b : a > b);
+
+/** Forecast vs previous: an expected improvement points the currency up. */
+export function forecastLean(title: string, forecast: string, previous: string, num: Num): Dir | null {
+  const f = num(forecast), p = num(previous);
+  if (isNaN(f) || isNaN(p) || f === p) return null;
+  return better(title, f, p) ? "up" : "down";
+}
+
+/** The last `last` past releases (one per day) that carry both an actual and a forecast. */
+export function beatHistory(title: string, past: { time: string; actual?: string | null; forecast?: string | null }[], num: Num, last = 10): { better: number; n: number } | null {
+  const seen = new Set<string>(), rows: { a: number; f: number }[] = [];
+  for (const x of [...past].sort((u, v) => v.time.localeCompare(u.time))) {
+    const day = x.time.slice(0, 10), a = num(x.actual ?? ""), f = num(x.forecast ?? "");
+    if (seen.has(day) || isNaN(a) || isNaN(f)) continue;
+    seen.add(day);
+    rows.push({ a, f });
+    if (rows.length >= last) break;
+  }
+  if (rows.length < 3) return null;
+  return { better: rows.filter((r) => better(title, r.a, r.f)).length, n: rows.length };
+}
+
+/** Both signals vote; history counts when it leans 60/40 or more. */
+export function hypotheticalLean(title: string, forecast: string, previous: string, past: { time: string; actual?: string | null; forecast?: string | null }[], num: Num): Lean {
+  const byForecast = forecastLean(title, forecast, previous, num);
+  const history = beatHistory(title, past, num);
+  let vote = byForecast === "up" ? 1 : byForecast === "down" ? -1 : 0;
+  if (history) { const r = history.better / history.n; vote += r >= 0.6 ? 1 : r <= 0.4 ? -1 : 0; }
+  return { dir: vote > 0 ? "up" : vote < 0 ? "down" : null, byForecast, history };
+}

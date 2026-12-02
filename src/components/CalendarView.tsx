@@ -33,7 +33,29 @@ import { usePrivacy } from "../usePrivacy";
 import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
-import { eventReaction, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
+import { eventReaction, hypotheticalLean, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
+
+/** Past high / medium releases of a currency over two years (saved ForexFactory rows + the user's MT5 rows), fetched
+ *  once per currency per visit: the history behind the hypothetical lean. */
+type Past = { time: string; title: string; currency: string; actual: string | null; forecast: string | null };
+const pastCache = new Map<string, Promise<Past[]>>();
+function pastOf(currency: string): Promise<Past[]> {
+  let p = pastCache.get(currency);
+  if (!p) {
+    const from = new Date(Date.now() - 730 * 864e5).toISOString(), to = new Date().toISOString();
+    const q = (table: string) => supabase.from(table).select("time,title,currency,actual,forecast").eq("currency", currency).in("impact", ["high", "medium"])
+      .gte("time", from).lte("time", to).order("time", { ascending: false }).limit(1000)
+      .then(({ data }) => (data ?? []) as Past[], () => [] as Past[]);
+    p = Promise.all([q("econ_events_mt5"), q("econ_events")]).then(([a, b]) => [...a, ...b]);
+    pastCache.set(currency, p);
+  }
+  return p;
+}
+function usePast(currency: string): Past[] {
+  const [rows, setRows] = useState<Past[]>([]);
+  useEffect(() => { let live = true; void pastOf(currency).then((r) => live && setRows(r)); return () => { live = false; }; }, [currency]);
+  return rows;
+}
 
 /** A market mover's short name ("NFP", "CPI"...) on a ticket-shaped tag in its impact colour, so the big releases stand apart. */
 function MoverTag({ tag, color, big = false }: { tag: string; color: string; big?: boolean }) {
@@ -147,7 +169,12 @@ const TX = {
   below: ["Actual below forecast", "الفعلي أقل من المتوقع", "Réel en dessous du prévu"],
   happened: ["What happened", "هذا ما حدث", "Ce qui s'est passé"],
   yours: ["You trade it", "تتداوله", "Vous le tradez"],
-  reactNote: ["Textbook reaction, not a prediction or advice: markets can move the other way.", "رد الفعل المعتاد وليس توقعاً أو نصيحة: قد يتحرك السوق عكس ذلك.", "Réaction habituelle, pas une prévision ni un conseil : le marché peut aller dans l'autre sens."],
+  reactNote: ["Hypothetical analysis from the forecast and the release's history, not investment advice: markets can move the other way.", "تحليل افتراضي مبني على الأرقام المتوقعة وتاريخ الخبر، ليس نصيحة استثمارية: قد يتحرك السوق عكس ذلك.", "Analyse hypothétique fondée sur le prévu et l'historique de l'annonce, pas un conseil d'investissement : le marché peut aller dans l'autre sens."],
+  likely: ["More likely", "الأرجح", "Plus probable"],
+  whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
+  fBetter: ["better", "أفضل", "meilleur"],
+  fWorse: ["worse", "أسوأ", "moins bon"],
+  whyH: ["Better than forecast {b} of the last {n} times", "أفضل من المتوقع {b} من آخر {n} مرات", "Meilleur que prévu {b} des {n} dernières fois"],
   upcoming: ["Upcoming", "القادمة", "À venir"],
   released: ["Released", "صدرت", "Publiées"],
 } satisfies Record<string, L3>;
@@ -582,8 +609,13 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
  *  happened is lit and the other dimmed. The trader's own pairs come first, starred. */
 function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[]; LL: (x: L3) => string; compact?: boolean }) {
   const r = eventReaction(e.currency, e.title, traded, compact ? 4 : 6);
-  if (!r.above.length) return null;
   const hit = scenarioOf(e.actual, e.forecast, num);
+  const past = usePast(e.currency);
+  const k = eventKey(e.currency, e.title);
+  const lean = useMemo(() => hypotheticalLean(e.title, e.forecast, e.previous, past.filter((x) => eventKey(x.currency, x.title) === k && Date.parse(x.time) < Date.parse(e.time) - 36e5), num), [e, past, k]);
+  // before the release: the scenario where the currency goes the more likely way
+  const favored = hit == null && lean.dir && r.currencyAbove ? (lean.dir === r.currencyAbove ? "above" : "below") : null;
+  if (!r.above.length) return null; // after the hooks
   const chip = (m: Move) => (
     <span key={m.symbol} title={m.mine ? LL(TX.yours) : undefined}
       className={`tnum inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-bold ${m.mine ? "border-[color-mix(in_srgb,var(--text)_35%,transparent)]" : "border-border"}`}>
@@ -593,14 +625,15 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
     </span>
   );
   const col = (side: "above" | "below") => {
-    const on = hit === side, off = hit != null && !on;
+    const on = hit === side, off = hit != null && !on, fav = favored === side, unfav = favored != null && !fav;
     const cur = r.currencyAbove ? (side === "above" ? r.currencyAbove : r.currencyAbove === "up" ? "down" : "up") : null;
     return (
-      <div className={`rounded-xl border p-3 transition ${on ? "border-[color-mix(in_srgb,var(--text)_40%,transparent)] bg-bg/50" : "border-border"} ${off ? "opacity-40" : ""}`}>
+      <div className={`rounded-xl border p-3 transition ${on || fav ? "border-[color-mix(in_srgb,var(--text)_40%,transparent)] bg-bg/50" : "border-border"} ${off ? "opacity-40" : unfav ? "opacity-55" : ""}`}>
         <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-muted">
           <span>{LL(side === "above" ? TX.above : TX.below)}</span>
           {cur && <span className="tnum font-bold" style={{ color: cur === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {cur === "up" ? "▲" : "▼"}</span>}
           {on && <span className="rounded-full bg-[var(--text)] px-2 py-0.5 text-[10px] font-bold text-[var(--bg)]">{LL(TX.happened)}</span>}
+          {fav && <span className="rounded-full border border-[color-mix(in_srgb,var(--text)_40%,transparent)] px-2 py-0.5 text-[10px] font-bold text-text">{LL(TX.likely)}</span>}
         </div>
         <div className="flex flex-wrap gap-1.5">{(side === "above" ? r.above : r.below).map(chip)}</div>
       </div>
@@ -610,7 +643,13 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
     <div className={compact ? "" : "sm:col-span-3"}>
       {!compact && <p className="mb-2 text-xs text-muted">{LL(TX.react)}</p>}
       <div className="grid gap-2 sm:grid-cols-2">{col("above")}{col("below")}</div>
-      <p className="mt-1.5 text-[11px] text-muted">{LL(TX.reactNote)}</p>
+      {hit == null && (lean.byForecast || lean.history) && r.currencyAbove && (
+        <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
+          {lean.byForecast && <span>{fill(LL(TX.whyF), { d: LL(lean.byForecast === "up" ? TX.fBetter : TX.fWorse) })} <b style={{ color: lean.byForecast === "up" ? "var(--profit)" : "var(--loss)" }}>{e.currency} {lean.byForecast === "up" ? "▲" : "▼"}</b></span>}
+          {lean.history && <span>{fill(LL(TX.whyH), { b: lean.history.better, n: lean.history.n })}</span>}
+        </p>
+      )}
+      <p className="mt-1 text-[11px] text-muted">{LL(TX.reactNote)}</p>
     </div>
   );
 }
