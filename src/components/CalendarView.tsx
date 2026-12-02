@@ -252,7 +252,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
   const [draft, setDraft] = useState<Prefs>(prefs);
   const [panel, setPanel] = useState(false);
-  const [tab, setTab] = useState<"cal" | "hol">("cal");
+  const [tab, setTab] = useState<"cal" | "hol" | "acc">("cal");
   const [q, setQ] = useState("");
   const [quick, setQuick] = useState<"yesterday" | "today" | "tomorrow" | "week" | "next" | "custom">("week");
   const [from, setFrom] = useState("");
@@ -450,8 +450,10 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
       {/* Tabs + filters */}
       <div className="flex items-center justify-between gap-2 border-b border-border">
         <div className="flex gap-1" role="tablist">
-          {([["cal", "tabCal"], ["hol", "tabHolidays"]] as const).map(([k, label]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-icon text-icon" : "border-transparent text-muted hover:text-text"}`}>{t(label)}</button>
+          {([["cal", "tabCal"], ["hol", "tabHolidays"], ["acc", null]] as const).map(([k, label]) => (
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`-mb-px flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-semibold ${tab === k ? "border-icon text-icon" : "border-transparent text-muted hover:text-text"}`}>
+              {label ? t(label) : <><Target size={14} />{LL(TX.acc)}</>}
+            </button>
           ))}
         </div>
         <div className="relative">
@@ -544,9 +546,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {events && tab === "cal" && <AccuracyCard calls={calls} LL={LL} />}
+      {tab === "acc" && <AccuracyCard calls={calls} LL={LL} />}
 
-      {events && (
+      {events && tab !== "acc" && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <div className={`hidden border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`} style={{ background: "color-mix(in srgb, var(--text) 4%, var(--surface))" }}>
             <span>{t("colDate")}</span><span>{t("colLeft")}</span><span>{t("colCur")}</span><span>{t("colEvent")}</span>
@@ -770,10 +772,10 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
 const pct = (t: Tally) => (t.n ? Math.round((t.hits / t.n) * 100) : 0);
 const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? "var(--impact-medium)" : "var(--loss)");
 
-/** "How accurate is our lean": a one-line summary that opens into the numbers -- overall, strong vs weak, where we are
+/** "How accurate is our lean" (its own tab beside Holidays): a one-line summary over the numbers -- overall, strong vs weak, where we are
  *  strong / weak, by currency, and the latest misses with the reason. */
 function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true); // its own tab now: opens unfolded
   const s = useMemo(() => summarize(calls), [calls]);
   const bar = (t: Tally) => (
     <div dir="ltr" className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }}>
