@@ -31,7 +31,7 @@ import { useEconEvents } from "../useEconEvents";
 import { useSettings } from "../useSettings";
 import { usePrivacy } from "../usePrivacy";
 import { fmtMoney } from "../lib/money";
-import { eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
+import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 
 /** A market mover's short name ("NFP", "CPI"...) on a gold ticket-shaped tag, so the big releases stand apart. */
@@ -222,6 +222,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const { allEventsByDay } = useEconEvents(firstDay, firstDay ? todayKey : null);
   const records = useMemo(() => eventRecords(trades, [...allEventsByDay.values()].flatMap((d) => d.events), newsWindowMin), [trades, allEventsByDay, newsWindowMin]);
   const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
+  // The weekly feed carries no actuals: take them from the saved events (MT5) when they are there.
+  const savedActual = useMemo(() => actualsFrom([...allEventsByDay.values()].flatMap((d) => d.events)), [allEventsByDay]);
+  const filled = useMemo(() => events?.map((e) => (e.actual ? e : { ...e, actual: savedActual(e) })) ?? null, [events, savedActual]);
   // The next high-impact release in your currencies, for the countdown card.
   const nextBig = useMemo(() => (events ?? []).find((e) => e.impact === "high" && prefs.currencies.includes(e.currency) && Date.parse(e.time) > now) ?? null, [events, prefs.currencies, now]);
 
@@ -230,7 +233,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
 
   const rows = useMemo(() => {
     const n = q.trim().toLowerCase();
-    return (events ?? [])
+    return (filled ?? [])
       .filter((e) => {
         const k = key(shifted(e.time, offsetAt(prefs.tz, e.time)));
         if (k < rs || k > re) return false;
@@ -239,7 +242,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         return prefs.impacts.includes(e.impact) && prefs.currencies.includes(e.currency);
       })
       .filter((e) => !n || `${e.title} ${e.currency} ${e.impact}`.toLowerCase().includes(n));
-  }, [events, prefs, rs, re, q, tab]);
+  }, [filled, prefs, rs, re, q, tab]);
 
   const groups = useMemo(() => {
     const m = new Map<string, Ev[]>();

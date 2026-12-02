@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/eventRecord.test.ts
-import { eventKey, eventRecords, openTradesIn } from "./eventRecord";
+import { actualsFrom, eventKey, eventRecords, openTradesIn } from "./eventRecord";
 import type { Trade } from "../types";
 let pass = 0, fail = 0;
 const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
@@ -29,4 +29,10 @@ is("one win of three", r?.wins === 1 && Math.round(r!.winRate) === 33);
 is("future releases ignored", eventRecords(trades, [events[2]], 60, Date.parse("2026-12-01T00:00:00Z")).size === 0);
 is("no events, no records", eventRecords(trades, [], 60).size === 0);
 is("open USD trades", openTradesIn(trades, "USD") === 1 && openTradesIn(trades, "JPY") === 0);
+is("MT5 and ForexFactory wordings meet", eventKey("USD", "ADP Nonfarm Employment Change") === eventKey("USD", "ADP Non-Farm Employment Change"));
+is("punctuation ignored", eventKey("USD", "Crude Oil Inventories") === eventKey("USD", "Crude-Oil  Inventories"));
+is("NFP wordings meet", eventKey("USD", "Nonfarm Payrolls") === eventKey("USD", "Non-Farm Employment Change"));
+const act = actualsFrom([{ time: "2026-12-02T13:15:00Z", currency: "USD", title: "ADP Nonfarm Employment Change", actual: "102K" }]);
+is("actual found from MT5 wording", act({ time: "2026-12-02T13:15:00Z", currency: "USD", title: "ADP Non-Farm Employment Change" }) === "102K");
+is("actual not borrowed from another release day", act({ time: "2026-11-04T13:15:00Z", currency: "USD", title: "ADP Non-Farm Employment Change" }) === "");
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
