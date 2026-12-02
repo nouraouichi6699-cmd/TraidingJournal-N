@@ -45,6 +45,13 @@ interface Props {
 
 export default function Sidebar({ t, view, onView, lang = "en" }: Props) {
   const [open, setOpen] = useState(() => { try { const v = localStorage.getItem("mizan-sidebar"); return v == null ? window.innerWidth >= 1000 : v !== "0"; } catch { return true; } });
+  // collapsed rail: the hovered item's name, shown at once beside it (the native title tooltip is slow)
+  const [tip, setTip] = useState<{ label: string; y: number; x: number; rtl: boolean } | null>(null);
+  const showTip = (el: HTMLElement, label: string) => {
+    if (open) return;
+    const r = el.getBoundingClientRect(), rtl = getComputedStyle(el).direction === "rtl";
+    setTip({ label, y: r.top + r.height / 2, x: rtl ? window.innerWidth - r.left + 10 : r.right + 10, rtl });
+  };
   const { glass, fill } = useIconGlass();
   const flip = () => setOpen((o) => { try { localStorage.setItem("mizan-sidebar", o ? "0" : "1"); } catch { } return !o; });
 
@@ -61,7 +68,8 @@ export default function Sidebar({ t, view, onView, lang = "en" }: Props) {
               const on = view === id;
               return (
                 <button
-                  key={id} type="button" data-id={id} title={open ? undefined : t(id)} aria-label={t(id)} aria-current={on ? "page" : undefined} onClick={() => onView(id)}
+                  key={id} type="button" data-id={id} aria-label={t(id)} aria-current={on ? "page" : undefined} onClick={() => onView(id)}
+                  onMouseEnter={(ev) => showTip(ev.currentTarget, t(id))} onMouseLeave={() => setTip(null)} onFocus={(ev) => showTip(ev.currentTarget, t(id))} onBlur={() => setTip(null)}
                   className={`group relative flex items-center gap-3 overflow-hidden rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${open ? "" : "justify-center px-0"} ${on ? "text-on-primary shadow-sm" : "text-text hover:bg-primary-tint"}`}
                 >
                   {on && (
@@ -92,6 +100,10 @@ export default function Sidebar({ t, view, onView, lang = "en" }: Props) {
           : open ? <PanelLeftClose size={16} className="rtl:rotate-180" /> : <PanelLeftOpen size={16} className="rtl:rotate-180" />}
         {open && <span>{lang === "ar" ? "طيّ القائمة" : lang === "fr" ? "Réduire" : "Collapse"}</span>}
       </button>
+      {tip && !open && (
+        <span role="tooltip" className="pointer-events-none fixed z-[60] -translate-y-1/2 whitespace-nowrap rounded-lg border border-border bg-surface px-2.5 py-1 text-xs font-semibold shadow-lg"
+          style={{ top: tip.y, ...(tip.rtl ? { right: tip.x } : { left: tip.x }) }}>{tip.label}</span>
+      )}
     </nav>
   );
 }

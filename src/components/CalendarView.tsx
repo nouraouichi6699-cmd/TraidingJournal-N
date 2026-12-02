@@ -3,7 +3,7 @@ import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
-  Timer, ChevronDown, History, AlertTriangle, CheckCircle2,
+  Timer, ChevronDown, History, AlertTriangle, CheckCircle2, Zap,
   Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -172,6 +172,10 @@ const TX = {
   reactNote: ["Hypothetical analysis from the forecast and the release's history, not investment advice: markets can move the other way.", "تحليل افتراضي مبني على الأرقام المتوقعة وتاريخ الخبر، ليس نصيحة استثمارية: قد يتحرك السوق عكس ذلك.", "Analyse hypothétique fondée sur le prévu et l'historique de l'annonce, pas un conseil d'investissement : le marché peut aller dans l'autre sens."],
   likely: ["More likely · hypothetical", "الأرجح · تحليل افتراضي", "Plus probable · hypothétique"],
   unclear: ["Unclear", "غير واضح", "Incertain"],
+  pending: ["Pending", "منتظر", "En attente"],
+  atOnce: ["×{n}", "×{n}", "×{n}"],
+  atOnceTip: ["{n} releases at the same minute: {c}", "{n} أخبار في نفس الدقيقة: {c}", "{n} annonces à la même minute : {c}"],
+  bothHit: ["{p} moves on both", "{p} يتأثر بالخبرين", "{p} bouge sur les deux"],
   mixed: ["The signals disagree", "الإشارات متعارضة", "Les signaux se contredisent"],
   whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
   fBetter: ["better", "أفضل", "meilleur"],
@@ -181,6 +185,13 @@ const TX = {
   released: ["Released", "صدرت", "Publiées"],
 } satisfies Record<string, L3>;
 const IMP_DOT: Record<Impact, string> = { high: "var(--impact-high)", medium: "var(--impact-medium)", low: "var(--impact-low)", none: "var(--muted)", holiday: "var(--muted)" };
+/** The pairs made of two currencies releasing at once (base first, by market convention): USD + CAD -> USDCAD. */
+const PAIR_ORDER = ["EUR", "GBP", "AUD", "NZD", "USD", "CAD", "CHF", "JPY"];
+function crossPairs(curs: string[]): string[] {
+  const c = curs.filter((x) => PAIR_ORDER.includes(x)).sort((a, b) => PAIR_ORDER.indexOf(a) - PAIR_ORDER.indexOf(b)), out: string[] = [];
+  for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) out.push(c[i] + c[j]);
+  return out;
+}
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
 export default function CalendarView({ t, lang, interests, trades = [] }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[] }) {
@@ -348,7 +359,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const pill = (on: boolean) =>
     `rounded-lg border px-3 py-1.5 text-sm font-medium ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
   const quickBtns: [typeof quick, Key][] = [["yesterday", "calYesterday"], ["today", "calToday"], ["tomorrow", "calTomorrow"], ["week", "calThisWeek"], ["next", "calNextWeek"]];
-  const grid = "md:grid md:grid-cols-[110px_90px_80px_minmax(0,1fr)_72px_150px_140px_40px] md:items-center md:gap-3";
+  const grid = "md:grid md:grid-cols-[120px_84px_76px_minmax(0,1fr)_68px_150px_96px_36px] md:items-center md:gap-3";
 
   return (
     <section className="mx-auto flex max-w-6xl flex-col gap-4">
@@ -516,6 +527,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                 const isLow = (e: Ev) => e.impact === "low" && !marketMoverTag(e.title, e.currency); // a mover is never folded away
                 const lows = list.filter(isLow), folded = lows.length > 1 && !lowOpen.has(`${sec.id}:${k}`);
                 const shown = folded ? list.filter((e) => !isLow(e)) : list;
+                // releases landing at the same minute: a badge on each, naming the currencies and the pairs hit by both
+                const slots = new Map<string, Ev[]>();
+                for (const x of list) { const m = x.time.slice(0, 16); slots.set(m, [...(slots.get(m) ?? []), x]); }
                 const fk = `${sec.id}:${k}`, flip = () => setLowOpen((s) => { const n = new Set(s); if (n.has(fk)) n.delete(fk); else n.add(fk); return n; });
                 return <>
               {shown.map((e) => {
@@ -528,7 +542,22 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                   <div key={e.id} className="border-b border-border last:border-0">
                     <div role="row" tabIndex={0} onClick={() => setOpenId(open ? null : e.id)} onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && (ev.preventDefault(), setOpenId(open ? null : e.id))}
                       className={`flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm transition-colors hover:bg-primary-tint ${grid}`}>
-                      <span className="tnum text-muted">{dateCell(e)}</span>
+                      <span className="flex flex-col gap-0.5">
+                        <span className="tnum text-muted">{dateCell(e)}</span>
+                        {(() => {
+                          const same = slots.get(e.time.slice(0, 16)) ?? [];
+                          if (same.length < 2) return null;
+                          const curs = [...new Set(same.map((x) => x.currency))];
+                          const pairs = crossPairs(curs);
+                          const tip = fill(LL(TX.atOnceTip), { n: same.length, c: curs.join(" + ") }) + (pairs.length ? ` · ${fill(LL(TX.bothHit), { p: pairs.join(", ") })}` : "");
+                          return (
+                            <span title={tip} className="inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ borderColor: "color-mix(in srgb, var(--impact-medium) 50%, transparent)", color: "var(--impact-medium)" }}>
+                              <Zap size={10} />{fill(LL(TX.atOnce), { n: same.length })}{pairs.length ? ` · ${pairs[0]}` : ""}
+                            </span>
+                          );
+                        })()}
+                      </span>
                       <span className="tnum text-xs font-semibold">
                         {l ?? (mins < 30 && e.impact !== "holiday"
                           ? <span className="flex items-center gap-1.5 text-[var(--loss)]"><span className="h-2 w-2 animate-pulse rounded-full bg-[var(--loss)]" />{t("calLive")}</span>
@@ -540,14 +569,14 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                         <span title={t(IMP_KEY[e.impact])} aria-label={t(IMP_KEY[e.impact])} className={`shrink-0 ${mover ? "h-3 w-3 rotate-45 rounded-[2px]" : `rounded-full ${e.impact === "high" ? "h-3 w-3" : "h-2.5 w-2.5"}`}`}
                           style={{ background: IMP_DOT[e.impact], boxShadow: e.impact === "high" || mover ? `0 0 8px ${IMP_DOT[e.impact]}` : undefined }} />
                         {mover && <MoverTag tag={mover} color={IMP_DOT[e.impact]} />}
-                        <span className={`truncate ${e.impact === "high" || mover ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
+                        <span className={`min-w-0 break-words ${e.impact === "high" || mover ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
                       </span>
                       <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}: </span>{e.previous || "—"}</span>
                       <span className="tnum md:text-end">
                         <span className="text-muted md:hidden">{LL(TX.fa)}: </span>
                         <span className="text-muted">{e.forecast || "—"}</span>
                         <span className="mx-1 text-muted" aria-hidden>{lang === "ar" ? "←" : "→"}</span>
-                        <span className={`font-bold ${actualTone(e)}`}>{e.actual || "…"}</span>
+                        {e.actual ? <span className={`font-bold ${actualTone(e)}`}>{e.actual}</span> : <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span>}
                         {e.actual && actualTone(e).includes("profit") && <span className="ms-1 text-[var(--profit)]">▲</span>}
                         {e.actual && actualTone(e).includes("loss") && <span className="ms-1 text-[var(--loss)]">▼</span>}
                       </span>
