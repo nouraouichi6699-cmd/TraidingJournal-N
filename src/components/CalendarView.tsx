@@ -3,7 +3,7 @@ import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
-  Timer, ChevronDown, History, AlertTriangle, CheckCircle2, Zap,
+  Timer, ChevronDown, History, AlertTriangle, CheckCircle2, Zap, Target, Check, XCircle,
   Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -34,6 +34,7 @@ import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 import { eventReaction, hypotheticalLean, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
+import { scoreCalls, summarize, type Call, type Tally } from "../lib/leanAccuracy";
 
 /** Past high / medium releases of a currency over two years (saved ForexFactory rows + the user's MT5 rows), fetched
  *  once per currency per visit: the history behind the hypothetical lean. */
@@ -51,6 +52,29 @@ function pastOf(currency: string): Promise<Past[]> {
   }
   return p;
 }
+/** Every currency's past high / medium releases over two years, with previous values: what the accuracy replay
+ *  needs. Paged (Supabase answers 1000 rows at most), fetched once per visit. */
+type PastFull = Past & { previous: string | null };
+let allPastCache: Promise<PastFull[]> | null = null;
+function allPast(): Promise<PastFull[]> {
+  if (!allPastCache) {
+    const from = new Date(Date.now() - 730 * 864e5).toISOString(), to = new Date().toISOString();
+    const pageAll = async (table: string) => {
+      const out: PastFull[] = [];
+      for (let i = 0; i < 8000; i += 1000) {
+        const { data, error } = await supabase.from(table).select("time,title,currency,actual,forecast,previous").in("impact", ["high", "medium"])
+          .gte("time", from).lte("time", to).order("time").range(i, i + 999);
+        if (error || !data?.length) break;
+        out.push(...(data as PastFull[]));
+        if (data.length < 1000) break;
+      }
+      return out;
+    };
+    allPastCache = Promise.all([pageAll("econ_events_mt5"), pageAll("econ_events")]).then(([a, b]) => [...a, ...b]).catch(() => []);
+  }
+  return allPastCache;
+}
+
 function usePast(currency: string): Past[] {
   const [rows, setRows] = useState<Past[]>([]);
   useEffect(() => { let live = true; void pastOf(currency).then((r) => live && setRows(r)); return () => { live = false; }; }, [currency]);
@@ -174,6 +198,21 @@ const TX = {
   unclear: ["Unclear", "غير واضح", "Incertain"],
   weak: ["Weak lean · hypothetical", "ميلان ضعيف · تحليل افتراضي", "Penchant faible · hypothétique"],
   pending: ["Pending", "منتظر", "En attente"],
+  acc: ["How accurate is our lean", "دقّة توقعاتنا", "Précision de notre analyse"],
+  accSub: ["{h} right out of {n} past releases", "صبنا {h} من {n} خبر سابق", "{h} justes sur {n} annonces passées"],
+  accAll: ["Overall", "الإجمالي", "Global"],
+  accStrong: ["Strong lean", "ميلان قوي", "Penchant fort"],
+  accWeak: ["Weak lean", "ميلان ضعيف", "Penchant faible"],
+  accBest: ["Where we are strong", "أين نحن أقوياء", "Nos points forts"],
+  accWorst: ["Where we are weak", "أين نحن ضعفاء", "Nos points faibles"],
+  accCur: ["By currency", "حسب العملة", "Par devise"],
+  accMiss: ["Latest misses, and why", "آخر الأخطاء ولماذا", "Dernières erreurs, et pourquoi"],
+  accNote: ["Replayed on two years of saved releases: the lean is worked out with only what was known before each release, then checked against the surprise (actual better or worse than forecast). It scores the direction of the surprise, not the price move.", "أُعيد حسابها على أحداث محفوظة لعامين: يُحسب الترجيح بما كان معروفاً قبل كل خبر فقط، ثم يُقارن بالمفاجأة (الفعلي أفضل أو أسوأ من المتوقع). تقيس جهة المفاجأة، لا حركة السعر.", "Rejoué sur deux ans d'annonces : le penchant est calculé avec ce qui était connu avant chaque annonce, puis comparé à la surprise (réel meilleur ou pire que prévu). Mesure le sens de la surprise, pas le mouvement du prix."],
+  accNone: ["Not enough past releases with figures yet.", "لا توجد أخبار سابقة كافية بالأرقام بعد.", "Pas encore assez d'annonces passées avec chiffres."],
+  missF: ["Forecast pointed {c} {d}, the figure came the other way", "المتوقع أشار إلى {c} {d}، لكن الرقم جاء عكس ذلك", "Le prévu indiquait {c} {d}, le chiffre est venu à l'inverse"],
+  missH: ["History pointed {c} {d} ({b}/{n}), this time it broke", "التاريخ أشار إلى {c} {d} ({b}/{n})، هذه المرة انكسر", "L'historique indiquait {c} {d} ({b}/{n}), cette fois non"],
+  callHit: ["Our lean: {c} {d} · right", "ترجيحنا: {c} {d} · صحيح", "Notre penchant : {c} {d} · juste"],
+  callMiss: ["Our lean: {c} {d} · wrong", "ترجيحنا: {c} {d} · خطأ", "Notre penchant : {c} {d} · faux"],
   atOnce: ["×{n}", "×{n}", "×{n}"],
   atOnceTip: ["{n} releases at the same minute: {c}", "{n} أخبار في نفس الدقيقة: {c}", "{n} annonces à la même minute : {c}"],
   bothHit: ["{p} moves on both", "{p} يتأثر بالخبرين", "{p} bouge sur les deux"],
@@ -271,6 +310,11 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const { allEventsByDay } = useEconEvents(firstDay, firstDay ? todayKey : null);
   const records = useMemo(() => eventRecords(trades, [...allEventsByDay.values()].flatMap((d) => d.events), newsWindowMin), [trades, allEventsByDay, newsWindowMin]);
   const traded = useMemo(() => [...new Set(trades.map((x) => x.symbol))], [trades]);
+  // our lean, replayed on past releases: scored per release (the row's check / cross) and in the accuracy card
+  const [pastAll, setPastAll] = useState<PastFull[]>([]);
+  useEffect(() => { let live = true; void allPast().then((r) => live && setPastAll(r)); return () => { live = false; }; }, []);
+  const calls = useMemo(() => scoreCalls(pastAll, num), [pastAll]);
+  const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of calls) m.set(`${c.key}|${c.day}`, c); return m; }, [calls]);
   const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
   // The weekly feed carries no actuals: take them from the saved events (MT5) when they are there.
   const savedActual = useMemo(() => actualsFrom([...allEventsByDay.values()].flatMap((d) => d.events)), [allEventsByDay]);
@@ -498,6 +542,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
+      {events && tab === "cal" && <AccuracyCard calls={calls} LL={LL} />}
+
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
           <div className={`hidden border-b border-border px-4 py-2 text-xs font-semibold uppercase tracking-wide text-muted ${grid}`} style={{ background: "color-mix(in srgb, var(--text) 4%, var(--surface))" }}>
@@ -580,6 +626,12 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                         {e.actual ? <span className={`font-bold ${actualTone(e)}`}>{e.actual}</span> : <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span>}
                         {e.actual && actualTone(e).includes("profit") && <span className="ms-1 text-[var(--profit)]">▲</span>}
                         {e.actual && actualTone(e).includes("loss") && <span className="ms-1 text-[var(--loss)]">▼</span>}
+                        {(() => {
+                          const c = e.actual ? callOf.get(`${eventKey(e.currency, e.title)}|${e.time.slice(0, 10)}`) : undefined;
+                          if (!c) return null;
+                          const tip = fill(LL(c.hit ? TX.callHit : TX.callMiss), { c: c.currency, d: c.dir === "up" ? "▲" : "▼" });
+                          return <span title={tip} aria-label={tip} className="ms-1.5 inline-flex align-middle">{c.hit ? <Check size={13} strokeWidth={3} className="text-[var(--profit)]" /> : <XCircle size={13} className="text-[var(--loss)]" />}</span>;
+                        })()}
                       </span>
                       <span className="tnum text-xs md:text-end">
                         {(() => { const r = recOf(e); return r
@@ -702,6 +754,82 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
         </p>
       )}
       <p className="mt-1 text-[11px] text-muted">{LL(TX.reactNote)}</p>
+    </div>
+  );
+}
+
+const pct = (t: Tally) => (t.n ? Math.round((t.hits / t.n) * 100) : 0);
+const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? "var(--impact-medium)" : "var(--loss)");
+
+/** "How accurate is our lean": a one-line summary that opens into the numbers -- overall, strong vs weak, where we are
+ *  strong / weak, by currency, and the latest misses with the reason. */
+function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
+  const [open, setOpen] = useState(false);
+  const s = useMemo(() => summarize(calls), [calls]);
+  const bar = (t: Tally) => (
+    <div dir="ltr" className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }}>
+      <div className="h-full rounded-full" style={{ width: `${pct(t)}%`, background: pctColor(t) }} />
+    </div>
+  );
+  const tile = (label: string, t: Tally) => (
+    <div className="rounded-xl border border-border p-3">
+      <div className="text-[11px] font-semibold text-muted">{label}</div>
+      <div className="tnum text-2xl font-black" style={{ color: t.n ? pctColor(t) : undefined }}>{t.n ? `${pct(t)}%` : "—"}</div>
+      <div className="tnum text-[11px] text-muted">{t.hits}/{t.n}</div>
+      {bar(t)}
+    </div>
+  );
+  const evRow = (x: { label: string; currency: string; tally: Tally }) => (
+    <li key={x.currency + x.label} className="flex items-center justify-between gap-2 text-xs">
+      <span className="min-w-0 truncate"><b>{x.currency}</b> {x.label}</span>
+      <span className="tnum shrink-0 font-bold" style={{ color: pctColor(x.tally) }}>{pct(x.tally)}% <span className="font-normal text-muted">({x.tally.n})</span></span>
+    </li>
+  );
+  const arrow = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
+  const why = (c: Call) => c.byForecast && c.byForecast === c.dir
+    ? fill(LL(TX.missF), { c: c.currency, d: arrow(c.dir) })
+    : c.history ? fill(LL(TX.missH), { c: c.currency, d: arrow(c.dir), b: c.history.better, n: c.history.n }) : "";
+  // each event in one list only: the best four, then the weakest of the rest
+  const best = s.byEvent.slice(0, 4), worst = s.byEvent.slice(4).reverse().slice(0, 4);
+  return (
+    <div className="overflow-hidden rounded-2xl border border-border bg-surface">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-start transition hover:bg-primary-tint">
+        <Target size={18} className="shrink-0 text-muted" />
+        <span className="font-semibold">{LL(TX.acc)}</span>
+        {s.all.n > 0
+          ? <><span className="tnum text-lg font-black" style={{ color: pctColor(s.all) }}>{pct(s.all)}%</span>
+              <span className="text-xs text-muted">{fill(LL(TX.accSub), { h: s.all.hits, n: s.all.n })}</span></>
+          : <span className="text-xs text-muted">{LL(TX.accNone)}</span>}
+        <ChevronDown size={16} className={`ms-auto shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && s.all.n > 0 && (
+        <div className="space-y-4 border-t border-border p-4">
+          <div className="grid grid-cols-3 gap-2">{tile(LL(TX.accAll), s.all)}{tile(LL(TX.accStrong), s.strong)}{tile(LL(TX.accWeak), s.weak)}</div>
+          <div className="grid gap-4 md:grid-cols-3">
+            <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accBest)}</p><ul className="space-y-1.5">{best.map(evRow)}</ul></div>
+            {worst.length > 0 && <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accWorst)}</p><ul className="space-y-1.5">{worst.map(evRow)}</ul></div>}
+            <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accCur)}</p>
+              <div className="flex flex-wrap gap-1.5">{s.byCurrency.map((c) => (
+                <span key={c.currency} className="tnum inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs">
+                  <Flag cur={c.currency} /><b>{c.currency}</b><span style={{ color: pctColor(c.tally) }}>{pct(c.tally)}%</span>
+                </span>))}</div>
+            </div>
+          </div>
+          {s.misses.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-bold text-muted">{LL(TX.accMiss)}</p>
+              <ul className="space-y-1.5">{s.misses.map((c) => (
+                <li key={c.key + c.day} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
+                  <XCircle size={13} className="shrink-0 text-[var(--loss)]" />
+                  <span className="tnum text-muted">{c.day}</span>
+                  <b>{c.currency}</b><span dir="auto">{c.tag ?? c.title}</span>
+                  <span className="text-muted">· {why(c)}</span>
+                </li>))}</ul>
+            </div>
+          )}
+          <p className="text-[11px] text-muted">{LL(TX.accNote)}</p>
+        </div>
+      )}
     </div>
   );
 }
