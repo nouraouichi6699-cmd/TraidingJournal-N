@@ -6,7 +6,7 @@
 // in memory. Whatever the dashboard stores while you are in here (its card layout, the sidebar width) goes nowhere
 // near the real journal, and closing the tab leaves nothing behind. Take the picture in a private window anyway.
 import { useEffect, useState } from "react";
-import Header from "./Header";
+import Header, { ToolRail } from "./Header";
 import Sidebar from "./Sidebar";
 import DashboardView from "./DashboardView";
 import SizeCalc from "./SizeCalc";
@@ -117,6 +117,7 @@ export default function DemoDashboard() {
         <main className="min-w-0 flex-1 p-4">
           <DashboardView t={t} lang={lang} accounts={accounts} trades={trades} flows={flows} />
         </main>
+        <ToolRail lang={lang} t={t} onLang={setLang} onNews={nothing} onCalendar={nothing} onCharts={nothing} interests={noInterests} calc={<SizeCalc lang={lang} accounts={accounts} trades={trades} balances={balances} flows={flows} />} />
       </div>
       <Watermark feedback={t("feedback")} lang={lang} />
     </div>

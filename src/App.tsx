@@ -6,7 +6,7 @@ import { initialSync, startRowSync, haltSync, resumeSync } from "./lib/rowSync";
 import { initialSettingsSync, startSettingsSync, settingsIdle } from "./lib/settingsSync";
 import { useInterests } from "./useInterests";
 import { commonCurrency, fmtMoney, ltrNumbers } from "./lib/money";
-import Header from "./components/Header";
+import Header, { ToolRail } from "./components/Header";
 import Sidebar, { type View } from "./components/Sidebar";
 import { Watermark } from "./components/Brand";
 import LoadingScreen from "./components/LoadingScreen";
@@ -329,6 +329,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
             </motion.div>
           </AnimatePresence>
         </main>
+        <ToolRail lang={lang} t={t} onLang={setLang} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onCharts={() => setView("charts")} interests={interests} calc={<ChunkErrorBoundary t={t}><Suspense fallback={<div className="min-h-[220px]" aria-busy="true" />}><SizeCalc lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} /></Suspense></ChunkErrorBoundary>} />
       </div>
       </div>
       <Watermark feedback={t("feedback")} lang={lang} userId={userId} author={profile.name || email.split("@")[0]} />

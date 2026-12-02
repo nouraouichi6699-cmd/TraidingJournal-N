@@ -7,9 +7,10 @@ interface Props {
   panelClass?: string;
   bare?: boolean; // trigger brings its own styling (no square icon button)
   align?: "start" | "end"; // panel edge lined up with the trigger (start: opens towards the end side)
+  side?: "below" | "beside"; // beside: the panel opens next to the trigger, towards the start side (for a bar along the end edge)
 }
 
-export default function Dropdown({ label, trigger, children, panelClass = "min-w-[170px]", bare = false, align = "end" }: Props) {
+export default function Dropdown({ label, trigger, children, panelClass = "min-w-[170px]", bare = false, align = "end", side = "below" }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -43,7 +44,7 @@ export default function Dropdown({ label, trigger, children, panelClass = "min-w
       {open && (
         <div
           role="menu"
-          className={`absolute ${align === "start" ? "start-0" : "end-0"} top-full z-50 mt-2 ${panelClass} rounded-xl border border-border bg-surface p-1.5 shadow-xl`}
+          className={`absolute ${side === "beside" ? "end-full top-0 me-3" : `${align === "start" ? "start-0" : "end-0"} top-full mt-2`} z-50 ${panelClass} rounded-xl border border-border bg-surface p-1.5 shadow-xl`}
         >
           {children(() => setOpen(false))}
         </div>

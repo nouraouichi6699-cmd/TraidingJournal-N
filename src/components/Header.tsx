@@ -13,7 +13,7 @@ import Sessions from "./Sessions";
 import NotificationsPanel from "./NotificationsPanel";
 import { usePrivacy } from "../usePrivacy";
 import type { Interests } from "../useInterests";
-import { languages, stT, themeNames, type Key } from "../i18n";
+import { languages, themeNames, type Key } from "../i18n";
 import { useActiveTheme, useSettings } from "../useSettings";
 import { openCalculator } from "../useCalculators";
 import type { Account, Lang, Theme } from "../types";
@@ -39,8 +39,6 @@ interface Props {
 }
 
 const GOLD = "#e6b84a", GREY = "#94a3b8";
-/** Every group of the bar: same height, no frame -- the groups are told apart by spacing alone. */
-const BAR = "flex h-10 items-center gap-0.5";
 const ic = { size: 18, strokeWidth: 1.9, className: "text-icon" };
 // A header icon: plain as before, or (icon style "glass") a coloured tile. `plain` is the plain size/stroke/class.
 const G = (icon: LucideIcon, color: string, size = 30, plain: { size: number; strokeWidth?: number; className?: string } = ic) =>
@@ -56,18 +54,16 @@ const generalItems: { key: string; icon: typeof Delete; label: Record<Lang, stri
 const genColor: Record<string, string> = { std: "#94a3b8", fx: "#22c55e", pct: "#f97316" };
 const allCalcs: Record<Lang, string> = { en: "All calculators", ar: "كل الحاسبات", fr: "Toutes les calculatrices" };
 
-export default function Header({ lang, t, theme, name, accounts, avatar, onLang, onTheme, onProfile, onSettings, onNews, onCalendar, onCharts, interests, calc }: Props) {
-  const privacy = usePrivacy();
+/** The top bar: the brand and who is signed in, the market sessions in the middle, the account menu at the end. The
+ *  tools live on ToolRail (below). */
+export default function Header({ lang, t, name, accounts, avatar, onTheme, onProfile, onSettings }: Props) {
   // The badge of the account the dashboard is filtered on; "all" shows one only when every account shares the same mode.
   const dashAcc = useDashAccount();
   const current = accounts.find((a) => a.id === dashAcc);
   const tradeMode = current ? current.tradeMode : sharedTradeMode(accounts);
-  const { glass, fill } = useIconGlass();
-  const ng = glass ? " mz-no-glass" : ""; // the coloured tile brings its own surface, so the frosted one steps aside
   const appSettings = useSettings();
   const activeId = useActiveTheme();
   const customs = appSettings.customThemes ?? [];
-  const L = stT(lang);
   const [full, setFull] = useState(!!document.fullscreenElement);
   useEffect(() => {
     const on = () => setFull(!!document.fullscreenElement);
@@ -79,13 +75,8 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
     else document.documentElement.requestFullscreen?.().catch(() => { });
   };
 
-  const tabs = [
-    { icon: CalendarDays, color: "#06b6d4", label: t("calendar"), onClick: onCalendar },
-    { icon: Newspaper, color: "#d946ef", label: t("news"), onClick: onNews },
-  ];
-
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-3 py-2">
+    <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 border-b border-border px-3 py-2">
       {/* left: the brand and who is signed in */}
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2">
@@ -99,79 +90,12 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
       </div>
 
       {/* centre: market sessions */}
-      <div className="ms-auto">
+      <div className="justify-self-center">
         <Sessions t={t} />
       </div>
 
-      {/* right: pages, tools, account -- frameless, set apart by spacing */}
-      <div className="flex flex-wrap items-center gap-5">
-        <div className={`${BAR} hidden lg:flex`}>
-          {tabs.map(({ icon, color, label, onClick }) => (
-            <button key={label} type="button" aria-label={label} title={label} onClick={onClick} className="flex h-8 items-center gap-2 rounded-lg px-3 text-sm font-medium hover:bg-primary-tint">
-              {G(icon, color, 24, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
-              <span className="hidden 2xl:inline">{label}</span>
-            </button>
-          ))}
-        </div>
-
-        <div className={BAR}>
-
-          {calc && (
-            <Dropdown label={calcLabel[lang]} panelClass="w-[min(92vw,360px)]" bare={glass} trigger={G(Calculator, GOLD)}>
-              {(close) => (
-                <>
-                  {calc}
-                  <div className="flex items-center justify-between gap-2 border-t border-border px-4 pb-1.5 pt-2">
-                    <div className="flex items-center gap-1" role="group" aria-label={generalTools[lang]}>
-                      {generalItems.map(({ key, icon: Icon, label }) => (
-                        <button key={key} type="button" aria-label={label[lang]} title={label[lang]} onClick={() => { close(); openCalculator(key); }} className={`icon-btn${ng}`}>
-                          {G(Icon, genColor[key], 28, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
-                        </button>
-                      ))}
-                    </div>
-                    <button type="button" onClick={() => { openCalculator(); close(); }} className="inline-flex items-center gap-1 text-xs font-semibold text-icon hover:underline">
-                      {allCalcs[lang]}
-                      <ChevronDown size={14} className="-rotate-90 rtl:rotate-90" aria-hidden />
-                    </button>
-                  </div>
-                </>
-              )}
-            </Dropdown>
-          )}
-
-          <button type="button" aria-pressed={privacy.hidden} aria-label={t(privacy.hidden ? "privacyOff" : "privacyOn")} title={t(privacy.hidden ? "privacyOff" : "privacyOn")} onClick={privacy.toggle} className={`icon-btn${ng}`}>
-            {privacy.hidden ? G(EyeOff, GREY) : G(Eye, "#22c55e")}
-          </button>
-
-          <Dropdown label={t("language")} bare={glass} trigger={G(Globe, "#3b82f6")}>
-            {(close) =>
-              languages.map((l) => (
-                <button key={l.code} role="menuitemradio" aria-checked={lang === l.code} onClick={() => { onLang(l.code); close(); }} className="menu-item">
-                  <span className="flex-1 text-start">{l.label}</span>
-                  {lang === l.code && <Check size={16} className="text-icon" />}
-                </button>
-              ))
-            }
-          </Dropdown>
-
-          <Dropdown
-            bare={glass}
-            label={t("notifications")}
-            panelClass="w-[min(92vw,380px)]"
-            trigger={
-              <span className={`relative flex items-center justify-center ${interests.unread > 0 ? "bell-ringing" : ""}`}>
-                {glass ? <GlassIcon icon={Bell} size={30} color="#f97316" fill={fill} className="bell-ico" /> : <Bell {...ic} className="bell-ico text-icon" />}
-                {interests.unread > 0 && (
-                  <span className="absolute -end-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[10px] font-bold text-white">{interests.unread > 9 ? "9+" : interests.unread}</span>
-                )}
-              </span>
-            }
-          >
-            {(close) => <NotificationsPanel t={t} lang={lang} interests={interests} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} close={close} />}
-          </Dropdown>
-
-        </div>
-
+      {/* right: the account */}
+      <div className="flex items-center justify-end">
         {/* the account menu: profile, settings, full screen and theme (what the "..." menu used to hold) */}
         <Dropdown
           label={t("profile")}
@@ -224,5 +148,83 @@ export default function Header({ lang, t, theme, name, accounts, avatar, onLang,
         </Dropdown>
       </div>
     </header>
+  );
+}
+
+/** The tools, on a slim bar along the end edge (a mirror of the sidebar): Calendar and News, then the calculator,
+ *  privacy, language and notifications. Their menus open beside the bar. */
+export function ToolRail({ lang, t, onLang, onNews, onCalendar, onCharts, interests, calc }: Pick<Props, "lang" | "t" | "onLang" | "onNews" | "onCalendar" | "onCharts" | "interests" | "calc">) {
+  const privacy = usePrivacy();
+  const { glass, fill } = useIconGlass();
+  const ng = glass ? " mz-no-glass" : "";
+  const tabs = [
+    { icon: CalendarDays, color: "#06b6d4", label: t("calendar"), onClick: onCalendar },
+    { icon: Newspaper, color: "#d946ef", label: t("news"), onClick: onNews },
+  ];
+  return (
+    <nav aria-label="Tools" className="sticky top-3 z-40 m-3 flex w-[60px] shrink-0 flex-col items-center gap-1 self-start rounded-2xl border border-border bg-surface p-2">
+        {tabs.map(({ icon, color, label, onClick }) => (
+          <button key={label} type="button" aria-label={label} title={label} onClick={onClick} className={`icon-btn${ng}`}>
+            {G(icon, color, 30)}
+          </button>
+        ))}
+        <hr className="mx-2 my-1 w-8 border-border" />
+
+        {calc && (
+          <Dropdown side="beside" label={calcLabel[lang]} panelClass="w-[min(92vw,360px)]" bare={glass} trigger={G(Calculator, GOLD)}>
+            {(close) => (
+              <>
+                {calc}
+                <div className="flex items-center justify-between gap-2 border-t border-border px-4 pb-1.5 pt-2">
+                  <div className="flex items-center gap-1" role="group" aria-label={generalTools[lang]}>
+                    {generalItems.map(({ key, icon: Icon, label }) => (
+                      <button key={key} type="button" aria-label={label[lang]} title={label[lang]} onClick={() => { close(); openCalculator(key); }} className={`icon-btn${ng}`}>
+                        {G(Icon, genColor[key], 28, { size: 16, strokeWidth: 1.9, className: "text-icon" })}
+                      </button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => { openCalculator(); close(); }} className="inline-flex items-center gap-1 text-xs font-semibold text-icon hover:underline">
+                    {allCalcs[lang]}
+                    <ChevronDown size={14} className="-rotate-90 rtl:rotate-90" aria-hidden />
+                  </button>
+                </div>
+              </>
+            )}
+          </Dropdown>
+        )}
+
+        <button type="button" aria-pressed={privacy.hidden} aria-label={t(privacy.hidden ? "privacyOff" : "privacyOn")} title={t(privacy.hidden ? "privacyOff" : "privacyOn")} onClick={privacy.toggle} className={`icon-btn${ng}`}>
+          {privacy.hidden ? G(EyeOff, GREY) : G(Eye, "#22c55e")}
+        </button>
+
+        <Dropdown side="beside" label={t("language")} bare={glass} trigger={G(Globe, "#3b82f6")}>
+          {(close) =>
+            languages.map((l) => (
+              <button key={l.code} role="menuitemradio" aria-checked={lang === l.code} onClick={() => { onLang(l.code); close(); }} className="menu-item">
+                <span className="flex-1 text-start">{l.label}</span>
+                {lang === l.code && <Check size={16} className="text-icon" />}
+              </button>
+            ))
+          }
+        </Dropdown>
+
+        <Dropdown
+          side="beside"
+          bare={glass}
+          label={t("notifications")}
+          panelClass="w-[min(92vw,380px)]"
+          trigger={
+            <span className={`relative flex items-center justify-center ${interests.unread > 0 ? "bell-ringing" : ""}`}>
+              {glass ? <GlassIcon icon={Bell} size={30} color="#f97316" fill={fill} className="bell-ico" /> : <Bell {...ic} className="bell-ico text-icon" />}
+              {interests.unread > 0 && (
+                <span className="absolute -end-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-loss px-1 text-[10px] font-bold text-white">{interests.unread > 9 ? "9+" : interests.unread}</span>
+              )}
+            </span>
+          }
+        >
+          {(close) => <NotificationsPanel t={t} lang={lang} interests={interests} onNews={onNews} onCalendar={onCalendar} onCharts={onCharts} close={close} />}
+        </Dropdown>
+
+    </nav>
   );
 }
