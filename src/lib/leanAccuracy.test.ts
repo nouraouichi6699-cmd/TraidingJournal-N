@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/leanAccuracy.test.ts
-import { scoreAdaptive, scoreCalls, summarize } from "./leanAccuracy";
+import { learnAdaptive, leanFor, scoreAdaptive, scoreCalls, summarize } from "./leanAccuracy";
 let pass = 0, fail = 0;
 const is = (n: string, ok: boolean, i = "") => { ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${n}${ok ? "" : "  " + i}`); };
 const num = (s: string) => { const v = parseFloat(s.replace(/[^\d.-]/g, "")); return v; };
@@ -17,7 +17,7 @@ const rows = [
 ];
 const calls = scoreCalls(rows, num);
 is("5 NFP + 1 claims calls (dupe, in-line and empty skipped)", calls.length === 6, String(calls.length));
-const s = summarize(calls);
+const s = summarize(calls, 3);
 is("5 hits of 6", s.all.hits === 5 && s.all.n === 6, JSON.stringify(s.all));
 is("the miss is the May NFP", s.misses.length === 1 && s.misses[0].day === "2026-05-08");
 is("NFP listed by its short name", s.byEvent.some((e) => e.label === "NFP" && e.tally.n === 5));
@@ -33,4 +33,9 @@ const old = summarize(scoreCalls(contrarian, num)).all, neu = summarize(scoreAda
 is("old lean is worse than a coin on a contrarian market", old.n > 0 && old.hits / old.n < 0.5, JSON.stringify(old));
 is("adaptive lean learns to flip it", neu.n > 10 && neu.hits / neu.n > 0.7, JSON.stringify(neu));
 is("adaptive makes no call before it has learnt", scoreAdaptive(contrarian.slice(0, 3), num).length === 0);
+{ const L = learnAdaptive(contrarian, num);
+  const l = leanFor(L, { time: "2026-06-01T13:30:00Z", title: "Index 0", currency: "USD", forecast: "100", previous: "95" }, num);
+  is("leanFor: forecast above previous, learnt backwards -> down", l.dir === "down" && l.uses.some((u) => u.sig === "forecast" && u.flipped && u.rate < 0.45), JSON.stringify(l));
+  const c = L.calls[0]; is("calls carry the signals used", !!c.uses?.length); }
+is("events need 6 calls by default", summarize(calls).byEvent.length === 0);
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

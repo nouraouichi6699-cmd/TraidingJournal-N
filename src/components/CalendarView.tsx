@@ -33,25 +33,10 @@ import { usePrivacy } from "../usePrivacy";
 import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
-import { eventReaction, hypotheticalLean, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
-import { scoreAdaptive, scoreCalls, summarize, type Call, type Tally } from "../lib/leanAccuracy";
+import { eventReaction, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
+import { learnAdaptive, leanFor, summarize, type Call, type Learner, type SignalUse, type Tally } from "../lib/leanAccuracy";
 
-/** Past high / medium releases of a currency over two years (saved ForexFactory rows + the user's MT5 rows), fetched
- *  once per currency per visit: the history behind the hypothetical lean. */
 type Past = { time: string; title: string; currency: string; actual: string | null; forecast: string | null };
-const pastCache = new Map<string, Promise<Past[]>>();
-function pastOf(currency: string): Promise<Past[]> {
-  let p = pastCache.get(currency);
-  if (!p) {
-    const from = new Date(Date.now() - 730 * 864e5).toISOString(), to = new Date().toISOString();
-    const q = (table: string) => supabase.from(table).select("time,title,currency,actual,forecast").eq("currency", currency).in("impact", ["high", "medium"])
-      .gte("time", from).lte("time", to).order("time", { ascending: false }).limit(1000)
-      .then(({ data }) => (data ?? []) as Past[], () => [] as Past[]);
-    p = Promise.all([q("econ_events_mt5"), q("econ_events")]).then(([a, b]) => [...a, ...b]);
-    pastCache.set(currency, p);
-  }
-  return p;
-}
 /** Every currency's past high / medium releases over two years, with previous values: what the accuracy replay
  *  needs. Paged (Supabase answers 1000 rows at most), fetched once per visit. */
 type PastFull = Past & { previous: string | null };
@@ -75,11 +60,6 @@ function allPast(): Promise<PastFull[]> {
   return allPastCache;
 }
 
-function usePast(currency: string): Past[] {
-  const [rows, setRows] = useState<Past[]>([]);
-  useEffect(() => { let live = true; void pastOf(currency).then((r) => live && setRows(r)); return () => { live = false; }; }, [currency]);
-  return rows;
-}
 
 /** A market mover's short name ("NFP", "CPI"...) on a ticket-shaped tag in its impact colour, so the big releases stand apart. */
 function MoverTag({ tag, color, big = false }: { tag: string; color: string; big?: boolean }) {
@@ -208,18 +188,22 @@ const TX = {
   accCur: ["By currency", "حسب العملة", "Par devise"],
   accMiss: ["Latest misses, and why", "آخر الأخطاء ولماذا", "Dernières erreurs, et pourquoi"],
   accNote: ["Replayed on two years of saved releases: the lean is worked out with only what was known before each release, then checked against the surprise (actual better or worse than forecast). It scores the direction of the surprise, not the price move.", "أُعيد حسابها على أحداث محفوظة لعامين: يُحسب الترجيح بما كان معروفاً قبل كل خبر فقط، ثم يُقارن بالمفاجأة (الفعلي أفضل أو أسوأ من المتوقع). تقيس جهة المفاجأة، لا حركة السعر.", "Rejoué sur deux ans d'annonces : le penchant est calculé avec ce qui était connu avant chaque annonce, puis comparé à la surprise (réel meilleur ou pire que prévu). Mesure le sens de la surprise, pas le mouvement du prix."],
-  cmp: ["Test", "اختبار", "Test"],
-  cmpOld: ["Current lean", "الترجيح الحالي", "Penchant actuel"],
-  cmpNew: ["Learning lean (experimental)", "الترجيح المتعلّم (تجريبي)", "Penchant appris (expérimental)"],
   accNone: ["Not enough past releases with figures yet.", "لا توجد أخبار سابقة كافية بالأرقام بعد.", "Pas encore assez d'annonces passées avec chiffres."],
-  missF: ["Forecast pointed {c} {d}, the figure came the other way", "المتوقع أشار إلى {c} {d}، لكن الرقم جاء عكس ذلك", "Le prévu indiquait {c} {d}, le chiffre est venu à l'inverse"],
-  missH: ["History pointed {c} {d} ({b}/{n}), this time it broke", "التاريخ أشار إلى {c} {d} ({b}/{n})، هذه المرة انكسر", "L'historique indiquait {c} {d} ({b}/{n}), cette fois non"],
+  missOk: ["{s} had been right {r}% of the time; this time it missed", "{s} كانت صحيحة {r}% من المرات، هذه المرة أخطأت", "{s} avait raison {r} % du temps ; cette fois non"],
+  missFlip: ["{s} had been wrong {r}% of the time, so we read it backwards; this time it was right as is", "{s} كانت تخطئ {r}% من المرات فقلبناها، هذه المرة صدقت كما هي", "{s} se trompait {r} % du temps, on l'a inversé ; cette fois il avait raison"],
+  sigF: ["The forecast-vs-previous signal", "إشارة المتوقع مقابل السابق", "Le signal prévu/précédent"],
+  sigH: ["This release's history", "تاريخ هذا الخبر", "L'historique de l'annonce"],
+  scopeEv: ["on this release", "على هذا الخبر", "sur cette annonce"],
+  scopeAll: ["on all releases", "على كل الأخبار", "sur toutes les annonces"],
+  useOk: ["right {r}% {scope} ({n})", "صحيحة {r}% {scope} ({n})", "juste {r} % {scope} ({n})"],
+  useFlip: ["usually wrong ({r}% {scope}, {n}), so read backwards", "تخطئ عادة ({r}% {scope}، {n}) فقلبناها", "se trompe d'habitude ({r} % {scope}, {n}), donc inversé"],
+  accHits: ["{h} of {n} right", "صبنا {h} من {n}", "{h} justes sur {n}"],
   callHit: ["Our lean: {c} {d} · right", "ترجيحنا: {c} {d} · صحيح", "Notre penchant : {c} {d} · juste"],
   callMiss: ["Our lean: {c} {d} · wrong", "ترجيحنا: {c} {d} · خطأ", "Notre penchant : {c} {d} · faux"],
   atOnce: ["×{n}", "×{n}", "×{n}"],
   atOnceTip: ["{n} releases at the same minute: {c}", "{n} أخبار في نفس الدقيقة: {c}", "{n} annonces à la même minute : {c}"],
   bothHit: ["{p} moves on both", "{p} يتأثر بالخبرين", "{p} bouge sur les deux"],
-  mixed: ["Not enough data to lean", "لا توجد بيانات كافية للترجيح", "Pas assez de données"],
+  mixed: ["No reliable signal for this release yet", "لا توجد إشارة موثوقة لهذا الخبر بعد", "Pas encore de signal fiable pour cette annonce"],
   whyF: ["Forecast {d} than previous", "المتوقع {d} من السابق", "Prévu {d} que le précédent"],
   fBetter: ["better", "أفضل", "meilleur"],
   fWorse: ["worse", "أسوأ", "moins bon"],
@@ -318,9 +302,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   // our lean, replayed on past releases: scored per release (the row's check / cross) and in the accuracy card
   const [pastAll, setPastAll] = useState<PastFull[]>([]);
   useEffect(() => { let live = true; void allPast().then((r) => live && setPastAll(r)); return () => { live = false; }; }, []);
-  const calls = useMemo(() => scoreCalls(pastAll, num), [pastAll]);
-  // TEMPORARY: the experimental learning lean, scored on the same releases, for the side-by-side line in the accuracy tab
-  const adaptive = useMemo(() => summarize(scoreAdaptive(pastAll, num)), [pastAll]);
+  const learner = useMemo(() => learnAdaptive(pastAll, num), [pastAll]);
+  const calls = learner.calls;
   const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of calls) m.set(`${c.key}|${c.day}`, c); return m; }, [calls]);
   const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
   // The weekly feed carries no actuals: take them from the saved events (MT5) when they are there.
@@ -548,18 +531,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
       )}
 
       {events && tab === "cal" && (
-        <NextBigCard e={nextBig} now={now} traded={traded} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
+        <NextBigCard e={nextBig} now={now} traded={traded} learner={learner} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {tab === "acc" && calls.length > 0 && (
-        // TEMPORARY comparison while the learning lean is being evaluated
-        <div className="tnum flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-dashed border-border px-4 py-2.5 text-sm">
-          <span className="text-xs font-bold uppercase tracking-wide text-muted">{LL(TX.cmp)}</span>
-          <span>{LL(TX.cmpOld)}: <b style={{ color: pctColor(summarize(calls).all) }}>{pct(summarize(calls).all)}%</b> <span className="text-muted">({summarize(calls).all.hits}/{summarize(calls).all.n})</span></span>
-          <span>{LL(TX.cmpNew)}: <b style={{ color: pctColor(adaptive.all) }}>{pct(adaptive.all)}%</b> <span className="text-muted">({adaptive.all.hits}/{adaptive.all.n})</span></span>
-          <span className="text-muted">{LL(TX.accStrong)}: {pct(adaptive.strong)}% ({adaptive.strong.n}) · {LL(TX.accWeak)}: {pct(adaptive.weak)}% ({adaptive.weak.n})</span>
-        </div>
-      )}
       {tab === "acc" && <AccuracyCard calls={calls} LL={LL} />}
 
       {events && tab !== "acc" && (
@@ -673,7 +647,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                           </p>
                         </div>
                         <div><p className="text-xs text-muted">{t("calAlerts")}</p><p className="font-semibold">{on ? `${interests.lead} min` : "—"}</p></div>
-                        <Reaction e={e} traded={traded} LL={LL} />
+                        <Reaction e={e} traded={traded} learner={learner} LL={LL} />
                       </div>
                     )}
                   </div>
@@ -707,14 +681,25 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   );
 }
 
+const arrowOf = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
+/** One signal the learning lean used, in words: what it says, how often it was right, and whether we read it backwards.
+ *  `oil`: the lean is about stock, so the arrow shown for USOIL is the other way. */
+function useLine(u: SignalUse, label: string, oil: boolean, LL: (x: L3) => string) {
+  const shown = oil ? (u.used === "up" ? "down" : "up") : u.used;
+  const what = u.sig === "forecast"
+    ? fill(LL(TX.whyF), { d: LL(oil ? (u.raw === "up" ? TX.fHigher : TX.fLower) : u.raw === "up" ? TX.fBetter : TX.fWorse) })
+    : LL(TX.sigH);
+  const scope = LL(u.scope === "event" ? TX.scopeEv : TX.scopeAll), r = Math.round(u.rate * 100);
+  return <>{what} · {fill(LL(u.flipped ? TX.useFlip : TX.useOk), { r: u.flipped ? 100 - r : r, n: u.n, scope })} <b style={{ color: shown === "up" ? "var(--profit)" : "var(--loss)" }}>{label} {arrowOf(shown)}</b></>;
+}
+
 /** The usual reaction in two scenarios (actual above / below the forecast); once the figure is out, the scenario that
  *  happened is lit and the other dimmed. The trader's own pairs come first, starred. */
-function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[]; LL: (x: L3) => string; compact?: boolean }) {
+function Reaction({ e, traded, learner, LL, compact = false }: { e: Ev; traded: string[]; learner: Learner; LL: (x: L3) => string; compact?: boolean }) {
   const r = eventReaction(e.currency, e.title, traded, compact ? 4 : 6);
   const hit = scenarioOf(e.actual, e.forecast, num);
-  const past = usePast(e.currency);
-  const k = eventKey(e.currency, e.title);
-  const lean = useMemo(() => hypotheticalLean(e.title, e.forecast, e.previous, past.filter((x) => eventKey(x.currency, x.title) === k && Date.parse(x.time) < Date.parse(e.time) - 36e5), num), [e, past, k]);
+  // the learning lean: what every earlier release taught each signal
+  const lean = useMemo(() => leanFor(learner, e, num), [learner, e]);
   // before the release: the scenario where the currency goes the more likely way
   // oil releases have no currency move: the lean reads as "more stock than before" (up) = oil down = the "above" side
   const oil = !r.currencyAbove && r.above[0]?.symbol === "USOIL";
@@ -768,15 +753,10 @@ function Reaction({ e, traded, LL, compact = false }: { e: Ev; traded: string[];
       {/* 2. both scenarios, small */}
       <div className="mt-2 space-y-1.5">{row("above")}{row("below")}</div>
       {/* 3. why, then the note */}
-      {hit == null && (lean.byForecast || lean.history) && (r.currencyAbove || oil) && (
-        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted">
-          {lean.byForecast && (() => {
-            // oil: more stock expected = oil down
-            const d = oil ? (lean.byForecast === "up" ? "down" : "up") : lean.byForecast;
-            return <span>{fill(LL(TX.whyF), { d: LL(oil ? (lean.byForecast === "up" ? TX.fHigher : TX.fLower) : lean.byForecast === "up" ? TX.fBetter : TX.fWorse) })} <b style={{ color: d === "up" ? "var(--profit)" : "var(--loss)" }}>{oil ? "USOIL" : e.currency} {d === "up" ? "▲" : "▼"}</b></span>;
-          })()}
-          {lean.history && <span>{fill(LL(TX.whyH), { b: lean.history.better, n: lean.history.n })}</span>}
-        </p>
+      {hit == null && lean.uses.length > 0 && (r.currencyAbove || oil) && (
+        <ul className="mt-2 space-y-0.5 text-[11px] text-muted">
+          {lean.uses.map((u) => <li key={u.sig}>{useLine(u, oil ? "USOIL" : e.currency, oil, LL)}</li>)}
+        </ul>
       )}
       <p className="mt-1 text-[11px] text-muted">{LL(TX.reactNote)}</p>
     </div>
@@ -807,13 +787,14 @@ function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
   const evRow = (x: { label: string; currency: string; tally: Tally }) => (
     <li key={x.currency + x.label} className="flex items-center justify-between gap-2 text-xs">
       <span className="min-w-0 truncate"><b>{x.currency}</b> {x.label}</span>
-      <span className="tnum shrink-0 font-bold" style={{ color: pctColor(x.tally) }}>{pct(x.tally)}% <span className="font-normal text-muted">({x.tally.n})</span></span>
+      <span className="shrink-0 font-bold" style={{ color: pctColor(x.tally) }}>{fill(LL(TX.accHits), { h: x.tally.hits, n: x.tally.n })} <span className="font-normal text-muted">· {pct(x.tally)}%</span></span>
     </li>
   );
   const arrow = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
-  const why = (c: Call) => c.byForecast && c.byForecast === c.dir
-    ? fill(LL(TX.missF), { c: c.currency, d: arrow(c.dir) })
-    : c.history ? fill(LL(TX.missH), { c: c.currency, d: arrow(c.dir), b: c.history.better, n: c.history.n }) : "";
+  // why a call missed: each signal it leaned on, and how often that signal had been right before
+  const why = (c: Call) => (c.uses ?? []).map((u) => fill(LL(u.flipped ? TX.missFlip : TX.missOk), {
+    s: LL(u.sig === "forecast" ? TX.sigF : TX.sigH), r: Math.round((u.flipped ? 1 - u.rate : u.rate) * 100),
+  })).join(" · ");
   // each event in one list only: the best four, then the weakest of the rest
   const best = s.byEvent.slice(0, 4), worst = s.byEvent.slice(4).reverse().slice(0, 4);
   return (
@@ -860,8 +841,8 @@ function AccuracyCard({ calls, LL }: { calls: Call[]; LL: (x: L3) => string }) {
 }
 
 /** The countdown to the next high-impact release in your currencies, with your own record on that event. */
-function NextBigCard({ e, now, traded, rec, openN, money, LL, dateCell }: {
-  e: Ev | null; now: number; traded: string[]; rec?: EventRecord; openN: number; money: (v: number) => string; LL: (x: L3) => string; dateCell: (e: Ev) => string;
+function NextBigCard({ e, now, traded, learner, rec, openN, money, LL, dateCell }: {
+  e: Ev | null; now: number; traded: string[]; learner: Learner; rec?: EventRecord; openN: number; money: (v: number) => string; LL: (x: L3) => string; dateCell: (e: Ev) => string;
 }) {
   if (!e) return <p className="rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-muted">{LL(TX.noNext)}</p>;
   const ms = Math.max(0, Date.parse(e.time) - now), d = Math.floor(ms / 864e5);
@@ -896,7 +877,7 @@ function NextBigCard({ e, now, traded, rec, openN, money, LL, dateCell }: {
             </span>
           )}
         </div>
-        <div className="basis-full"><Reaction e={e} traded={traded} LL={LL} compact /></div>
+        <div className="basis-full"><Reaction e={e} traded={traded} learner={learner} LL={LL} compact /></div>
       </div>
     </div>
   );
