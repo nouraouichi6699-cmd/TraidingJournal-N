@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
@@ -197,6 +197,13 @@ const TX = {
   scopeAll: ["on all releases", "على كل الأخبار", "sur toutes les annonces"],
   useOk: ["right {r}% {scope} ({n})", "صحيحة {r}% {scope} ({n})", "juste {r} % {scope} ({n})"],
   useFlip: ["usually wrong ({r}% {scope}, {n}), so read backwards", "تخطئ عادة ({r}% {scope}، {n}) فقلبناها", "se trompe d'habitude ({r} % {scope}, {n}), donc inversé"],
+  rLabel: ["Region", "المنطقة", "Région"],
+  rAll: ["All", "الكل", "Tout"],
+  rUs: ["USA", "أمريكا", "États-Unis"],
+  rEu: ["Europe", "أوروبا", "Europe"],
+  rAsia: ["Asia-Pacific", "آسيا والمحيط الهادئ", "Asie-Pacifique"],
+  rCa: ["Canada", "كندا", "Canada"],
+  showAll: ["Show all ({n})", "عرض الكل ({n})", "Tout afficher ({n})"],
   bigTitle: ["The big releases", "الأخبار الكبيرة", "Les grandes annonces"],
   bigNone: ["No call yet", "لم نرجّح بعد", "Pas encore de penchant"],
   bigReleases: ["{n} releases saved", "{n} مرات محفوظة", "{n} publications"],
@@ -774,12 +781,41 @@ const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? 
 
 /** "How accurate is our lean" (its own tab beside Holidays): a one-line summary over the numbers -- overall, strong vs weak, where we are
  *  strong / weak, by currency, and the latest misses with the reason. */
-function AccuracyCard({ calls, learner, LL }: { calls: Call[]; learner: Learner; LL: (x: L3) => string }) {
-  const [open, setOpen] = useState(true); // its own tab now: opens unfolded
+/** Accuracy regions: most traders follow the US or Europe. */
+const REGION_CUR: Record<string, string[] | null> = { all: null, us: ["USD"], eu: ["EUR", "GBP", "CHF"], asia: ["JPY", "AUD", "NZD", "CNY"], ca: ["CAD"] };
+const REGION_KEY = "mizan-acc-region";
+
+/** A titled block that folds. */
+function Fold({ title, extra, open: initial, children }: { title: string; extra?: ReactNode; open?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(!!initial);
+  return (
+    <div className="rounded-xl border border-border">
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-2 px-3 py-2.5 text-start text-sm font-bold transition hover:bg-primary-tint">
+        <span>{title}</span>{extra}
+        <ChevronDown size={15} className={`ms-auto shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <div className="border-t border-border p-3">{children}</div>}
+    </div>
+  );
+}
+
+/** "How accurate is our lean" (its own tab beside Holidays): a region filter, the overall numbers, the big releases as a
+ *  compact table, and folding blocks for the rest. */
+function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner: Learner; LL: (x: L3) => string }) {
+  const [region, setRegion] = useState<string>(() => { try { return localStorage.getItem(REGION_KEY) ?? "all"; } catch { return "all"; } });
+  const pick = (r: string) => { setRegion(r); try { localStorage.setItem(REGION_KEY, r); } catch { /* not kept */ } };
+  const inRegion = (cur: string) => !REGION_CUR[region] || REGION_CUR[region]!.includes(cur.toUpperCase());
+  const calls = useMemo(() => allCalls.filter((c) => inRegion(c.currency)), [allCalls, region]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = useMemo(() => summarize(calls), [calls]);
-  const movers = useMemo(() => moverReport(learner, num), [learner]);
-  const bar = (t: Tally) => (
-    <div dir="ltr" className="mt-1 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }}>
+  const allMovers = useMemo(() => moverReport(learner, num), [learner]);
+  // the big releases: the ones we have called first, the rest after (faded)
+  const movers = useMemo(() => {
+    const m = allMovers.filter((x) => inRegion(x.currency));
+    return [...m.filter((x) => x.calls.n > 0), ...m.filter((x) => x.calls.n === 0)];
+  }, [allMovers, region]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [moreMovers, setMoreMovers] = useState(false);
+  const bar = (t: Tally, w = "w-full") => (
+    <div dir="ltr" className={`h-1.5 overflow-hidden rounded-full ${w}`} style={{ background: "var(--gauge-track)" }}>
       <div className="h-full rounded-full" style={{ width: `${pct(t)}%`, background: pctColor(t) }} />
     </div>
   );
@@ -787,7 +823,7 @@ function AccuracyCard({ calls, learner, LL }: { calls: Call[]; learner: Learner;
     <div className="rounded-xl border border-border p-3">
       <div className="text-[11px] font-semibold text-muted">{label}</div>
       <div className="tnum text-2xl font-black" style={{ color: t.n ? pctColor(t) : undefined }}>{t.n ? `${pct(t)}%` : "—"}</div>
-      <div className="tnum text-[11px] text-muted">{t.hits}/{t.n}</div>
+      <div className="mb-1 text-[11px] text-muted">{fill(LL(TX.accHits), { h: t.hits, n: t.n })}</div>
       {bar(t)}
     </div>
   );
@@ -797,63 +833,77 @@ function AccuracyCard({ calls, learner, LL }: { calls: Call[]; learner: Learner;
       <span className="shrink-0 font-bold" style={{ color: pctColor(x.tally) }}>{fill(LL(TX.accHits), { h: x.tally.hits, n: x.tally.n })} <span className="font-normal text-muted">· {pct(x.tally)}%</span></span>
     </li>
   );
-  const arrow = (d: "up" | "down") => (d === "up" ? "▲" : "▼");
   // why a call missed: each signal it leaned on, and how often that signal had been right before
   const why = (c: Call) => (c.uses ?? []).map((u) => fill(LL(u.flipped ? TX.missFlip : TX.missOk), {
     s: LL(u.sig === "forecast" ? TX.sigF : TX.sigH), r: Math.round((u.flipped ? 1 - u.rate : u.rate) * 100),
   })).join(" · ");
   // each event in one list only: the best four, then the weakest of the rest
   const best = s.byEvent.slice(0, 4), worst = s.byEvent.slice(4).reverse().slice(0, 4);
+  const regions: [string, L3, string | null][] = [["all", TX.rAll, null], ["us", TX.rUs, "USD"], ["eu", TX.rEu, "EUR"], ["asia", TX.rAsia, "JPY"], ["ca", TX.rCa, "CAD"]];
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center gap-3 px-4 py-3 text-start transition hover:bg-primary-tint">
-        <Target size={18} className="shrink-0 text-muted" />
-        <span className="font-semibold">{LL(TX.acc)}</span>
-        {s.all.n > 0
-          ? <><span className="tnum text-lg font-black" style={{ color: pctColor(s.all) }}>{pct(s.all)}%</span>
-              <span className="text-xs text-muted">{fill(LL(TX.accSub), { h: s.all.hits, n: s.all.n })}</span></>
-          : <span className="text-xs text-muted">{LL(TX.accNone)}</span>}
-        <ChevronDown size={16} className={`ms-auto shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
-      </button>
-      {open && s.all.n > 0 && (
-        <div className="space-y-4 border-t border-border p-4">
-          <div className="grid grid-cols-3 gap-2">{tile(LL(TX.accAll), s.all)}{tile(LL(TX.accStrong), s.strong)}{tile(LL(TX.accWeak), s.weak)}</div>
-          <div className="grid gap-4 md:grid-cols-3">
-            <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accBest)}</p><ul className="space-y-1.5">{best.map(evRow)}</ul></div>
-            {worst.length > 0 && <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accWorst)}</p><ul className="space-y-1.5">{worst.map(evRow)}</ul></div>}
-            <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accCur)}</p>
-              <div className="flex flex-wrap gap-1.5">{s.byCurrency.map((c) => (
-                <span key={c.currency} className="tnum inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs">
-                  <Flag cur={c.currency} /><b>{c.currency}</b><span style={{ color: pctColor(c.tally) }}>{pct(c.tally)}%</span>
-                </span>))}</div>
-            </div>
-          </div>
-          {movers.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-bold text-muted">{LL(TX.bigTitle)}</p>
-              {/* the big releases, always shown, even with few calls -- with why the count is small */}
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-                {movers.map((m) => (
-                  <div key={m.currency + m.tag} className="rounded-xl border border-border p-2.5">
-                    <div className="flex items-center gap-1.5 text-xs"><Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" /></div>
-                    <div className="mt-1.5 text-sm font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>
-                      {m.calls.n ? fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n }) : LL(TX.bigNone)}
-                      {m.calls.n > 0 && <span className="ms-1 font-normal text-muted">· {pct(m.calls)}%</span>}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-muted">
-                      {fill(LL(TX.bigReleases), { n: m.releases })}
-                      {m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}
-                      {m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}
-                    </div>
-                    {m.calls.n > 0 && m.calls.n < 6 && <div className="mt-1 inline-block rounded-full border border-border px-1.5 text-[10px] text-muted">{LL(TX.bigFew)}</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
+    <div className="space-y-3">
+      {/* region filter */}
+      <div role="radiogroup" aria-label={LL(TX.rLabel)} className="flex flex-wrap items-center gap-1.5">
+        {regions.map(([id, label, flag]) => (
+          <button key={id} type="button" role="radio" aria-checked={region === id} onClick={() => pick(id)}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition ${region === id ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>{flag && <Flag cur={flag} />}{LL(label)}</button>
+        ))}
+      </div>
+
+      {/* headline + the three tiles */}
+      <div className="rounded-2xl border border-border bg-surface p-4">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <Target size={18} className="shrink-0 text-muted" />
+          <span className="font-semibold">{LL(TX.acc)}</span>
+          {s.all.n > 0
+            ? <><span className="tnum text-lg font-black" style={{ color: pctColor(s.all) }}>{pct(s.all)}%</span>
+                <span className="text-xs text-muted">{fill(LL(TX.accSub), { h: s.all.hits, n: s.all.n })}</span></>
+            : <span className="text-xs text-muted">{LL(TX.accNone)}</span>}
+        </div>
+        {s.all.n > 0 && <div className="grid grid-cols-3 gap-2">{tile(LL(TX.accAll), s.all)}{tile(LL(TX.accStrong), s.strong)}{tile(LL(TX.accWeak), s.weak)}</div>}
+      </div>
+
+      {/* the big releases: a compact table, 6 rows then "show all" */}
+      {movers.length > 0 && (
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <p className="mb-2 text-sm font-bold">{LL(TX.bigTitle)}</p>
+          <ul className="divide-y divide-border">
+            {(moreMovers ? movers : movers.slice(0, 6)).map((m) => (
+              <li key={m.currency + m.tag} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 text-xs sm:grid-cols-[150px_150px_minmax(0,1fr)_auto] ${m.calls.n ? "" : "opacity-60"}`}>
+                <span className="flex items-center gap-1.5"><Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" /></span>
+                <span className="font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>{m.calls.n ? fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n }) : LL(TX.bigNone)}</span>
+                <span className="hidden items-center gap-2 sm:flex">{m.calls.n > 0 && <>{bar(m.calls, "w-24")}<span className="tnum text-muted">{pct(m.calls)}%</span></>}{m.calls.n > 0 && m.calls.n < 6 && <span className="rounded-full border border-border px-1.5 text-[10px] text-muted">{LL(TX.bigFew)}</span>}</span>
+                <span className="text-end text-[11px] text-muted">{fill(LL(TX.bigReleases), { n: m.releases })}{m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}{m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}</span>
+              </li>
+            ))}
+          </ul>
+          {movers.length > 6 && (
+            <button type="button" onClick={() => setMoreMovers((v) => !v)} className="mt-2 flex items-center gap-1 text-xs font-semibold text-muted hover:text-text">
+              {moreMovers ? LL(TX.hide) : fill(LL(TX.showAll), { n: movers.length })}<ChevronDown size={13} className={moreMovers ? "rotate-180" : ""} />
+            </button>
           )}
+        </div>
+      )}
+
+      {/* the rest, folded */}
+      {s.all.n > 0 && (
+        <>
+          {(best.length > 0 || worst.length > 0) && (
+            <Fold title={`${LL(TX.accBest)} / ${LL(TX.accWorst)}`}>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accBest)}</p><ul className="space-y-1.5">{best.map(evRow)}</ul></div>
+                {worst.length > 0 && <div><p className="mb-2 text-xs font-bold text-muted">{LL(TX.accWorst)}</p><ul className="space-y-1.5">{worst.map(evRow)}</ul></div>}
+              </div>
+            </Fold>
+          )}
+          <Fold title={LL(TX.accCur)}>
+            <div className="flex flex-wrap gap-1.5">{s.byCurrency.map((c) => (
+              <span key={c.currency} className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs">
+                <Flag cur={c.currency} /><b>{c.currency}</b><span style={{ color: pctColor(c.tally) }}>{fill(LL(TX.accHits), { h: c.tally.hits, n: c.tally.n })}</span>
+              </span>))}</div>
+          </Fold>
           {s.misses.length > 0 && (
-            <div>
-              <p className="mb-2 text-xs font-bold text-muted">{LL(TX.accMiss)}</p>
+            <Fold title={LL(TX.accMiss)} extra={<span className="rounded-full border border-border px-1.5 text-[10px] text-muted">{s.misses.length}</span>}>
               <ul className="space-y-1.5">{s.misses.map((c) => (
                 <li key={c.key + c.day} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
                   <XCircle size={13} className="shrink-0 text-[var(--loss)]" />
@@ -861,11 +911,11 @@ function AccuracyCard({ calls, learner, LL }: { calls: Call[]; learner: Learner;
                   <b>{c.currency}</b><span dir="auto">{c.tag ?? c.title}</span>
                   <span className="text-muted">· {why(c)}</span>
                 </li>))}</ul>
-            </div>
+            </Fold>
           )}
-          <p className="text-[11px] text-muted">{LL(TX.accNote)}</p>
-        </div>
+        </>
       )}
+      <p className="text-[11px] text-muted">{LL(TX.accNote)}</p>
     </div>
   );
 }
