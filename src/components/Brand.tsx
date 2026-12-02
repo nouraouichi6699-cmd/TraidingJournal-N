@@ -1,4 +1,6 @@
+import { lazy, Suspense, useState } from "react";
 import { MessageCircle } from "lucide-react";
+const FeedbackPanel = lazy(() => import("./FeedbackPanel")); // the wall loads on first open
 import type { Lang } from "../types";
 
 export default function Brand({ lang }: { lang: Lang }) {
@@ -23,8 +25,10 @@ export default function Brand({ lang }: { lang: Lang }) {
 
 /** Discreet signature + feedback icon, fixed to the bottom-left corner; on phones it closes the page instead, so it
  *  never sits on top of a field. */
-export function Watermark({ feedback }: { feedback: string }) {
+export function Watermark({ feedback, lang = "en", userId, author = "" }: { feedback: string; lang?: Lang; userId?: string; author?: string }) {
+  const [open, setOpen] = useState(false);
   return (
+    <>
     <div className="pointer-events-none fixed bottom-3 left-4 z-10 flex select-none flex-col items-start gap-1 max-sm:static max-sm:w-full max-sm:items-center max-sm:pb-6 max-sm:pt-2" dir="ltr">
       <span
         aria-hidden
@@ -36,6 +40,8 @@ export function Watermark({ feedback }: { feedback: string }) {
       <button
         type="button"
         aria-label={feedback}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
         className="group pointer-events-auto flex items-center gap-2 rounded-lg py-1 text-icon/60 hover:text-icon focus-visible:text-icon"
       >
         <MessageCircle size={16} strokeWidth={1.9} />
@@ -44,5 +50,7 @@ export function Watermark({ feedback }: { feedback: string }) {
         </span>
       </button>
     </div>
+    {open && <Suspense fallback={null}><FeedbackPanel lang={lang} userId={userId} author={author} onClose={() => setOpen(false)} /></Suspense>}
+    </>
   );
 }

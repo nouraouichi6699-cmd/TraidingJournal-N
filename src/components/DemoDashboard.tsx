@@ -118,7 +118,7 @@ export default function DemoDashboard() {
           <DashboardView t={t} lang={lang} accounts={accounts} trades={trades} flows={flows} />
         </main>
       </div>
-      <Watermark feedback={t("feedback")} />
+      <Watermark feedback={t("feedback")} lang={lang} />
     </div>
   );
 }

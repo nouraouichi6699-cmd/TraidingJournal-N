@@ -331,7 +331,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
         </main>
       </div>
       </div>
-      <Watermark feedback={t("feedback")} />
+      <Watermark feedback={t("feedback")} lang={lang} userId={userId} author={profile.name || email.split("@")[0]} />
       {connecting && <ChunkErrorBoundary t={t}><Suspense fallback={null}><ConnectAccountModal t={t} onClose={() => setConnecting(false)} onCreate={add} /></Suspense></ChunkErrorBoundary>}
     </div>
   );
