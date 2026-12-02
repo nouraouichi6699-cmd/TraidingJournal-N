@@ -3,7 +3,7 @@ import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
-  Timer, ChevronDown, History, AlertTriangle,
+  Timer, ChevronDown, History, AlertTriangle, CheckCircle2,
   Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
@@ -142,6 +142,8 @@ const TX = {
   fa: ["Forecast → Actual", "المتوقع ← الفعلي", "Prévu → Réel"],
   lows: ["{n} low-impact events", "{n} أخبار ضعيفة التأثير", "{n} annonces à faible impact"],
   hide: ["Hide", "إخفاء", "Masquer"],
+  upcoming: ["Upcoming", "القادمة", "À venir"],
+  released: ["Released", "صدرت", "Publiées"],
 } satisfies Record<string, L3>;
 const IMP_DOT: Record<Impact, string> = { high: "var(--impact-high)", medium: "var(--impact-medium)", low: "var(--impact-low)", none: "var(--muted)", holiday: "var(--muted)" };
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
@@ -252,6 +254,20 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
     }
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [rows, prefs.tz]);
+  // The list in two parts: what is still to come (soonest first) and what is out (most recent first).
+  const sections = useMemo(() => {
+    const byDay = (list: Ev[], desc: boolean) => {
+      const m = new Map<string, Ev[]>();
+      for (const e of list) { const k = key(shifted(e.time, offsetAt(prefs.tz, e.time))); m.set(k, [...(m.get(k) ?? []), e]); }
+      const days = [...m.entries()].sort(([a], [b]) => (desc ? b.localeCompare(a) : a.localeCompare(b)));
+      return desc ? days.map(([k, l]) => [k, [...l].reverse()] as [string, Ev[]]) : days;
+    };
+    const up = rows.filter((e) => Date.parse(e.time) > now), out = rows.filter((e) => Date.parse(e.time) <= now);
+    return [
+      { id: "up" as const, count: up.length, groups: byDay(up, false) },
+      { id: "out" as const, count: out.length, groups: byDay(out, true) },
+    ];
+  }, [rows, prefs.tz, now]);
 
   const dayLabel = (k: string) =>
     new Intl.DateTimeFormat(lang, { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(k + "T00:00:00Z"));
@@ -449,14 +465,22 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
             </div>
           )}
 
-          {groups.map(([k, list]) => (
+          {sections.map((sec) => sec.groups.length > 0 && (
+            <div key={sec.id}>
+              {/* section header: upcoming / released */}
+              <div className="flex items-center gap-2 border-b border-border px-4 py-2.5 text-xs font-bold uppercase tracking-wider" style={{ background: "color-mix(in srgb, var(--text) 6%, var(--surface))" }}>
+                {sec.id === "up" ? <Timer size={14} className="text-[var(--impact-high)]" /> : <CheckCircle2 size={14} className="text-muted" />}
+                <span className={sec.id === "up" ? "text-text" : "text-muted"}>{LL(sec.id === "up" ? TX.upcoming : TX.released)}</span>
+                <span className="tnum rounded-full bg-bg/60 px-2 py-0.5 text-[10px] text-muted">{sec.count}</span>
+              </div>
+          {sec.groups.map(([k, list]) => (
             <div key={k}>
               <div className="sticky top-0 z-10 border-y border-border bg-bg px-4 py-1.5 text-sm font-bold text-text backdrop-blur">{dayLabel(k)}</div>
               {(() => {
                 const isLow = (e: Ev) => e.impact === "low" && !marketMoverTag(e.title, e.currency); // a mover is never folded away
-                const lows = list.filter(isLow), folded = lows.length > 1 && !lowOpen.has(k);
+                const lows = list.filter(isLow), folded = lows.length > 1 && !lowOpen.has(`${sec.id}:${k}`);
                 const shown = folded ? list.filter((e) => !isLow(e)) : list;
-                const flip = () => setLowOpen((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+                const fk = `${sec.id}:${k}`, flip = () => setLowOpen((s) => { const n = new Set(s); if (n.has(fk)) n.delete(fk); else n.add(fk); return n; });
                 return <>
               {shown.map((e) => {
                 const l = left(e);
@@ -527,6 +551,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
               )}
                 </>;
               })()}
+            </div>
+          ))}
             </div>
           ))}
         </div>
