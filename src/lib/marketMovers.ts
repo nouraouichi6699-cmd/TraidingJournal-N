@@ -24,8 +24,13 @@ const MOVERS: Mover[] = [
   { tag: "SNB", match: /snb policy rate|snb monetary policy/i, currency: "CHF" },
 ];
 
+/** A regional figure that shares a big release's name but is not the one the market trades on: one euro member's
+ *  release ("German Prelim CPI m/m", "Spanish GDP q/q"), Tokyo's CPI, or one of the BoJ's own CPI measures. */
+const REGIONAL = /\b(german|french|italian|spanish|tokyo)\b|\bboj\b.*\bcpi\b/i;
+
 /** The short name of a market-moving release ("NFP", "Core CPI", "FOMC", "ECB"...), or null for an ordinary event. */
 export function marketMoverTag(title: string, currency: string): string | null {
+  if (REGIONAL.test(title)) return null;
   const k = keyEventKind(title);
   if (k) return (k === "CPI" || k === "PPI") && /\bcore\b/i.test(title) ? `Core ${k}` : k === "FOMC" && /minutes/i.test(title) ? "FOMC Minutes" : k;
   for (const m of MOVERS) {

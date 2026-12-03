@@ -27,4 +27,16 @@ is("Official Cash Rate", "NZD", "RBNZ");
 is("SNB Policy Rate", "CHF", "SNB");
 is("Housing Starts y/y", "JPY", null);
 is("Prelim Industrial Production m/m", "JPY", null);
+// regional figures: no big-release tag (the euro-area / national one keeps it)
+is("German Prelim CPI m/m", "EUR", null);
+is("French Flash Services PMI", "EUR", null);
+is("Spanish GDP q/q", "EUR", null);
+is("Italian Retail Sales m/m", "EUR", null);
+is("CPI Flash Estimate y/y", "EUR", "CPI");
+is("CPI y/y", "EUR", "CPI");
+is("Tokyo Core CPI y/y", "JPY", null);
+is("BoJ Trimmed Mean Core CPI y/y", "JPY", null);
+is("BOJ Core CPI y/y", "JPY", null);
+is("Core CPI y/y", "JPY", "Core CPI");
+is("BOJ Policy Rate", "JPY", "BoJ");
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
