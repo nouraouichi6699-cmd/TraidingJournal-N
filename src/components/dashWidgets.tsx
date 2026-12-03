@@ -35,6 +35,16 @@ export interface Def { id: string; icon: ReactNode; name: L; info: L; min: { w: 
 const tone = (n: number) => (n > 0 ? GREEN : n < 0 ? RED : "var(--text)");
 /** Summary money (whole units); pass cents=true for trade-level rows. */
 export const money = (c: Ctx, n: number, sign = true, cents = false) => (c.hide ? "••••" : fmtMoney(n, { sign, cents, currency: c.cur }));
+/** A day as people read it ("Nov 18, 2026" / "18 نوفمبر 2026"), Latin digits. */
+const dayLabel = (d: string, lang: string) => new Date(d + "T00:00:00Z").toLocaleDateString(lang === "ar" ? "ar-u-nu-latn" : lang === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A hover tooltip that glides to the pointer (transform only, so the browser never re-lays the chart out). */
+function ChartTip({ x, w, width = 120, children }: { x: number; w: number; width?: number; children: ReactNode }) {
+  const left = Math.min(Math.max(x - width / 2, 0), Math.max(0, w - width));
+  return (
+    <div className="tnum pointer-events-none absolute left-0 top-1 rounded-md border border-border bg-bg px-2 py-1 text-[11px] shadow will-change-transform"
+      style={{ width, transform: `translate3d(${left}px,0,0)`, transition: "transform 90ms ease-out" }}>{children}</div>
+  );
+}
 const compact = (n: number) => { const a = Math.abs(n); return (n < 0 ? "-" : "") + (a >= 1000 ? (a / 1000).toFixed(a >= 10000 ? 0 : 1) + "k" : a.toFixed(0)); };
 
 export function useSize<T extends HTMLElement>() {
@@ -149,7 +159,7 @@ function CumW({ c }: { c: Ctx }) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0" onPointerLeave={() => setHv(null)} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHv(Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left - padL) / (w - padL - padR)) * (pts.length - 1))))); }}>
+        <svg width={w} height={h} className="absolute inset-0" onPointerLeave={() => setHv(null)} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left - padL) / (w - padL - padR)) * (pts.length - 1)))); setHv((o) => (o === i ? o : i)); }}>
           <defs><linearGradient id="cumg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={col} stopOpacity=".35" /><stop offset="1" stopColor={col} stopOpacity="0" /></linearGradient></defs>
           {ticks.map((t, i) => <g key={i}><line x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} stroke="color-mix(in srgb,var(--text) 9%,transparent)" strokeDasharray="3 4" /><text x={padL - 6} y={Y(t) + 3} textAnchor="end" fontSize="10" fill="var(--muted)" className="tnum">{compact(t)}</text></g>)}
           {mn < 0 && mx > 0 && <line x1={padL} x2={w - padR} y1={Y(0)} y2={Y(0)} stroke="color-mix(in srgb,var(--text) 25%,transparent)" />}
@@ -157,10 +167,10 @@ function CumW({ c }: { c: Ctx }) {
           <path d={line} fill="none" stroke={col} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
           <text x={padL} y={h - 4} fontSize="10" fill="var(--muted)">{pts[0].d.slice(5)}</text>
           <text x={w - padR} y={h - 4} textAnchor="end" fontSize="10" fill="var(--muted)">{pts[pts.length - 1].d.slice(5)}</text>
-          {sel && hv != null && <g><line x1={X(hv)} x2={X(hv)} y1={padT} y2={h - padB} stroke="var(--primary)" strokeOpacity=".6" /><circle cx={X(hv)} cy={Y(sel.v)} r="4" fill={col} stroke="var(--bg)" strokeWidth="2" /></g>}
+          {sel && hv != null && <g style={{ transform: `translate(${X(hv)}px,0)`, transition: "transform 90ms ease-out" }}><line x1={0} x2={0} y1={padT} y2={h - padB} stroke="var(--primary)" strokeOpacity=".6" /><circle cx={0} cy={Y(sel.v)} r="4" fill={col} stroke="var(--bg)" strokeWidth="2" style={{ transition: "cy 90ms ease-out" }} /></g>}
         </svg>
       )}
-      {sel && hv != null && <div className="tnum pointer-events-none absolute top-1 rounded-md border border-border bg-bg px-2 py-1 text-[11px] shadow" style={{ left: Math.min(Math.max(X(hv) - 40, 0), w - 90) }}><div className="text-muted">{sel.d}</div><div className="font-semibold" style={{ color: tone(sel.v) }}>{money(c, sel.v, false)}</div></div>}
+      {sel && hv != null && <ChartTip x={X(hv)} w={w}><div className="text-muted">{dayLabel(sel.d, c.lang)}</div><div className="font-semibold" style={{ color: tone(sel.v) }}>{money(c, sel.v, false)}</div></ChartTip>}
     </div>
   );
 }
@@ -178,17 +188,29 @@ function DailyW({ c }: { c: Ctx }) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0" onPointerLeave={() => setHv(null)}>
+        <svg width={w} height={h} className="absolute inset-0 touch-pan-y" onPointerLeave={() => setHv(null)}
+          onPointerMove={(e) => {
+            // the whole column under the pointer is the day: no gaps between bars, tiny bars as easy to reach as big ones
+            const r = e.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(days.length - 1, Math.floor((e.clientX - r.left - padL) / slot)));
+            setHv((o) => (o === i ? o : i));
+          }}>
           {[mn, 0, mx].filter((v, i, a) => a.indexOf(v) === i).map((t, i) => <g key={i}><line x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} stroke={t === 0 ? "color-mix(in srgb,var(--text) 25%,transparent)" : "color-mix(in srgb,var(--text) 9%,transparent)"} strokeDasharray={t === 0 ? undefined : "3 4"} /><text x={padL - 6} y={Y(t) + 3} textAnchor="end" fontSize="10" fill="var(--muted)" className="tnum">{compact(t)}</text></g>)}
+          {/* the hovered day's column: a soft band that glides with the pointer */}
+          {hv != null && <rect x={0} y={padT} width={slot} height={h - padT - padB} rx={4} fill="color-mix(in srgb,var(--text) 7%,transparent)" style={{ transform: `translate(${padL + hv * slot}px,0)`, transition: "transform 90ms ease-out" }} />}
           {days.map((d, i) => {
             const x = padL + i * slot + (slot - bw) / 2, y0 = Y(0), y1 = Y(d.pnl);
-            return <rect key={d.d} x={x} y={Math.min(y0, y1)} width={bw} height={Math.max(1.5, Math.abs(y1 - y0))} rx={Math.min(3, bw / 2)} fill={d.pnl >= 0 ? GREEN : RED} opacity={hv == null || hv === i ? 0.95 : 0.4} onPointerEnter={() => setHv(i)} />;
+            return <rect key={d.d} x={x} y={Math.min(y0, y1)} width={bw} height={Math.max(1.5, Math.abs(y1 - y0))} rx={Math.min(3, bw / 2)} fill={d.pnl >= 0 ? GREEN : RED} opacity={hv == null || hv === i ? 0.95 : 0.4} style={{ transition: "opacity 120ms ease-out" }} />;
           })}
           <text x={padL} y={h - 4} fontSize="10" fill="var(--muted)">{days[0].d.slice(5)}</text>
           <text x={w - padR} y={h - 4} textAnchor="end" fontSize="10" fill="var(--muted)">{days[days.length - 1].d.slice(5)}</text>
         </svg>
       )}
-      {hv != null && days[hv] && <div className="tnum pointer-events-none absolute top-1 rounded-md border border-border bg-bg px-2 py-1 text-[11px] shadow" style={{ left: Math.min(Math.max(padL + hv * slot - 30, 0), w - 90) }}><div className="text-muted">{days[hv].d} · {days[hv].n}</div><div className="font-semibold" style={{ color: tone(days[hv].pnl) }}>{money(c, days[hv].pnl, false)}</div></div>}
+      {hv != null && days[hv] && (
+        <ChartTip x={padL + hv * slot + slot / 2} w={w} width={170}>
+          <div className="text-muted">{dayLabel(days[hv].d, c.lang)} · {(() => { const n = days[hv].n; return TR(`${n} trade${n === 1 ? "" : "s"}`, `${n} ${n >= 2 && n <= 10 ? "صفقات" : "صفقة"}`, `${n} trade${n === 1 ? "" : "s"}`)[c.lang]; })()}</div>
+          <div className="font-semibold" style={{ color: tone(days[hv].pnl) }}>{money(c, days[hv].pnl, false)}</div>
+        </ChartTip>
+      )}
     </div>
   );
 }
