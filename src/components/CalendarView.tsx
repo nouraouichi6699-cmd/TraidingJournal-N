@@ -36,21 +36,25 @@ import { marketMoverTag } from "../lib/marketMovers";
 import { eventReaction, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
 import { amIFeedbackAdmin } from "../lib/feedback";
 import LeanImport from "./LeanImport";
+import { learnerFrom, loadSnapshot, type LeanSnapshot } from "../lib/leanSnapshot";
 import { learnAdaptive, leanFor, moverReport, summarize, type Call, type Learner, type SignalUse, type Tally } from "../lib/leanAccuracy";
 
 type Past = { time: string; title: string; currency: string; actual: string | null; forecast: string | null };
-/** Every currency's past high / medium releases over two years, with previous values: what the accuracy replay
- *  needs. Paged (Supabase answers 1000 rows at most), fetched once per visit. */
+/** Every currency's past high / medium releases with previous values, since `from` (two years back when there is no
+ *  saved snapshot; otherwise just after the snapshot): what the accuracy replay needs. Paged (Supabase answers 1000
+ *  rows at most), fetched once per visit. */
 type PastFull = Past & { previous: string | null };
-let allPastCache: Promise<PastFull[]> | null = null;
-function allPast(): Promise<PastFull[]> {
-  if (!allPastCache) {
-    const from = new Date(Date.now() - 730 * 864e5).toISOString(), to = new Date().toISOString();
+let allPastCache: Promise<PastFull[]> | null = null, allPastFrom = "";
+function allPast(after?: string): Promise<PastFull[]> {
+  const from = after ?? new Date(Date.now() - 730 * 864e5).toISOString();
+  if (!allPastCache || allPastFrom !== from) {
+    allPastFrom = from;
+    const to = new Date().toISOString();
     const pageAll = async (table: string) => {
       const out: PastFull[] = [];
       for (let i = 0; i < 8000; i += 1000) {
         const { data, error } = await supabase.from(table).select("time,title,currency,actual,forecast,previous").in("impact", ["high", "medium"])
-          .gte("time", from).lte("time", to).order("time").range(i, i + 999);
+          [after ? "gt" : "gte"]("time", from).lte("time", to).order("time").range(i, i + 999);
         if (error || !data?.length) break;
         out.push(...(data as PastFull[]));
         if (data.length < 1000) break;
@@ -189,6 +193,7 @@ const TX = {
   accWorst: ["Where we are weak", "أين نحن ضعفاء", "Nos points faibles"],
   accCur: ["By currency", "حسب العملة", "Par devise"],
   accMiss: ["Latest misses, and why", "آخر الأخطاء ولماذا", "Dernières erreurs, et pourquoi"],
+  accNote5: ["Replayed on every saved release since {d} (MT5's economic calendar), plus the ones since: the lean is worked out with only what was known before each release, then checked against the surprise (actual better or worse than forecast). It scores the direction of the surprise, not the price move.", "أُعيد حسابها على كل الأخبار المحفوظة منذ {d} (التقويم الاقتصادي في MT5) و ما جاء بعدها: يُحسب الترجيح بما كان معروفاً قبل كل خبر فقط، ثم يُقارن بالمفاجأة (الفعلي أفضل أو أسوأ من المتوقع). تقيس جهة المفاجأة، لا حركة السعر.", "Rejoué sur toutes les annonces enregistrées depuis le {d} (calendrier économique de MT5) et les suivantes : le penchant est calculé avec ce qui était connu avant chaque annonce, puis comparé à la surprise (réel meilleur ou pire que prévu). Mesure le sens de la surprise, pas le mouvement du prix."],
   accNote: ["Replayed on two years of saved releases: the lean is worked out with only what was known before each release, then checked against the surprise (actual better or worse than forecast). It scores the direction of the surprise, not the price move.", "أُعيد حسابها على أحداث محفوظة لعامين: يُحسب الترجيح بما كان معروفاً قبل كل خبر فقط، ثم يُقارن بالمفاجأة (الفعلي أفضل أو أسوأ من المتوقع). تقيس جهة المفاجأة، لا حركة السعر.", "Rejoué sur deux ans d'annonces : le penchant est calculé avec ce qui était connu avant chaque annonce, puis comparé à la surprise (réel meilleur ou pire que prévu). Mesure le sens de la surprise, pas le mouvement du prix."],
   accNone: ["Not enough past releases with figures yet.", "لا توجد أخبار سابقة كافية بالأرقام بعد.", "Pas encore assez d'annonces passées avec chiffres."],
   missOk: ["{s} had been right {r}% of the time; this time it missed", "{s} كانت صحيحة {r}% من المرات، هذه المرة أخطأت", "{s} avait raison {r} % du temps ; cette fois non"],
@@ -324,14 +329,20 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const records = useMemo(() => eventRecords(trades, [...allEventsByDay.values()].flatMap((d) => d.events), newsWindowMin), [trades, allEventsByDay, newsWindowMin]);
   const traded = useMemo(() => [...new Set(trades.map((x) => x.symbol))], [trades]);
   // our lean, replayed on past releases: scored per release (the row's check / cross) and in the accuracy card
+  // The saved 5-year snapshot (the admin's import) when there is one, plus the releases saved since; otherwise two
+  // years of saved releases. Loaded a moment after the page so the calendar itself shows at once.
   const [pastAll, setPastAll] = useState<PastFull[]>([]);
-  // loaded a moment after the page so the calendar itself shows at once
+  const [snap, setSnap] = useState<LeanSnapshot | null>(null);
   useEffect(() => {
     let live = true;
-    const id = window.setTimeout(() => void allPast().then((r) => live && setPastAll(r)), 700);
+    const id = window.setTimeout(() => void loadSnapshot().then((s) => allPast(s?.to ?? undefined).then((r) => { if (live) { setSnap(s); setPastAll(r); } })), 700);
     return () => { live = false; window.clearTimeout(id); };
   }, []);
-  const learner = useMemo(() => learnAdaptive(pastAll, num), [pastAll]);
+  const learner = useMemo(() => {
+    if (!snap?.to) return learnAdaptive(pastAll, num);
+    const to = snap.to;
+    return learnAdaptive(pastAll.filter((r) => r.time > to), num, learnerFrom(snap));
+  }, [pastAll, snap]);
   const calls = learner.calls;
   const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of calls) m.set(`${c.key}|${c.day}`, c); return m; }, [calls]);
   const recOf = (e: Ev): EventRecord | undefined => records.get(eventKey(e.currency, e.title));
@@ -569,8 +580,8 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
 
       {accOpen && createPortal(<AccuracyPanel LL={LL} onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}
         tools={admin ? <button type="button" onClick={() => setImpOpen((o) => !o)} aria-pressed={impOpen} aria-label={LL(TX.imp)} title={LL(TX.imp)} className="icon-btn !h-8 !w-8"><FileUp size={15} /></button> : null}>
-        {impOpen && <LeanImport lang={lang} num={num} onClose={() => setImpOpen(false)} />}
-        <AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
+        {impOpen && <LeanImport lang={lang} num={num} onClose={() => setImpOpen(false)} onSaved={() => void loadSnapshot().then((s) => s && allPast(s.to ?? undefined).then((r) => { setSnap(s); setPastAll(r); }))} />}
+        <AccuracyCard calls={calls} learner={learner} LL={LL} since={snap?.from?.slice(0, 10) ?? null} /></AccuracyPanel>, document.body)}
 
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
@@ -856,7 +867,7 @@ function Fold({ title, extra, open: initial, children }: { title: string; extra?
 
 /** "How accurate is our lean" (its own tab beside Holidays): a region filter, the overall numbers, the big releases as a
  *  compact table, and folding blocks for the rest. */
-function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner: Learner; LL: (x: L3) => string }) {
+function AccuracyCard({ calls: allCalls, learner, LL, since }: { calls: Call[]; learner: Learner; LL: (x: L3) => string; since?: string | null }) {
   const [region, setRegion] = useState<string>(() => { try { return localStorage.getItem(REGION_KEY) ?? "all"; } catch { return "all"; } });
   const pick = (r: string) => { setRegion(r); try { localStorage.setItem(REGION_KEY, r); } catch { /* not kept */ } };
   const inRegion = (cur: string) => !REGION_CUR[region] || REGION_CUR[region]!.includes(cur.toUpperCase());
@@ -983,7 +994,7 @@ function AccuracyCard({ calls: allCalls, learner, LL }: { calls: Call[]; learner
             ))}
           </ul>)}
 
-      <p className="text-[11px] text-muted">{LL(TX.accNote)}</p>
+      <p className="text-[11px] text-muted">{since ? fill(LL(TX.accNote5), { d: since }) : LL(TX.accNote)}</p>
     </div>
   );
 }

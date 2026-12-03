@@ -41,7 +41,7 @@ const iso = (s: string) => `\u2066${s}\u2069`;
 
 type Step = { s: "pick" } | { s: "busy" } | { s: "preview"; snap: LeanSnapshot; skipped: number } | { s: "saved"; at: string } | { s: "error"; msg: L3 };
 
-export default function LeanImport({ lang, num, onClose }: { lang: string; num: (s: string) => number; onClose: () => void }) {
+export default function LeanImport({ lang, num, onClose, onSaved }: { lang: string; num: (s: string) => number; onClose: () => void; onSaved?: () => void }) {
   const LL = (x: L3) => x[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
   const [step, setStep] = useState<Step>({ s: "pick" });
   const [head, setHead] = useState<SnapshotHead | null | undefined>(undefined);
@@ -70,6 +70,7 @@ export default function LeanImport({ lang, num, onClose }: { lang: string; num: 
     const at = new Date().toISOString();
     setHead({ releases: snap.releases, from: snap.from, to: snap.to, updatedAt: at, summary: snap.summary });
     setStep({ s: "saved", at });
+    onSaved?.();
   };
 
   // one headline figure: before (saved) → after (this file)

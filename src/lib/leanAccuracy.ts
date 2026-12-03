@@ -88,8 +88,10 @@ export interface LearnedLean { dir: Dir | null; strength: "strong" | "weak" | nu
 export interface Learner {
   calls: Call[];
   ownF: Map<string, Rec>; ownH: Map<string, Rec>; allF: Rec; allH: Rec;
-  /** every saved release per event key, oldest first */
+  /** every saved release per event key, oldest first (from a snapshot: only its last usable ones, then the new ones) */
   seen: Map<string, PastRelease[]>;
+  /** set when the learner continues a saved snapshot: up to when it covers, and its big-release counts */
+  base?: { to: string; movers: MoverReport[] };
 }
 
 const flip = (d: Dir): Dir => (d === "up" ? "down" : "up");
@@ -120,15 +122,19 @@ function decide(key: string, title: string, forecast: string, previous: string, 
   return { lean, sF, sH };
 }
 
-/** Replays every saved release in time order: scores each call, and learns how each signal does. */
-export function learnAdaptive(rows: PastRelease[], num: Num): Learner {
+/** Replays every saved release in time order: scores each call, and learns how each signal does. Given `start` (a saved
+ *  snapshot's learner), it carries on from there with the releases after it. */
+export function learnAdaptive(rows: PastRelease[], num: Num, start?: Learner): Learner {
   const byRelease = new Map<string, PastRelease>();
   for (const r of rows) {
     const id = `${eventKey(r.currency, r.title)}|${r.time.slice(0, 10)}`;
     const had = byRelease.get(id);
     if (!had || (!had.actual && r.actual)) byRelease.set(id, r);
   }
-  const L: Learner = { calls: [], ownF: new Map(), ownH: new Map(), allF: { hits: 0, n: 0 }, allH: { hits: 0, n: 0 }, seen: new Map() };
+  const L: Learner = start
+    ? { calls: [...start.calls], ownF: new Map(start.ownF), ownH: new Map(start.ownH), allF: { ...start.allF }, allH: { ...start.allH },
+        seen: new Map([...start.seen].map(([k, v]) => [k, [...v]])), base: start.base }
+    : { calls: [], ownF: new Map(), ownH: new Map(), allF: { hits: 0, n: 0 }, allH: { hits: 0, n: 0 }, seen: new Map() };
   for (const r of [...byRelease.values()].sort((a, b) => a.time.localeCompare(b.time))) {
     const key = eventKey(r.currency, r.title), before = L.seen.get(key) ?? [];
     const a = num(r.actual ?? ""), f = num(r.forecast ?? "");
@@ -167,8 +173,11 @@ export interface MoverReport { tag: string; currency: string; releases: number; 
 const MOVER_ORDER = ["NFP", "CPI", "Core CPI", "PPI", "Core PPI", "FOMC", "PCE", "Core PCE", "GDP", "Retail", "Unemployment", "Claims", "ISM", "JOLTS", "ADP", "ECB", "BoE", "BoJ", "BoC", "RBA", "RBNZ", "SNB"];
 export function moverReport(L: Learner, num: Num): MoverReport[] {
   const out = new Map<string, MoverReport>();
+  // from a snapshot: its counts, then only the releases after it (its own recent ones are already counted)
+  for (const m of L.base?.movers ?? []) out.set(`${m.currency}|${m.tag}`, { ...m, calls: { hits: 0, n: 0 } });
   for (const list of L.seen.values()) {
     for (const r of list) {
+      if (L.base && r.time <= L.base.to) continue;
       const tag = marketMoverTag(r.title, r.currency);
       if (!tag) continue;
       const id = `${r.currency.toUpperCase()}|${tag}`;

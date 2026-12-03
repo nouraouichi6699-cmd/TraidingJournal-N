@@ -85,7 +85,7 @@ export function learnerFrom(s: LeanSnapshot): Learner {
     const [key, currency, title] = s.keys[i];
     (seen.get(key) ?? seen.set(key, []).get(key)!).push({ time, title, currency, actual, forecast, previous });
   }
-  return { calls, ownF: recs(s.ownF), ownH: recs(s.ownH), allF: { ...s.allF }, allH: { ...s.allH }, seen };
+  return { calls, ownF: recs(s.ownF), ownH: recs(s.ownH), allF: { ...s.allF }, allH: { ...s.allH }, seen, base: s.to ? { to: s.to, movers: s.movers } : undefined };
 }
 
 // ---------- the shared row ----------
@@ -99,11 +99,36 @@ export async function loadSnapshotHead(): Promise<SnapshotHead | null> {
   return { releases: d.releases, from: d.from_time, to: d.to_time, updatedAt: d.updated_at, summary: d.summary };
 }
 
+const CACHE = "mizan-lean-snapshot";
+let memo: Promise<LeanSnapshot | null> | null = null;
+/** The whole saved snapshot (null when none): kept in this browser and fetched again only when the admin replaced it. */
+export function loadSnapshot(): Promise<LeanSnapshot | null> {
+  if (!memo) {
+    memo = (async () => {
+      const { data: h, error } = await supabase.from("lean_snapshot").select("updated_at").eq("id", 1).maybeSingle();
+      if (error) return null;
+      if (!h) { try { localStorage.removeItem(CACHE); } catch { /* none */ } return null; }
+      const stamp = (h as { updated_at: string }).updated_at;
+      try {
+        const c = JSON.parse(localStorage.getItem(CACHE) ?? "null") as { at: string; snap: LeanSnapshot } | null;
+        if (c && c.at === stamp && c.snap?.v === 1) return c.snap;
+      } catch { /* fetch it */ }
+      const { data, error: e2 } = await supabase.from("lean_snapshot").select("data").eq("id", 1).maybeSingle();
+      const snap = !e2 && data ? (data as { data: LeanSnapshot }).data : null;
+      if (snap?.v !== 1) return null;
+      try { localStorage.setItem(CACHE, JSON.stringify({ at: stamp, snap })); } catch { /* too big for this browser: fetched each visit */ }
+      return snap;
+    })().catch(() => null);
+  }
+  return memo;
+}
+
 /** Saves (replaces) the shared snapshot. Admins only (row-level security). */
 export async function saveSnapshot(s: LeanSnapshot): Promise<boolean> {
   const { data: u } = await supabase.auth.getUser();
   const { error } = await supabase.from("lean_snapshot").upsert({
     id: 1, data: s, releases: s.releases, from_time: s.from, to_time: s.to, updated_at: new Date().toISOString(), updated_by: u.user?.id ?? null,
   });
+  if (!error) memo = null; // read the new one next time
   return !error;
 }

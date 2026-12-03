@@ -1,5 +1,5 @@
 // Run: npx tsx src/lib/leanSnapshot.test.ts
-import { learnAdaptive, leanFor, summarize } from "./leanAccuracy";
+import { learnAdaptive, leanFor, moverReport, summarize } from "./leanAccuracy";
 import { buildSnapshot, learnerFrom } from "./leanSnapshot";
 let pass = 0, fail = 0;
 const eq = (name: string, got: unknown, want: unknown) => { const ok = JSON.stringify(got) === JSON.stringify(want); ok ? pass++ : fail++; console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : `  got ${JSON.stringify(got)} want ${JSON.stringify(want)}`}`); };
@@ -26,5 +26,14 @@ eq("same lean for a release to come", leanFor(back, next, num).dir, leanFor(L, n
 eq("range", [s.from, s.to, s.releases], [rows[0].time, "2025-12-05T13:30:00.000Z", rows.length]);
 eq("misses keep their reasons", back.calls.filter((c) => !c.hit).slice(0, 3).every((c) => (c.uses?.length ?? 0) > 0), true);
 eq("NFP tag kept", s.movers.some((m) => m.tag === "NFP"), true);
+
+// carrying on from a snapshot: the same as replaying everything at once
+const cut = "2025-06-15T00:00:00.000Z";
+const head = rows.filter((r) => r.time < cut), tail = rows.filter((r) => r.time >= cut);
+const cont = learnAdaptive(tail, num, learnerFrom(buildSnapshot(head, num)));
+eq("continued: same calls", cont.calls.map((c) => [c.key, c.day, c.dir, c.hit]), L.calls.map((c) => [c.key, c.day, c.dir, c.hit]));
+eq("continued: same lean ahead", leanFor(cont, next, num), leanFor(L, next, num));
+const mv = (x: typeof L) => moverReport(x, num).map((m) => [m.currency, m.tag, m.releases, m.inLine, m.noData, m.calls]);
+eq("continued: same big-release report", mv(cont), mv(L));
 
 console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
