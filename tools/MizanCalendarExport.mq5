@@ -3,12 +3,15 @@
 //| One-time export of MT5's built-in economic calendar to a CSV     |
 //| file, for Mizan's admin import (the lean's 5-year history).      |
 //|                                                                  |
+//| Columns: time (UTC), currency, country (EU, DE, JP...), title,  |
+//| impact, actual, forecast, previous.                              |
+//|                                                                  |
 //| Read-only script: it never trades and never sends anything over  |
 //| the network. Run it once on any chart; the file lands in         |
 //| <Data folder>\MQL5\Files\ (File > Open Data Folder).             |
 //+------------------------------------------------------------------+
 #property copyright "Mizan"
-#property version   "1.00"
+#property version   "1.10"
 #property script_show_inputs
 
 input int    InpYears  = 5;                          // Years of history to export
@@ -59,7 +62,7 @@ void OnStart()
       Alert("Mizan export: cannot create ", InpFile, " (error ", GetLastError(), ")");
       return;
      }
-   FileWriteString(fh, "time,currency,title,impact,actual,forecast,previous\n");
+   FileWriteString(fh, "time,currency,country,title,impact,actual,forecast,previous\n");
 
    long offset = (long)TimeTradeServer() - (long)TimeGMT();
    datetime now = TimeTradeServer();
@@ -89,7 +92,10 @@ void OnStart()
                imp = "medium";
             else
                continue;
-            FileWriteString(fh, IsoUtc(values[i].time, offset) + "," + CUR[c] + "," + Q(ev.name) + "," + imp + ","
+            // the country that publishes it (EU, DE, FR, JP...): several euro countries share EUR and the same title
+            MqlCalendarCountry country;
+            string cc = CalendarCountryById(ev.country_id, country) ? country.code : "";
+            FileWriteString(fh, IsoUtc(values[i].time, offset) + "," + CUR[c] + "," + cc + "," + Q(ev.name) + "," + imp + ","
                             + Q(CalValue(values[i].actual_value, ev.digits, ev.unit, ev.multiplier)) + ","
                             + Q(CalValue(values[i].forecast_value, ev.digits, ev.unit, ev.multiplier)) + ","
                             + Q(CalValue(values[i].prev_value, ev.digits, ev.unit, ev.multiplier)) + "\n");
