@@ -303,7 +303,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const load = async () => {
     setBusy(true);
     setErr(false);
-    const { data, error } = await supabase.functions.invoke("NEWS", { body: { type: "calendar" } });
+    const { data, error } = await supabase.functions.invoke("news", { body: { type: "calendar" } });
     const live = !error && Array.isArray(data?.events) ? (data.events as Ev[]) : [];
     // The live feed failed or came back empty: show the events saved in the database instead.
     const fallback = live.length ? null : await loadSavedCalendar().catch(() => [] as Ev[]);

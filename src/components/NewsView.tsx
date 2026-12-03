@@ -127,7 +127,7 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
   const load = async () => {
     setBusy(true);
     setErr(false);
-    const { data, error } = await supabase.functions.invoke("NEWS");
+    const { data, error } = await supabase.functions.invoke("news");
     setBusy(false);
     if (error || !data?.items) return setErr(true);
     setData(data as Payload);

@@ -28,7 +28,7 @@ export function useNewsCount(): number {
     let live = true;
     const load = async () => {
       if (document.hidden) return;
-      const { data, error } = await supabase.functions.invoke("NEWS");
+      const { data, error } = await supabase.functions.invoke("news");
       if (!live || error || !data?.items) return;
       const ds = (data.items as { date: string }[]).map((i) => Date.parse(i.date)).filter((d) => d > 0);
       setDates(ds);

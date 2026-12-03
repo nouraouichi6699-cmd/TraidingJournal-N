@@ -48,8 +48,8 @@ export function useInterests(extra: Omit<Notice, "unread">[] = []) {
 
   const fetchAll = useCallback(async () => {
     const [a, b] = await Promise.all([
-      supabase.functions.invoke("NEWS").catch(() => ({ data: null })),
-      supabase.functions.invoke("NEWS", { body: { type: "calendar" } }).catch(() => ({ data: null })),
+      supabase.functions.invoke("news").catch(() => ({ data: null })),
+      supabase.functions.invoke("news", { body: { type: "calendar" } }).catch(() => ({ data: null })),
     ]);
     if (Array.isArray(a.data?.items)) setNews(a.data.items);
     if (Array.isArray(b.data?.events)) setEvents(b.data.events);
