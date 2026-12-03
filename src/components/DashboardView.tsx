@@ -266,6 +266,8 @@ export default function DashboardView({ lang, tools, accounts: accountsIn, trade
                       <Info size={13} className="peer cursor-help opacity-70 hover:opacity-100" />
                       <span className="pointer-events-none absolute start-0 top-5 z-30 hidden w-56 rounded-lg border border-border bg-bg p-2 text-[11px] font-normal leading-snug shadow-xl peer-hover:block">{L(d.info)}</span>
                     </span>
+                    {/* a chart's hover readout lands here, in the title row, so it never covers the chart */}
+                    <span id={`wtip-${d.id}`} className="ms-auto flex min-w-0 justify-end" />
                   </div>
                   <div className="min-h-0 flex-1 overflow-hidden" style={{ containerType: "size" }}><div className="h-full w-full">{d.render(c)}</div></div>
                   {can && (

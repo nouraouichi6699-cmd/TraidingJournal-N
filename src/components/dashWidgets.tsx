@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, DollarSign, Percent, Scale, CalendarDays, Hash, Trophy, Layers, Repeat, Target, LineChart, BarChart3, ListOrdered, CalendarRange, Info, PieChart, Grid3x3, Flame } from "lucide-react";
 import SymbolsWidget from "./SymbolsWidget";
 import YearlyWidget from "./YearlyWidget";
@@ -37,6 +38,14 @@ const tone = (n: number) => (n > 0 ? GREEN : n < 0 ? RED : "var(--text)");
 export const money = (c: Ctx, n: number, sign = true, cents = false) => (c.hide ? "••••" : fmtMoney(n, { sign, cents, currency: c.cur }));
 /** A day as people read it ("Nov 18, 2026" / "18 نوفمبر 2026"), Latin digits. */
 const dayLabel = (d: string, lang: string) => new Date(d + "T00:00:00Z").toLocaleDateString(lang === "ar" ? "ar-u-nu-latn" : lang === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+/** A chart's hover readout, shown in its card's title row (DashboardView's `wtip-<id>` slot) so it never covers the
+ *  chart; where there is no such row it falls back to a tooltip over the chart. */
+function Readout({ slot, x, w, children }: { slot: string; x: number; w: number; children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => { setEl(document.getElementById(`wtip-${slot}`)); }, [slot]);
+  if (!el) return <ChartTip x={x} w={w} width={170}>{children}</ChartTip>;
+  return createPortal(<span className="tnum flex min-w-0 items-center gap-2 truncate text-[11px] font-normal">{children}</span>, el);
+}
 /** A hover tooltip that glides to the pointer (transform only, so the browser never re-lays the chart out). */
 function ChartTip({ x, w, width = 120, children }: { x: number; w: number; width?: number; children: ReactNode }) {
   const left = Math.min(Math.max(x - width / 2, 0), Math.max(0, w - width));
@@ -170,7 +179,7 @@ function CumW({ c }: { c: Ctx }) {
           {sel && hv != null && <g style={{ transform: `translate(${X(hv)}px,0)`, transition: "transform 90ms ease-out" }}><line x1={0} x2={0} y1={padT} y2={h - padB} stroke="var(--primary)" strokeOpacity=".6" /><circle cx={0} cy={Y(sel.v)} r="4" fill={col} stroke="var(--bg)" strokeWidth="2" style={{ transition: "cy 90ms ease-out" }} /></g>}
         </svg>
       )}
-      {sel && hv != null && <ChartTip x={X(hv)} w={w}><div className="text-muted">{dayLabel(sel.d, c.lang)}</div><div className="font-semibold" style={{ color: tone(sel.v) }}>{money(c, sel.v, false)}</div></ChartTip>}
+      {sel && hv != null && <Readout slot="cum" x={X(hv)} w={w}><span className="text-muted">{dayLabel(sel.d, c.lang)}</span><span className="font-semibold" style={{ color: tone(sel.v) }}>{money(c, sel.v, false)}</span></Readout>}
     </div>
   );
 }
@@ -206,10 +215,10 @@ function DailyW({ c }: { c: Ctx }) {
         </svg>
       )}
       {hv != null && days[hv] && (
-        <ChartTip x={padL + hv * slot + slot / 2} w={w} width={170}>
-          <div className="text-muted">{dayLabel(days[hv].d, c.lang)} · {(() => { const n = days[hv].n; return TR(`${n} trade${n === 1 ? "" : "s"}`, `${n} ${n >= 2 && n <= 10 ? "صفقات" : "صفقة"}`, `${n} trade${n === 1 ? "" : "s"}`)[c.lang]; })()}</div>
-          <div className="font-semibold" style={{ color: tone(days[hv].pnl) }}>{money(c, days[hv].pnl, false)}</div>
-        </ChartTip>
+        <Readout slot="daily" x={padL + hv * slot + slot / 2} w={w}>
+          <span className="text-muted">{dayLabel(days[hv].d, c.lang)} · {(() => { const n = days[hv].n; return TR(`${n} trade${n === 1 ? "" : "s"}`, `${n} ${n >= 2 && n <= 10 ? "صفقات" : "صفقة"}`, `${n} trade${n === 1 ? "" : "s"}`)[c.lang]; })()}</span>
+          <span className="font-semibold" style={{ color: tone(days[hv].pnl) }}>{money(c, days[hv].pnl, false)}</span>
+        </Readout>
       )}
     </div>
   );
