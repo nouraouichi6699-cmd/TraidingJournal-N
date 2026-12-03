@@ -4,7 +4,7 @@ import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
 import {
   Timer, ChevronDown, History, AlertTriangle, CheckCircle2, Zap, Target, Check, XCircle,
-  Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal, Maximize2, Minimize2, LayoutGrid, Flame, Info,
+  Search, SlidersHorizontal, Bell, BellRing, Heart, Download, RefreshCw, X, CalendarDays, CalendarOff, Mic, ArrowUp, ArrowDown, Equal, Maximize2, Minimize2, LayoutGrid, Flame, Info, FileUp,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { econEventsByDay, mergeEconByDay, mt5CoverageRange, type StoredEconEvent } from "../lib/econEvents";
@@ -34,6 +34,8 @@ import { fmtMoney } from "../lib/money";
 import { actualsFrom, eventKey, eventRecords, openTradesIn, type EventRecord } from "../lib/eventRecord";
 import { marketMoverTag } from "../lib/marketMovers";
 import { eventReaction, LOWER_BETTER, scenarioOf, type Move } from "../lib/eventReaction";
+import { amIFeedbackAdmin } from "../lib/feedback";
+import LeanImport from "./LeanImport";
 import { learnAdaptive, leanFor, moverReport, summarize, type Call, type Learner, type SignalUse, type Tally } from "../lib/leanAccuracy";
 
 type Past = { time: string; title: string; currency: string; actual: string | null; forecast: string | null };
@@ -214,6 +216,7 @@ const TX = {
   vSum: ["Summary", "ملخّص", "Résumé"],
   expand: ["Full screen", "ملء الشاشة", "Plein écran"],
   shrink: ["Half screen", "نصف الشاشة", "Demi-écran"],
+  imp: ["Import release history (admin)", "استيراد تاريخ الأخبار (admin)", "Importer l'historique (admin)"],
   accHits: ["{h} of {n} right", "صبنا {h} من {n}", "{h} justes sur {n}"],
   callHit: ["Our lean: {c} {d} · right", "ترجيحنا: {c} {d} · صحيح", "Notre penchant : {c} {d} · juste"],
   callMiss: ["Our lean: {c} {d} · wrong", "ترجيحنا: {c} {d} · خطأ", "Notre penchant : {c} {d} · faux"],
@@ -258,6 +261,9 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
   const [panel, setPanel] = useState(false);
   const [tab, setTab] = useState<"cal" | "hol">("cal");
   const [accOpen, setAccOpen] = useState(false); // the accuracy panel, over the page
+  // the admin's history import (inside the accuracy panel); asked once, when the panel first opens
+  const [admin, setAdmin] = useState(false), [impOpen, setImpOpen] = useState(false), [askedAdmin, setAskedAdmin] = useState(false);
+  useEffect(() => { if (accOpen && !askedAdmin) { setAskedAdmin(true); void amIFeedbackAdmin().then(setAdmin); } }, [accOpen, askedAdmin]);
   const [q, setQ] = useState("");
   const [quick, setQuick] = useState<"yesterday" | "today" | "tomorrow" | "week" | "next" | "custom">("week");
   const [from, setFrom] = useState("");
@@ -561,7 +567,10 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
         <NextBigCard e={nextBig} now={now} traded={traded} learner={learner} rec={nextBig ? recOf(nextBig) : undefined} openN={nextBig ? openTradesIn(trades, nextBig.currency) : 0} money={money} LL={LL} dateCell={dateCell} />
       )}
 
-      {accOpen && createPortal(<AccuracyPanel LL={LL} onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}><AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
+      {accOpen && createPortal(<AccuracyPanel LL={LL} onClose={() => setAccOpen(false)} title={LL(TX.acc)} dir={lang === "ar" ? "rtl" : "ltr"}
+        tools={admin ? <button type="button" onClick={() => setImpOpen((o) => !o)} aria-pressed={impOpen} aria-label={LL(TX.imp)} title={LL(TX.imp)} className="icon-btn !h-8 !w-8"><FileUp size={15} /></button> : null}>
+        {impOpen && <LeanImport lang={lang} num={num} onClose={() => setImpOpen(false)} />}
+        <AccuracyCard calls={calls} learner={learner} LL={LL} /></AccuracyPanel>, document.body)}
 
       {events && (
         <div className="overflow-hidden rounded-2xl border border-border bg-surface">
@@ -797,7 +806,7 @@ const pctColor = (t: Tally) => (pct(t) >= 60 ? "var(--profit)" : pct(t) >= 50 ? 
  *  strong / weak, by currency, and the latest misses with the reason. */
 /** A side panel over the page (closes with the cross, Esc or a click outside); it scrolls on its own. */
 const WIDE_KEY = "mizan-acc-wide";
-function AccuracyPanel({ title, dir, onClose, children, LL }: { title: string; dir: "rtl" | "ltr"; onClose: () => void; children: ReactNode; LL: (x: L3) => string }) {
+function AccuracyPanel({ title, dir, onClose, children, LL, tools }: { title: string; dir: "rtl" | "ltr"; onClose: () => void; children: ReactNode; LL: (x: L3) => string; tools?: ReactNode }) {
   // half screen by default; the reader can widen it to the whole screen (kept for next time)
   const [wide, setWide] = useState(() => { try { return localStorage.getItem(WIDE_KEY) === "1"; } catch { return false; } });
   const toggle = () => setWide((w) => { try { localStorage.setItem(WIDE_KEY, w ? "0" : "1"); } catch { /* not kept */ } return !w; });
@@ -814,10 +823,11 @@ function AccuracyPanel({ title, dir, onClose, children, LL }: { title: string; d
         className={`news-panel flex h-full flex-col border-s border-border bg-bg shadow-2xl transition-[width] duration-200 ${wide ? "w-screen" : "w-[min(760px,100vw)]"}`}>
         <div className="flex items-center gap-2 border-b border-border px-4 py-3">
           <Target size={18} className="text-muted" /><span className="font-heading font-bold">{title}</span>
-          <button type="button" onClick={toggle} aria-label={LL(wide ? TX.shrink : TX.expand)} title={LL(wide ? TX.shrink : TX.expand)} className="icon-btn ms-auto hidden !h-8 !w-8 md:inline-flex">
+          <span className="ms-auto" />{tools}
+          <button type="button" onClick={toggle} aria-label={LL(wide ? TX.shrink : TX.expand)} title={LL(wide ? TX.shrink : TX.expand)} className="icon-btn hidden !h-8 !w-8 md:inline-flex">
             {wide ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
           </button>
-          <button type="button" onClick={onClose} aria-label="close" className="icon-btn ms-auto !h-8 !w-8 md:ms-0"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="close" className="icon-btn !h-8 !w-8"><X size={16} /></button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4"><div className={wide ? "mx-auto max-w-6xl" : ""}>{children}</div></div>
       </div>
