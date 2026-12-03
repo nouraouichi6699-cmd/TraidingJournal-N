@@ -217,6 +217,18 @@ const TX = {
   bigInLine: ["{n} exactly on forecast", "{n} مطابقة للمتوقع", "{n} pile au prévu"],
   bigNoData: ["{n} without figures", "{n} بلا أرقام", "{n} sans chiffres"],
   bigFew: ["Little data so far", "بيانات قليلة", "Peu de données"],
+  bigDecision: ["Not scored: a decision, not a figure", "ما يتقيّمش: قرار، موش رقم", "Non noté : une décision, pas un chiffre"],
+  vsUp: ["+{d} pts better than a coin flip", "أحسن من الصدفة بـ {d} نقطة", "+{d} pts de mieux qu'un pile ou face"],
+  vsDown: ["{d} pts worse than a coin flip", "أسوأ من الصدفة بـ {d} نقطة", "{d} pts de moins qu'un pile ou face"],
+  histTitle: ["Last releases", "آخر المرّات", "Dernières publications"],
+  histDate: ["Date", "التاريخ", "Date"],
+  histF: ["Forecast", "المتوقع", "Prévu"],
+  histA: ["Actual", "الفعلي", "Réel"],
+  histP: ["Previous", "السابق", "Précédent"],
+  histLean: ["Our lean", "ترجيحنا", "Notre penchant"],
+  histInLine: ["On forecast", "مطابق", "Pile au prévu"],
+  histNone: ["No releases with figures saved yet.", "ما فماش مرّات محفوظة بالأرقام بعد.", "Aucune publication avec chiffres pour l'instant."],
+  histOpen: ["Show its last releases", "ورّيني آخر المرّات", "Voir ses dernières publications"],
   bigFewTip: ["Fewer than 6 calls: this percentage can still move a lot", "أقل من 6 ترجيحات: النسبة هذي مازالت تنجم تتبدّل برشا", "Moins de 6 penchants : ce pourcentage peut encore beaucoup bouger"],
   vSum: ["Summary", "ملخّص", "Résumé"],
   expand: ["Full screen", "ملء الشاشة", "Plein écran"],
@@ -246,7 +258,8 @@ function crossPairs(curs: string[]): string[] {
   for (let i = 0; i < c.length; i++) for (let j = i + 1; j < c.length; j++) out.push(c[i] + c[j]);
   return out;
 }
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+// numbers get thousands separators (10,367), always in Latin digits like the rest of the page
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => { const x = v[k]; return typeof x === "number" ? x.toLocaleString("en-US") : String(x ?? ""); });
 
 export default function CalendarView({ t, lang, interests, trades = [] }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[] }) {
   const LL = (x: L3) => x[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
@@ -865,6 +878,48 @@ function Fold({ title, extra, open: initial, children }: { title: string; extra?
   );
 }
 
+/** Central-bank decisions and speeches: no forecast vs actual figure, so the lean never scores them. */
+const DECISION = new Set(["FOMC", "FOMC Minutes", "Powell", "ECB", "BoE", "BoJ", "BoC", "RBA", "RBNZ", "SNB"]);
+
+/** One big release's last saved releases (newest first): forecast, actual, previous and our lean with its result. */
+function MoverHistory({ evKey, list, callOf, LL }: { evKey: string; list: { time: string; actual?: string | null; forecast?: string | null; previous?: string | null }[]; callOf: Map<string, Call>; LL: (x: L3) => string }) {
+  const days = new Set<string>();
+  const rows = [...list].sort((a, b) => b.time.localeCompare(a.time))
+    .filter((r) => { const d = r.time.slice(0, 10); if (days.has(d)) return false; days.add(d); return true; }).slice(0, 10);
+  if (!rows.length) return <p className="border-t border-border px-3 py-2.5 text-xs text-muted">{LL(TX.histNone)}</p>;
+  return (
+    <div className="border-t border-border px-3 py-2.5">
+      <p className="mb-1.5 text-xs font-bold text-muted">{LL(TX.histTitle)}</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead><tr className="text-[11px] text-muted">
+            {[TX.histDate, TX.histF, TX.histA, TX.histP, TX.histLean].map((h, i) => <th key={i} className="py-1 pe-3 text-start font-semibold">{LL(h)}</th>)}
+          </tr></thead>
+          <tbody className="divide-y divide-border">
+            {rows.map((r) => {
+              const day = r.time.slice(0, 10), c = callOf.get(`${evKey}|${day}`);
+              const a = num(r.actual ?? ""), f = num(r.forecast ?? ""), inLine = !isNaN(a) && !isNaN(f) && a === f;
+              return (
+                <tr key={r.time}>
+                  <td className="tnum py-1.5 pe-3 text-muted">{day}</td>
+                  <td className="tnum py-1.5 pe-3"><span dir="ltr">{r.forecast || "—"}</span></td>
+                  <td className="tnum py-1.5 pe-3 font-semibold"><span dir="ltr">{r.actual || "—"}</span></td>
+                  <td className="tnum py-1.5 pe-3 text-muted"><span dir="ltr">{r.previous || "—"}</span></td>
+                  <td className="py-1.5 pe-3">
+                    {c ? <span className="inline-flex items-center gap-1 font-semibold" style={{ color: c.hit ? "var(--profit)" : "var(--loss)" }}>
+                          {c.currency} {c.dir === "up" ? "▲" : "▼"}{c.hit ? <Check size={13} strokeWidth={3} /> : <XCircle size={13} />}
+                        </span>
+                      : <span className="text-muted">{inLine ? LL(TX.histInLine) : "—"}</span>}
+                  </td>
+                </tr>);
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
 /** "How accurate is our lean" (its own tab beside Holidays): a region filter, the overall numbers, the big releases as a
  *  compact table, and folding blocks for the rest. */
 function AccuracyCard({ calls: allCalls, learner, LL, since }: { calls: Call[]; learner: Learner; LL: (x: L3) => string; since?: string | null }) {
@@ -880,6 +935,8 @@ function AccuracyCard({ calls: allCalls, learner, LL, since }: { calls: Call[]; 
     return [...m.filter((x) => x.calls.n > 0), ...m.filter((x) => x.calls.n === 0)];
   }, [allMovers, region]); // eslint-disable-line react-hooks/exhaustive-deps
   // two views in the panel: the summary, and the big releases on their own (the last one picked is kept)
+  const [histOpen, setHistOpen] = useState<string | null>(null); // the big release whose last releases are shown
+  const callOf = useMemo(() => { const m = new Map<string, Call>(); for (const c of allCalls) m.set(`${c.key}|${c.day}`, c); return m; }, [allCalls]);
   const [view, setView] = useState<"sum" | "big">(() => { try { return localStorage.getItem(VIEW_KEY) === "big" ? "big" : "sum"; } catch { return "sum"; } });
   const pickView = (v: "sum" | "big") => { setView(v); try { localStorage.setItem(VIEW_KEY, v); } catch { /* not kept */ } };
   const bar = (t: Tally, w = "w-full") => (
@@ -937,7 +994,11 @@ function AccuracyCard({ calls: allCalls, learner, LL, since }: { calls: Call[]; 
           <span className="font-semibold">{LL(TX.acc)}</span>
           {s.all.n > 0
             ? <><span className="tnum text-lg font-black" style={{ color: pctColor(s.all) }}>{pct(s.all)}%</span>
-                <span className="text-xs text-muted">{fill(LL(TX.accSub), { h: s.all.hits, n: s.all.n })}</span></>
+                <span className="text-xs text-muted">{fill(LL(TX.accSub), { h: s.all.hits, n: s.all.n })}</span>
+                {(() => { const d = pct(s.all) - 50; return d !== 0 && (
+                  <span className="rounded-full border px-2 py-0.5 text-[11px] font-semibold" style={{ borderColor: `color-mix(in srgb, ${d > 0 ? "var(--profit)" : "var(--loss)"} 45%, transparent)`, color: d > 0 ? "var(--profit)" : "var(--loss)" }}>
+                    {fill(LL(d > 0 ? TX.vsUp : TX.vsDown), { d: Math.abs(d) })}
+                  </span>); })()}</>
             : <span className="text-xs text-muted">{LL(TX.accNone)}</span>}
         </div>
         {s.all.n > 0 && <div className="grid grid-cols-3 gap-2">{tile(LL(TX.accAll), s.all)}{tile(LL(TX.accStrong), s.strong)}{tile(LL(TX.accWeak), s.weak)}</div>}
@@ -979,19 +1040,24 @@ function AccuracyCard({ calls: allCalls, learner, LL, since }: { calls: Call[]; 
       {view === "big" && (movers.length === 0
         ? <p className="text-sm text-muted">{LL(TX.accNone)}</p>
         : <ul className="grid gap-2 lg:grid-cols-2">
-            {movers.map((m) => (
-              <li key={m.currency + m.tag} className={`rounded-xl border border-border bg-surface px-3 py-2.5 ${m.calls.n ? "" : "opacity-60"}`}>
-                <div className="flex items-center gap-2 text-sm">
-                  <Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" />
-                  {m.calls.n > 0 && m.calls.n < 6 && <span title={LL(TX.bigFewTip)} aria-label={LL(TX.bigFew)} className="text-muted"><Info size={13} /></span>}
-                  <span className="ms-auto font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>
-                    {m.calls.n ? <>{fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n })} <span className="tnum">· {pct(m.calls)}%</span></> : LL(TX.bigNone)}
-                  </span>
-                </div>
-                <div className="mt-0.5 text-[11px] text-muted">{fill(LL(TX.bigReleases), { n: m.releases })}{m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}{m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}</div>
-                {m.calls.n > 0 && <div className="mt-2">{bar(m.calls)}</div>}
-              </li>
-            ))}
+            {movers.map((m) => {
+              const id = m.currency + "|" + m.tag, open = histOpen === id, decision = DECISION.has(m.tag) && m.calls.n === 0;
+              return (
+              <li key={id} className={`rounded-xl border bg-surface ${open ? "border-icon lg:col-span-2" : "border-border"} ${m.calls.n || open ? "" : "opacity-60"}`}>
+                <button type="button" onClick={() => setHistOpen(open ? null : id)} aria-expanded={open} title={LL(TX.histOpen)} className="w-full rounded-xl px-3 py-2.5 text-start transition hover:bg-primary-tint">
+                  <div className="flex items-center gap-2 text-sm">
+                    <Flag cur={m.currency} /><b>{m.currency}</b><MoverTag tag={m.tag} color="var(--impact-high)" />
+                    {m.calls.n > 0 && m.calls.n < 6 && <span title={LL(TX.bigFewTip)} aria-label={LL(TX.bigFew)} className="text-muted"><Info size={13} /></span>}
+                    <span className="ms-auto text-end font-bold" style={{ color: m.calls.n ? pctColor(m.calls) : "var(--muted)" }}>
+                      {m.calls.n ? <span className="whitespace-nowrap">{fill(LL(TX.accHits), { h: m.calls.hits, n: m.calls.n })} <span className="tnum">· {pct(m.calls)}%</span></span> : <span className="text-xs font-semibold">{LL(decision ? TX.bigDecision : TX.bigNone)}</span>}
+                    </span>
+                    <ChevronDown size={14} className={`shrink-0 text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted">{fill(LL(TX.bigReleases), { n: m.releases })}{!decision && m.inLine > 0 && <> · {fill(LL(TX.bigInLine), { n: m.inLine })}</>}{!decision && m.noData > 0 && <> · {fill(LL(TX.bigNoData), { n: m.noData })}</>}</div>
+                  {m.calls.n > 0 && <div className="mt-2">{bar(m.calls)}</div>}
+                </button>
+                {open && <MoverHistory evKey={`${m.currency}|#${m.tag.toLowerCase()}`} list={learner.seen.get(`${m.currency}|#${m.tag.toLowerCase()}`) ?? []} callOf={callOf} LL={LL} />}
+              </li>); })}
           </ul>)}
 
       <p className="text-[11px] text-muted">{since ? fill(LL(TX.accNote5), { d: since }) : LL(TX.accNote)}</p>

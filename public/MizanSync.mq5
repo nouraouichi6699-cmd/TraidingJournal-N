@@ -13,7 +13,7 @@
 //  3. Drag MizanSync onto any chart and paste the sync key from Mizan (Import page) in its inputs.
 // Keep MT5 open: closed trades reach Mizan within a minute. The status shows in the chart's top-left corner.
 #property copyright   "Mizan"
-#property version     "1.07"
+#property version     "1.08"
 #property description "Sends your trades to your Mizan journal automatically."
 #property description "Read-only: it never opens, changes or closes a trade."
 
@@ -29,7 +29,7 @@ input int    InpEvery = 60;  // Check every (seconds)
 #define CAL_LEAD     14    // calendar sync: days ahead of now
 #define CAL_HOURS    3600  // calendar sync: at most once this often (seconds)
 #define CAL_BATCH    500   // calendar events per request
-#define CAL_FMT_VER  2     // bump when CalValue's math changes: forces one full resend so the server overwrites old rows
+#define CAL_FMT_VER  3     // bump when CalValue's math or the titles change: forces one full resend so the server overwrites old rows
 
 string   g_key     = "";
 datetime g_from    = 0;      // server time of the last sync that saw the whole history (0 = first sync: InpDays)
@@ -331,10 +331,36 @@ string CalWhen(const datetime tServer, const long offset)
    return When(tServer - (datetime)offset);
   }
 
+// Several euro countries publish under EUR with the same title as the euro-area figure ("CPI y/y"): a member's
+// release gets its country in front, the way ForexFactory words it ("German CPI y/y"), so the two never mix.
+string CalTitle(const MqlCalendarEvent &e, const string cur)
+  {
+   if(cur != "EUR")
+      return e.name;
+   MqlCalendarCountry c;
+   if(!CalendarCountryById(e.country_id, c) || c.code == "EU")
+      return e.name;
+   string name = c.code;
+   if(c.code == "DE") name = "German";
+   else if(c.code == "FR") name = "French";
+   else if(c.code == "IT") name = "Italian";
+   else if(c.code == "ES") name = "Spanish";
+   else if(c.code == "NL") name = "Dutch";
+   else if(c.code == "BE") name = "Belgian";
+   else if(c.code == "AT") name = "Austrian";
+   else if(c.code == "PT") name = "Portuguese";
+   else if(c.code == "IE") name = "Irish";
+   else if(c.code == "FI") name = "Finnish";
+   else if(c.code == "GR") name = "Greek";
+   if(StringFind(e.name, name) == 0)
+      return e.name;
+   return name + " " + e.name;
+  }
+
 string CalItem(const MqlCalendarValue &v, const MqlCalendarEvent &e, const string cur, const long offset)
   {
    return "{\"id\":\"" + IntegerToString((long)v.id) + "\",\"time\":\"" + CalWhen(v.time, offset)
-          + "\",\"currency\":\"" + cur + "\",\"title\":\"" + Esc(e.name) + "\",\"impact\":\"" + CalImpact(e.importance)
+          + "\",\"currency\":\"" + cur + "\",\"title\":\"" + Esc(CalTitle(e, cur)) + "\",\"impact\":\"" + CalImpact(e.importance)
           + "\",\"previous\":\"" + CalValue(v.prev_value, e.digits, e.unit, e.multiplier)
           + "\",\"forecast\":\"" + CalValue(v.forecast_value, e.digits, e.unit, e.multiplier)
           + "\",\"actual\":\"" + CalValue(v.actual_value, e.digits, e.unit, e.multiplier) + "\"}";
