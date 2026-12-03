@@ -38,7 +38,8 @@ function when(iso: string, lang: Lang) {
   return new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", year: "numeric" }).format(new Date(iso));
 }
 
-export default function FeedbackPanel({ lang, userId, author, onClose }: { lang: Lang; userId?: string; author: string; onClose: () => void }) {
+/** `place`: where the wall opens (by default above the bottom-left feedback icon). */
+export default function FeedbackPanel({ lang, userId, author, onClose, place = "bottom-16 left-4" }: { lang: Lang; userId?: string; author: string; onClose: () => void; place?: string }) {
   const L = (x: L3) => x[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
   const [notes, setNotes] = useState<FeedbackNote[] | null>(null);
   const [admin, setAdmin] = useState(false);
@@ -75,7 +76,7 @@ export default function FeedbackPanel({ lang, userId, author, onClose }: { lang:
 
   return (
     <div role="dialog" aria-modal="false" aria-label={L(TX.title)} dir={lang === "ar" ? "rtl" : "ltr"}
-      className="pointer-events-auto fixed bottom-16 left-4 z-50 flex max-h-[min(640px,calc(100vh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl">
+      className={`pointer-events-auto fixed ${place} z-50 flex max-h-[min(640px,calc(100vh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-2xl`}>
       <div className="flex items-start gap-3 border-b border-border p-4">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary-tint text-primary"><MessageCircle size={18} /></span>
         <div className="min-w-0 flex-1">

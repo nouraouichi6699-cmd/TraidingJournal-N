@@ -599,5 +599,11 @@
   background: linear-gradient(90deg, #67e8f9, #a5f3fc 50%, #fde68a); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 6px rgba(103, 232, 249, .45));
 }
+.gz-credit-btn {
+  color: #1c1206; background: linear-gradient(180deg, #fde68a, #f59e0b); box-shadow: 0 0 0 1px rgba(120, 70, 10, .6), 0 4px 14px -4px rgba(251, 191, 36, .55);
+  transition: filter .15s, transform .15s;
+}
+.gz-credit-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.gz-credit-btn:focus-visible { outline: 2px solid #fde68a; outline-offset: 2px; }
 .gz-sign-by { font-family: "Parisienne", cursive; font-size: 30px; color: #fcd34d; opacity: .75; text-shadow: 0 0 10px rgba(251, 191, 36, .35); }
 .gz-sign-img { opacity: .7; filter: drop-shadow(0 0 6px rgba(251, 191, 36, .4)); }
