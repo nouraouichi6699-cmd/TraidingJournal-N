@@ -2,20 +2,31 @@
 // Returns headline + short snippet + link to the original (never full articles).
 
 type Cat = "forex" | "crypto" | "geopolitics" | "economy";
-interface Feed { source: string; url: string; cat: Cat }
+/** `urls`: tried in order until one answers (feeds move); `bank`: an official source and the currency it speaks for. */
+interface Feed { source: string; urls: string[]; cat: Cat; bank?: string }
 type Dir = "up" | "down" | "flat";
 export interface Asset { sym: string; dir: Dir }
 export interface Impact { level: "high" | "medium" | "low"; assets: Asset[] }
 export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact }
 
 const FEEDS: Feed[] = [
-  { source: "FXStreet", url: "https://www.fxstreet.com/rss/news", cat: "forex" },
-  { source: "Cointelegraph", url: "https://cointelegraph.com/rss", cat: "crypto" },
-  { source: "CoinDesk", url: "https://www.coindesk.com/arc/outboundfeeds/rss/", cat: "crypto" },
-  { source: "Al Jazeera", url: "https://www.aljazeera.com/xml/rss/all.xml", cat: "geopolitics" },
-  { source: "BBC News", url: "https://feeds.bbci.co.uk/news/world/rss.xml", cat: "geopolitics" },
-  { source: "Federal Reserve", url: "https://www.federalreserve.gov/feeds/press_all.xml", cat: "economy" },
-  { source: "ECB", url: "https://www.ecb.europa.eu/rss/press.xml", cat: "economy" },
+  // fast market news
+  { source: "investingLive", urls: ["https://investinglive.com/feed/news", "https://investinglive.com/feed", "https://www.forexlive.com/feed/news"], cat: "forex" },
+  { source: "FXStreet", urls: ["https://www.fxstreet.com/rss/news", "https://xml.fxstreet.com/news/forex-news/index.xml", "https://www.fxstreet.com/rss"], cat: "forex" },
+  { source: "Cointelegraph", urls: ["https://cointelegraph.com/rss"], cat: "crypto" },
+  { source: "CoinDesk", urls: ["https://www.coindesk.com/arc/outboundfeeds/rss/"], cat: "crypto" },
+  { source: "Al Jazeera", urls: ["https://www.aljazeera.com/xml/rss/all.xml"], cat: "geopolitics" },
+  { source: "BBC News", urls: ["https://feeds.bbci.co.uk/news/world/rss.xml"], cat: "geopolitics" },
+  // official sources: the releases and decisions themselves
+  { source: "Federal Reserve", urls: ["https://www.federalreserve.gov/feeds/press_all.xml"], cat: "economy", bank: "USD" },
+  { source: "ECB", urls: ["https://www.ecb.europa.eu/rss/press.xml"], cat: "economy", bank: "EUR" },
+  { source: "Bank of England", urls: ["https://www.bankofengland.co.uk/rss/news"], cat: "economy", bank: "GBP" },
+  { source: "Bank of Japan", urls: ["https://www.boj.or.jp/en/rss/whatsnew.xml"], cat: "economy", bank: "JPY" },
+  { source: "Reserve Bank of Australia", urls: ["https://www.rba.gov.au/rss/rss-cb-media-releases.xml"], cat: "economy", bank: "AUD" },
+  { source: "Bank of Canada", urls: ["https://www.bankofcanada.ca/content_type/press-releases/feed/", "https://www.bankofcanada.ca/feed/"], cat: "economy", bank: "CAD" },
+  { source: "US BLS", urls: ["https://www.bls.gov/feed/bls_latest.rss", "https://www.bls.gov/feed/empsit.rss"], cat: "economy", bank: "USD" },
+  // Arabic business news (Bloomberg's Arabic partner)
+  { source: "Asharq Business", urls: ["https://asharqbusiness.com/rss.xml"], cat: "economy" },
 ];
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -70,7 +81,7 @@ const HAWK = /\b(hike|hikes|hiking|hawkish|higher for longer|strong jobs|hot inf
 const DOVE = /\b(rate cuts?|cuts? rates?|dovish|pause|paus\w+|weak jobs|softer inflation|cooling inflation|weaker dollar|easing|slash\w* rates?)\b/i;
 const MIDEAST = /\b(iran|iraq|israel|gaza|hormuz|saudi|houthi|red sea|russia|ukraine|opec)\b/i;
 
-export function analyze(title: string, summary: string, source: string): Impact {
+export function analyze(title: string, summary: string, source: string, bank?: string): Impact {
   const text = `${title}. ${summary}`;
   const assets: Asset[] = [];
   const add = (sym: string, dir: Dir) => { if (!assets.some((a) => a.sym === sym)) assets.push({ sym, dir }); };
@@ -100,7 +111,10 @@ export function analyze(title: string, summary: string, source: string): Impact 
   if (!assets.some((a) => a.sym === "OIL") && MIDEAST.test(text) && (escalate || peace)) add("OIL", peace && !escalate ? "down" : "up");
 
   let level: Impact["level"] = HIGH.test(text) ? "high" : MEDIUM.test(text) ? "medium" : "low";
-  if ((source === "Federal Reserve" || source === "ECB") && level === "low") level = "medium";
+  // an official source speaks for its currency even when the headline does not name it
+  if (bank && !assets.some((a) => a.sym.includes(bank))) assets.push({ sym: bank, dir: macroHawk && !macroDove ? "up" : macroDove && !macroHawk ? "down" : "flat" });
+  if (bank && level === "low") level = "medium";
+  void source;
   if (level === "high" && assets.length === 0) level = "medium";
   return { level, assets: assets.slice(0, 4) };
 }
@@ -128,12 +142,12 @@ export function parseRss(xml: string, feed: Feed): Item[] {
   for (const b of blocks.slice(0, 30)) {
     const title = decode(tag(b, "title"));
     let link = decode(tag(b, "link")) || (b.match(/<link[^>]+href="([^"]+)"/i)?.[1] ?? "");
-    if (link.startsWith("/")) link = new URL(link, feed.url).href;
+    if (link.startsWith("/")) link = new URL(link, feed.urls[0]).href;
     const d = new Date(decode(tag(b, "pubDate")) || decode(tag(b, "updated")) || decode(tag(b, "dc:date")));
     if (!title || !/^https?:\/\//.test(link) || isNaN(+d)) continue;
     const summary = decode(tag(b, "description") || tag(b, "summary")).slice(0, 240);
     const sm = summary === title ? "" : summary;
-    out.push({ id: link, title, summary: sm, url: link, sources: [feed.source], category: feed.cat, date: d.toISOString(), image: imageOf(b, feed.url), impact: analyze(title, sm, feed.source) });
+    out.push({ id: link, title, summary: sm, url: link, sources: [feed.source], category: feed.cat, date: d.toISOString(), image: imageOf(b, feed.urls[0]), impact: analyze(title, sm, feed.source, feed.bank) });
   }
   return out;
 }
@@ -241,14 +255,17 @@ async function load() {
   const failed: string[] = [];
   const results = await Promise.all(
     FEEDS.map(async (f) => {
-      try {
-        const r = await fetch(f.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MizanNews/1.0)" }, signal: AbortSignal.timeout(8000) });
-        if (!r.ok) throw new Error(String(r.status));
-        return parseRss(await r.text(), f);
-      } catch {
-        failed.push(f.source);
-        return [];
+      // each address in turn: the first that answers with items wins
+      for (const url of f.urls) {
+        try {
+          const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MizanNews/1.0; +https://github.com/nouraouichi6699-cmd)", Accept: "application/rss+xml, application/xml, text/xml, */*" }, signal: AbortSignal.timeout(8000) });
+          if (!r.ok) continue;
+          const items = parseRss(await r.text(), f);
+          if (items.length) return items;
+        } catch { /* next address */ }
       }
+      failed.push(f.source);
+      return [];
     }),
   );
   const items = merge(results.flat()).slice(0, 200);
