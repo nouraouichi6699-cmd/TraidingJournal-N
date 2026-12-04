@@ -24,9 +24,21 @@ const FEEDS: Feed[] = [
   { source: "Bank of Japan", urls: ["https://www.boj.or.jp/en/rss/whatsnew.xml"], cat: "economy", bank: "JPY" },
   { source: "Reserve Bank of Australia", urls: ["https://www.rba.gov.au/rss/rss-cb-media-releases.xml"], cat: "economy", bank: "AUD" },
   { source: "Bank of Canada", urls: ["https://www.bankofcanada.ca/content_type/press-releases/feed/", "https://www.bankofcanada.ca/feed/"], cat: "economy", bank: "CAD" },
-  { source: "US BLS", urls: ["https://www.bls.gov/feed/bls_latest.rss", "https://www.bls.gov/feed/empsit.rss"], cat: "economy", bank: "USD" },
-  // Arabic business news (Bloomberg's Arabic partner)
+  { source: "Reserve Bank of New Zealand", urls: ["https://www.rbnz.govt.nz/feeds/news"], cat: "economy", bank: "NZD" },
+  { source: "Swiss National Bank", urls: ["https://www.snb.ch/public/rss/en/news", "https://www.snb.ch/public/rss/en/speeches"], cat: "economy", bank: "CHF" },
+  { source: "US BEA", urls: ["https://apps.bea.gov/rss/rss.xml"], cat: "economy", bank: "USD" },
+  // markets and commodities
+  { source: "CNBC", urls: ["https://www.cnbc.com/id/100003114/device/rss/rss.html"], cat: "economy" },
+  { source: "Kitco", urls: ["https://www.kitco.com/rss/KitcoNews.xml", "https://www.kitco.com/news/rss", "https://news.goldseek.com/newsRSS.xml"], cat: "economy" },
+  { source: "OilPrice", urls: ["https://oilprice.com/rss/main"], cat: "economy" },
+  // crypto
+  { source: "Decrypt", urls: ["https://decrypt.co/feed"], cat: "crypto" },
+  { source: "The Block", urls: ["https://www.theblock.co/rss.xml"], cat: "crypto" },
+  // Arabic
   { source: "Asharq Business", urls: ["https://asharqbusiness.com/rss.xml"], cat: "economy" },
+  { source: "Al Jazeera Arabic", urls: ["https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9", "https://www.aljazeera.net/rss"], cat: "geopolitics" },
+  { source: "Sky News Arabia", urls: ["https://www.skynewsarabia.com/rss/business.xml", "https://www.skynewsarabia.com/web/rss/business.xml", "https://www.skynewsarabia.com/rss"], cat: "economy" },
+  { source: "CNN Arabic", urls: ["https://arabic.cnn.com/api/v1/rss/business/rss.xml", "https://arabic.cnn.com/api/v1/rss/rss.xml"], cat: "economy" },
 ];
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
@@ -81,8 +93,54 @@ const HAWK = /\b(hike|hikes|hiking|hawkish|higher for longer|strong jobs|hot inf
 const DOVE = /\b(rate cuts?|cuts? rates?|dovish|pause|paus\w+|weak jobs|softer inflation|cooling inflation|weaker dollar|easing|slash\w* rates?)\b/i;
 const MIDEAST = /\b(iran|iraq|israel|gaza|hormuz|saudi|houthi|red sea|russia|ukraine|opec)\b/i;
 
+// ---------- Arabic headlines (no \b for Arabic script: words are matched between spaces / edges) ----------
+const AR = /[\u0600-\u06FF]/;
+const arWord = (alts: string) => new RegExp(`(?:^|[\\s،.:؛"'«(])(?:${alts})(?=$|[\\s،.:؛"'»)])`);
+const AR_UP = arWord("يرتفع|ترتفع|ارتفع|ارتفعت|ارتفاع|صعود|يصعد|تصعد|يقفز|تقفز|قفز|قفزت|مكاسب|يربح|تربح|يتعافى|تتعافى|مستوى قياسي|أعلى مستوى");
+const AR_DOWN = arWord("يتراجع|تتراجع|تراجع|تراجعت|انخفاض|انخفض|انخفضت|ينخفض|تنخفض|هبوط|يهبط|تهبط|هبط|هبطت|خسائر|يخسر|تخسر|تهاوى|تهاوت|أدنى مستوى");
+const AR_HIGH = arWord("حرب|الحرب|عقوبات|هجوم|ضربة|تصعيد|رفع الفائدة|خفض الفائدة|يرفع الفائدة|يخفض الفائدة|أسعار الفائدة|انهيار");
+const AR_MED = arWord("التضخم|الفيدرالي|الاحتياطي الفيدرالي|المركزي|البنك المركزي|الوظائف|البطالة|الناتج المحلي|أوبك|النفط|الذهب|الدولار|بيتكوين|البيتكوين");
+// "دولار" / "يورو" alone are usually units ("100 ألف دولار"): only the definite forms name the currency
+const AR_ASSETS: [RegExp, string][] = [
+  [arWord("الذهب|ذهب|المعدن الأصفر"), "XAU"], [arWord("النفط|نفط|برنت|الخام"), "OIL"],
+  [arWord("الدولار|الدولار الأمريكي|الفيدرالي|الاحتياطي الفيدرالي|باول"), "USD"],
+  [arWord("اليورو|المركزي الأوروبي|لاغارد"), "EUR"], [arWord("الين|الين الياباني|بنك اليابان"), "JPY"],
+  [arWord("الإسترليني|الجنيه الإسترليني|بنك إنجلترا"), "GBP"], [arWord("بيتكوين|البيتكوين"), "BTC"], [arWord("إيثريوم|الإيثريوم"), "ETH"],
+];
+const AR_HAWK = arWord("يرفع الفائدة|رفع الفائدة|رفع أسعار الفائدة|يرفع أسعار الفائدة|تشديد");
+const AR_DOVE = arWord("يخفض الفائدة|خفض الفائدة|خفض أسعار الفائدة|يخفض أسعار الفائدة|تيسير");
+const CB_AR = /الفيدرالي|المركزي|بنك اليابان|بنك إنجلترا|باول|لاغارد/;
+/** The direction word closest to a mention (Arabic puts the verb before or after the noun), within a short window. */
+function arDirAt(text: string, at: number, len: number): Dir {
+  let best: { d: number; dir: Dir } | null = null;
+  for (const [re, dir] of [[AR_UP, "up"], [AR_DOWN, "down"]] as const) {
+    const g = new RegExp(re.source, "g");
+    for (const m of text.matchAll(g)) {
+      const i = m.index ?? 0, d = i < at ? at - (i + m[0].length) : i - (at + len);
+      if (d <= 24 && (!best || d < best.d)) best = { d, dir };
+    }
+  }
+  return best?.dir ?? "flat";
+}
+function analyzeAr(text: string, bank?: string): Impact {
+  const hawk = AR_HAWK.test(text), dove = AR_DOVE.test(text);
+  const assets: Asset[] = [];
+  for (const [re, sym] of AR_ASSETS) {
+    const m = re.exec(text);
+    if (!m || assets.some((a) => a.sym === sym)) continue;
+    // a central bank's own currency moves with its rate decision; otherwise with the nearest up / down word
+    const cb = CB_AR.test(m[0]) && (hawk !== dove);
+    assets.push({ sym, dir: cb ? (hawk ? "up" : "down") : arDirAt(text, m.index ?? 0, m[0].length) });
+  }
+  if (bank && !assets.some((a) => a.sym === bank)) assets.push({ sym: bank, dir: hawk && !dove ? "up" : dove && !hawk ? "down" : "flat" });
+  let level: Impact["level"] = AR_HIGH.test(text) ? "high" : AR_MED.test(text) ? "medium" : "low";
+  if (level === "high" && assets.length === 0) level = "medium";
+  return { level, assets: assets.slice(0, 4) };
+}
+
 export function analyze(title: string, summary: string, source: string, bank?: string): Impact {
   const text = `${title}. ${summary}`;
+  if (AR.test(title)) return analyzeAr(text, bank);
   const assets: Asset[] = [];
   const add = (sym: string, dir: Dir) => { if (!assets.some((a) => a.sym === sym)) assets.push({ sym, dir }); };
 
@@ -146,7 +204,8 @@ export function parseRss(xml: string, feed: Feed): Item[] {
     const d = new Date(decode(tag(b, "pubDate")) || decode(tag(b, "updated")) || decode(tag(b, "dc:date")));
     if (!title || !/^https?:\/\//.test(link) || isNaN(+d)) continue;
     const summary = decode(tag(b, "description") || tag(b, "summary")).slice(0, 240);
-    const sm = summary === title ? "" : summary;
+    // drop empty teasers ("Read more on https://...") and summaries that only repeat the title
+    const sm = summary === title || /^read more( on)?\b/i.test(summary) ? "" : summary;
     out.push({ id: link, title, summary: sm, url: link, sources: [feed.source], category: feed.cat, date: d.toISOString(), image: imageOf(b, feed.urls[0]), impact: analyze(title, sm, feed.source, feed.bank) });
   }
   return out;
