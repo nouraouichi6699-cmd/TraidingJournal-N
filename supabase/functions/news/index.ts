@@ -319,6 +319,47 @@ async function loadCalendar() {
   return calCache;
 }
 
+// ---------- covers for stories whose feed gives no picture ----------
+// The article page's share picture (og:image / twitter:image: what a link preview shows), for the newest stories only,
+// remembered per link so a page is read once.
+const COVER_TRIES = 40, COVER_PARALLEL = 8;
+const coverOf = new Map<string, string | null>();
+
+/** The share picture named in an article page's <head>, or undefined. */
+export function shareImage(html: string, base: string): string | undefined {
+  const head = html.slice(0, 200_000);
+  const m =
+    head.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["'][^>]*content=["']([^"']+)["']/i) ??
+    head.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image(?::src)?)["']/i);
+  if (!m) return undefined;
+  try {
+    const u = new URL(ents(m[1]), base).href;
+    return u.startsWith("https://") ? u : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function addCovers(items: Item[]) {
+  const todo = items.filter((i) => !i.image).slice(0, COVER_TRIES);
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const it = todo[next++];
+      if (coverOf.has(it.url)) { it.image = coverOf.get(it.url) ?? undefined; continue; }
+      let img: string | undefined;
+      try {
+        const r = await fetch(it.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MizanNews/1.0)", Accept: "text/html" }, signal: AbortSignal.timeout(4000) });
+        if (r.ok && (r.headers.get("content-type") ?? "").includes("html")) img = shareImage(await r.text(), r.url || it.url);
+      } catch { /* no cover */ }
+      coverOf.set(it.url, img ?? null);
+      if (img) it.image = img;
+    }
+  };
+  await Promise.all(Array.from({ length: COVER_PARALLEL }, worker));
+  if (coverOf.size > 2000) for (const k of [...coverOf.keys()].slice(0, 1000)) coverOf.delete(k); // keep it small
+}
+
 let cache: { at: number; items: Item[]; failed: string[] } | null = null;
 
 async function load() {
@@ -340,6 +381,7 @@ async function load() {
     }),
   );
   const items = merge(results.flat()).slice(0, 200);
+  await addCovers(items);
   cache = { at: Date.now(), items, failed };
   return cache;
 }

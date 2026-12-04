@@ -98,16 +98,35 @@ function Assets({ assets, t }: { assets: Asset[]; t: (k: Key) => string }) {
   );
 }
 
-function Cover({ item, className, big }: { item: Item; className: string; big?: boolean }) {
+/** The story's picture; with none (or a broken one), a cover drawn from the story itself: the assets it moves, with
+ *  their arrows, on a ground tinted by the direction (green up, red down, blue mixed or flat), the topic's icon faint
+ *  behind. `size`: "lg" the lead story, "md" the cards, "sm" the list rows. */
+function Cover({ item, className, size = "md" }: { item: Item; className: string; size?: "sm" | "md" | "lg"; big?: boolean }) {
   const [bad, setBad] = useState(false);
   const Icon = CAT_ICON[item.category];
   if (item.image && !bad)
     return (
       <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={`${className} object-cover`} />
     );
+  const assets = (item.impact?.assets ?? []).slice(0, size === "sm" ? 1 : 2);
+  const dirs = new Set(assets.map((a) => a.dir));
+  const tone = dirs.size === 1 && dirs.has("up") ? "var(--profit)" : dirs.size === 1 && dirs.has("down") ? "var(--loss)" : "#3b82f6";
+  const txt = size === "lg" ? "text-4xl sm:text-5xl" : size === "md" ? "text-2xl" : "text-sm";
   return (
-    <div aria-hidden className={`${className} flex items-center justify-center bg-gradient-to-br from-primary-tint to-transparent`}>
-      <Icon size={big ? 56 : 40} className="text-icon opacity-40" strokeWidth={1.4} />
+    <div aria-hidden className={`${className} relative flex items-center justify-center overflow-hidden`}
+      style={{ background: `radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, ${tone} 22%, transparent), transparent 70%), linear-gradient(135deg, color-mix(in srgb, ${tone} 10%, var(--surface)), var(--surface))` }}>
+      <Icon size={size === "lg" ? 220 : size === "md" ? 120 : 60} strokeWidth={1} className="absolute -bottom-6 -end-4 opacity-[0.07]" />
+      {assets.length ? (
+        <div className={`relative flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-mono font-black tracking-tight ${txt}`}>
+          {assets.map((a) => {
+            const c = a.dir === "up" ? "var(--profit)" : a.dir === "down" ? "var(--loss)" : "#60a5fa";
+            const A = a.dir === "up" ? ArrowUp : a.dir === "down" ? ArrowDown : Equal;
+            return <span key={a.sym} className="inline-flex items-center gap-1" style={{ color: c }}>{a.sym}<A size={size === "lg" ? 40 : size === "md" ? 24 : 14} strokeWidth={3} /></span>;
+          })}
+        </div>
+      ) : (
+        <Icon size={size === "lg" ? 64 : size === "md" ? 40 : 24} className="relative text-icon opacity-50" strokeWidth={1.4} />
+      )}
     </div>
   );
 }
@@ -144,14 +163,17 @@ function relTime(iso: string, lang: Lang) {
   return rtf.format(-Math.round(sec / 86400), "day");
 }
 
-/** Does a news asset ("XAU", "USD", "EUR/USD", "OIL", "BTC") concern this trading symbol ("XAUUSD", "EURUSD.m", "USOIL")? */
-export function assetHits(asset: string, symbol: string): boolean {
+/** Does a news asset ("XAU", "USD", "EUR/USD", "OIL", "BTC") concern this trading symbol ("XAUUSD", "EURUSD.m",
+ *  "USOIL")? The symbol's main asset (its first: EUR in EURUSD, XAU in XAUUSD) always counts; its quote currency (USD
+ *  in EURUSD) only for a very-high story, so ordinary dollar news does not flood every USD pair. */
+export function assetHits(asset: string, symbol: string, level: Level = "high"): boolean {
   const s = symbol.toUpperCase().replace(/[^A-Z]/g, "");
   const a = asset.toUpperCase();
-  if (a === "OIL") return /OIL|WTI|BRENT|XTI|XBR|CL/.test(s);
-  if (a === "XAU") return s.includes("XAU") || s.includes("GOLD");
+  if (a === "OIL") return /OIL|WTI|BRENT|XTI|XBR|^CL/.test(s);
+  if (a === "XAU") return s.startsWith("XAU") || s.includes("GOLD");
   if (a.includes("/")) return a.split("/").every((p) => s.includes(p));
-  return a.length >= 3 && s.includes(a);
+  if (a.length < 3 || !s.includes(a)) return false;
+  return s.startsWith(a) || level === "high";
 }
 
 /** The symbols a trader is in now (open) and traded lately (90 days). */
@@ -184,8 +206,13 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
   const syms = useMemo(() => mySymbols(trades), [trades]);
-  const openHit = (i: Item) => syms.open.find((sym) => (i.impact?.assets ?? []).some((a) => assetHits(a.sym, sym)));
-  const forMe = (i: Item) => syms.all.some((sym) => (i.impact?.assets ?? []).some((a) => assetHits(a.sym, sym)));
+  // only medium and very-high stories: a background item never reaches "For you" or the open-trade badge
+  const hits = (i: Item, list: string[]) => {
+    const lv = i.impact?.level ?? "low";
+    return lv === "low" ? undefined : list.find((sym) => (i.impact?.assets ?? []).some((a) => assetHits(a.sym, sym, lv)));
+  };
+  const openHit = (i: Item) => hits(i, syms.open);
+  const forMe = (i: Item) => !!hits(i, syms.all);
   const [open, setOpen] = useState<number | null>(null);
   const [dir, setDir] = useState<"next" | "prev" | "none">("none");
 
@@ -380,7 +407,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <article className={`group relative overflow-hidden rounded-2xl border bg-surface lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_50%,transparent)]" : "border-border"}`}>
             <button type="button" onClick={() => openItem(hero)} className="flex h-full w-full flex-col text-start">
               <div className="relative h-56 w-full shrink-0 overflow-hidden sm:h-72 xl:h-80">
-                <Cover item={hero} big className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                <Cover item={hero} size="lg" className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
                 <div className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-2 pe-10">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
                     <span className={`h-2 w-2 rounded-full ${hero.impact?.level === "high" ? "animate-pulse" : ""}`} style={{ background: SEV_DOT[hero.impact?.level ?? "low"] }} />
@@ -428,7 +455,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
               {rest.map((i) => (
                 <li key={i.id} className="flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0 hover:bg-primary-tint/40">
                   <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-                    <Cover item={i} className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
+                    <Cover item={i} size="sm" className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span dir="auto" className="line-clamp-2 font-semibold leading-snug">{i.title}</span>
                       {meta(i)}
@@ -470,7 +497,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
               </button>
               <article key={i.id} className={`max-h-[90vh] min-w-0 flex-1 overflow-y-auto rounded-2xl border bg-surface ${level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_60%,transparent)]" : "border-icon"} ${dir === "next" ? "news-slide-next" : dir === "prev" ? "news-slide-prev" : ""}`}>
                 <div className="relative h-52 overflow-hidden sm:h-64">
-                  <Cover item={i} big className="h-full w-full" />
+                  <Cover item={i} size="lg" className="h-full w-full" />
                   <span className="absolute start-4 top-4"><Sev level={level} t={t} big /></span>
                   <HeartButton on={interests.has(newsKey(i))} label={interests.has(newsKey(i)) ? t("unfollow") : t("follow")} onClick={() => interests.toggle(newsKey(i))} overlay className="absolute end-14 top-3" />
                   <button type="button" aria-label="close" onClick={() => setOpen(null)} className="icon-btn absolute end-3 top-3 !h-8 !w-8 bg-black/50"><X size={18} className="text-white" /></button>
