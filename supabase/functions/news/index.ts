@@ -87,6 +87,9 @@ const ISO = new Set("USD EUR GBP JPY AUD CAD CHF NZD CNY".split(" "));
 const HIGH = /\b(war|invasion|invad\w+|missiles?|airstrikes?|nuclear|sanctions?|embargo|default|bankrupt\w*|collapse[sd]?|flash crash|emergency|exploit(?:ed)?|hack(?:ed|s)?|rate (?:hike|cut)s?|(?:raises?|cuts?|hikes?|slash\w*) (?:interest )?rates?|fomc|interest rate decision|monetary policy decision|blockade|hormuz|coup|escalat\w+|liquidations?|tariffs?|market turmoil)\b/i;
 const MEDIUM = /\b(inflation|cpi|ppi|payrolls?|nfp|jobs report|unemployment|gdp|pmi|retail sales|yields?|opec|oil|crude|etf|sec|regulat\w+|central bank|fed|ecb|boj|boe|powell|lagarde|treasury|ceasefire|talks|summit|election|bitcoin|ethereum|gold)\b/i;
 
+const US_DATA = /\b(payrolls?|nonfarm|non-farm|jobs (?:report|market|data|growth)|job (?:gains|growth|losses)|jobless|unemployment rate|cpi|inflation|pce|gdp|retail sales|ism)\b/i;
+const DATA_WEAK = /\b(disappoint\w*|miss(?:es|ed)?|weak(?:er|ens?)?|slump\w*|cool(?:s|ed|ing)?|soft(?:er|ens?)?|brakes|drop\w*|fall(?:s|en)?|fell|decline\w*|contract\w*|slow\w*)\b/i;
+const DATA_STRONG = /\b(beat(?:s|en)?|strong(?:er)?|hot(?:ter)?|surg\w*|jump\w*|accelerat\w*|robust|blowout|tops? (?:estimates|forecasts?))\b/i;
 const ESCALATE = /\b(war|missiles?|airstrikes?|attack\w*|escalat\w+|tensions?|conflict|invasion|strikes?|blockade|hormuz|sanctions?)\b/i;
 const PEACE = /\b(ceasefire|cease-fire|peace deal|truce|de-escalat\w+|talks resume|agreement reached)\b/i;
 const HAWK = /\b(hike|hikes|hiking|hawkish|higher for longer|strong jobs|hot inflation|stronger dollar|yields? (?:rise|jump|climb)\w*|raises? rates?)\b/i;
@@ -103,7 +106,7 @@ const AR_MED = arWord("التضخم|الفيدرالي|الاحتياطي الف
 // "دولار" / "يورو" alone are usually units ("100 ألف دولار"): only the definite forms name the currency
 const AR_ASSETS: [RegExp, string][] = [
   [arWord("الذهب|ذهب|المعدن الأصفر"), "XAU"], [arWord("النفط|نفط|برنت|الخام"), "OIL"],
-  [arWord("الدولار|الدولار الأمريكي|الفيدرالي|الاحتياطي الفيدرالي|باول"), "USD"],
+  [arWord("الدولار|الدولار الأمريكي|الفيدرالي|الاحتياطي الفيدرالي|باول|الوظائف الأمريكية|الاقتصاد الأمريكي|التضخم الأمريكي|التضخم في أمريكا"), "USD"],
   [arWord("اليورو|المركزي الأوروبي|لاغارد"), "EUR"], [arWord("الين|الين الياباني|بنك اليابان"), "JPY"],
   [arWord("الإسترليني|الجنيه الإسترليني|بنك إنجلترا"), "GBP"], [arWord("بيتكوين|البيتكوين"), "BTC"], [arWord("إيثريوم|الإيثريوم"), "ETH"],
 ];
@@ -152,6 +155,15 @@ export function analyze(title: string, summary: string, source: string, bank?: s
   if (/\b(gold|xau|bullion)\b/i.test(text)) add("XAU", near(title, /\b(gold|xau|bullion)\b/i, text));
   if (/\b(oil|crude|brent|wti)\b/i.test(text)) add("OIL", near(title, /\b(oil|crude|brent|wti)\b/i, text));
 
+  // US data releases speak for the dollar even when the headline never says "dollar". The data's own tone decides
+  // (a miss / weak / cooling print = down, a beat / strong / hot one = up); else the headline's words, unless they
+  // already belong to another asset ("gold rebounds…"). Rising unemployment / jobless claims read the other way round.
+  if (US_DATA.test(text) && /\b(us|u\.s\.|american|nonfarm|non-farm|payrolls?|fed)\b/i.test(text) && !assets.some((a) => a.sym.includes("USD"))) {
+    const weak = DATA_WEAK.test(text), strong = DATA_STRONG.test(text);
+    let d: Dir = weak && !strong ? "down" : strong && !weak ? "up" : assets.length ? "flat" : sentiment(title);
+    if (!weak && !strong && /\b(unemployment|jobless)\b/i.test(title) && !/\b(payrolls?|jobs)\b/i.test(title) && d !== "flat") d = d === "up" ? "down" : "up";
+    add("USD", d);
+  }
   const macroHawk = HAWK.test(text), macroDove = DOVE.test(text);
   if (/\b(fed|federal reserve|fomc|powell|dollar|usd|greenback|treasury)\b/i.test(text) && !assets.some((a) => a.sym.includes("USD"))) {
     const d: Dir = macroHawk && !macroDove ? "up" : macroDove && !macroHawk ? "down" : near(title, /\b(dollar|usd|greenback)\b/i, "");

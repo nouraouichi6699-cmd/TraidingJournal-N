@@ -5,11 +5,12 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
+  SlidersHorizontal, TriangleAlert, CalendarDays,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
 import type { Key } from "../i18n";
-import type { Lang } from "../types";
+import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
 
@@ -111,7 +112,64 @@ function Cover({ item, className, big }: { item: Item; className: string; big?: 
   );
 }
 
-export default function NewsView({ t, lang, interests }: { t: (k: Key) => string; lang: Lang; interests: Interests }) {
+// ---------- the compact layout (top three with covers, then a list) ----------
+type L3 = readonly [string, string, string];
+const TX = {
+  forYou: ["For you", "يهمّك", "Pour vous"],
+  forYouTip: ["News on the symbols you trade (from your journal)", "أخبار الرموز اللي تتداول فيها (من الجورنال متاعك)", "Les actualités des symboles que vous tradez (votre journal)"],
+  forYouNone: ["No news yet on the symbols you trade.", "ما فماش أخبار توّا على الرموز اللي تتداول فيها.", "Pas encore d'actualités sur vos symboles."],
+  langAll: ["All", "الكل", "Toutes"],
+  langAr: ["Arabic", "عربي", "Arabe"],
+  langLabel: ["Language", "اللغة", "Langue"],
+  filters: ["Filters", "فلاتر", "Filtres"],
+  latest: ["Latest", "الأحدث", "Dernières"],
+  affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
+  next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
+  nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
+  openCal: ["Open the calendar", "افتح التقويم", "Ouvrir le calendrier"],
+  confirmed: ["confirmed by {n} sources", "مؤكد من {n} مصادر", "confirmé par {n} sources"],
+} satisfies Record<string, L3>;
+const SEV_DOT: Record<Level, string> = { high: "var(--impact-high)", medium: "#f59e0b", low: "#71717a" };
+const AR_RE = /[\u0600-\u06FF]/;
+const isArabic = (i: Item) => AR_RE.test(i.title);
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+
+/** "5 min ago", "2 hr. ago", "3 days ago" (Latin digits in Arabic too). */
+function relTime(iso: string, lang: Lang) {
+  const sec = (Date.now() - +new Date(iso)) / 1000;
+  const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { numeric: "auto", style: "narrow" });
+  if (sec < 60) return rtf.format(0, "minute");
+  if (sec < 3600) return rtf.format(-Math.round(sec / 60), "minute");
+  if (sec < 86400) return rtf.format(-Math.round(sec / 3600), "hour");
+  return rtf.format(-Math.round(sec / 86400), "day");
+}
+
+/** Does a news asset ("XAU", "USD", "EUR/USD", "OIL", "BTC") concern this trading symbol ("XAUUSD", "EURUSD.m", "USOIL")? */
+export function assetHits(asset: string, symbol: string): boolean {
+  const s = symbol.toUpperCase().replace(/[^A-Z]/g, "");
+  const a = asset.toUpperCase();
+  if (a === "OIL") return /OIL|WTI|BRENT|XTI|XBR|CL/.test(s);
+  if (a === "XAU") return s.includes("XAU") || s.includes("GOLD");
+  if (a.includes("/")) return a.split("/").every((p) => s.includes(p));
+  return a.length >= 3 && s.includes(a);
+}
+
+/** The symbols a trader is in now (open) and traded lately (90 days). */
+function mySymbols(trades: Trade[]) {
+  const since = Date.now() - 90 * 864e5;
+  const open = new Set<string>(), recent = new Set<string>();
+  for (const tr of trades) {
+    if (!tr.symbol) continue;
+    if (tr.status === "open") open.add(tr.symbol.toUpperCase());
+    else if (tr.entryTime && +new Date(tr.entryTime) >= since) recent.add(tr.symbol.toUpperCase());
+  }
+  return { open: [...open], all: [...new Set([...open, ...recent])] };
+}
+
+interface CalRow { time: string; currency: string; title: string; impact: string }
+
+export default function NewsView({ t, lang, interests, trades = [], onCalendar }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[]; onCalendar?: () => void }) {
+  const LL = (x: L3) => x[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
   const { glass } = useIconGlass();
   const ibtn = glass ? "icon-btn mz-no-glass" : "icon-btn border border-border"; // a coloured tile brings its own surface
   const [data, setData] = useState<Payload | null>(null);
@@ -121,6 +179,13 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
   const [source, setSource] = useState("");
   const [sev, setSev] = useState<Level | "">("");
   const [multi, setMulti] = useState(false);
+  const [mine, setMine] = useState(false); // "For you"
+  const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [cal, setCal] = useState<CalRow[]>([]);
+  const syms = useMemo(() => mySymbols(trades), [trades]);
+  const openHit = (i: Item) => syms.open.find((sym) => (i.impact?.assets ?? []).some((a) => assetHits(a.sym, sym)));
+  const forMe = (i: Item) => syms.all.some((sym) => (i.impact?.assets ?? []).some((a) => assetHits(a.sym, sym)));
   const [open, setOpen] = useState<number | null>(null);
   const [dir, setDir] = useState<"next" | "prev" | "none">("none");
 
@@ -135,6 +200,14 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
     if (newest) markNewsSeen(newest); // the top bar's News count goes back to zero
   };
   useEffect(() => { void load(); }, []);
+  // the next big releases, for the side column
+  useEffect(() => {
+    let live = true;
+    void supabase.functions.invoke("news", { body: { type: "calendar" } }).then(({ data }) => {
+      if (live && Array.isArray(data?.events)) setCal(data.events as CalRow[]);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const setCats = (next: Cat[]) => {
     setF((f) => ({ ...f, cats: next }));
@@ -150,9 +223,28 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
         (!source || i.sources.includes(source)) &&
         (!sev || (i.impact?.level ?? "low") === sev) &&
         (!multi || i.sources.length > 1) &&
+        (langF === "all" || (langF === "ar") === isArabic(i)) &&
+        (!mine || forMe(i)) &&
         (!n || (i.title + " " + i.summary).toLowerCase().includes(n)),
     );
-  }, [data, cats, q, source, sev, multi]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, cats, q, source, sev, multi, langF, mine, syms]);
+  const mineCount = useMemo(() => (data?.items ?? []).filter(forMe).length, [data, syms]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the top three: the newest very-high story leads (else the newest), then the next two, covers first
+  const { hero, side, rest } = useMemo(() => {
+    const hero = items.find((i) => i.impact?.level === "high") ?? items[0];
+    const others = items.filter((i) => i !== hero);
+    const side = [...others.filter((i) => i.image), ...others.filter((i) => !i.image)].slice(0, 2);
+    return { hero, side, rest: others.filter((i) => !side.includes(i)) };
+  }, [items]);
+  const upcoming = useMemo(() => {
+    const now = Date.now();
+    const fut = cal.filter((e) => +new Date(e.time) > now && (e.impact === "high" || e.impact === "medium"));
+    const high = fut.filter((e) => e.impact === "high");
+    return (high.length >= 3 ? high : fut).slice(0, 5);
+  }, [cal]);
+  const activeFilters = (sev ? 1 : 0) + (source ? 1 : 0) + (multi ? 1 : 0);
 
   const go = (d: 1 | -1) => {
     if (open === null) return;
@@ -178,11 +270,36 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
   const fmtTime = (iso: string) =>
     new Intl.DateTimeFormat(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 
+  const openItem = (i: Item) => { setDir("none"); setOpen(items.indexOf(i)); };
+  const heart = (i: Item, overlay?: boolean, className = "") => (
+    <HeartButton on={interests.has(newsKey(i))} label={interests.has(newsKey(i)) ? t("unfollow") : t("follow")} onClick={() => interests.toggle(newsKey(i))} overlay={overlay} className={className} />
+  );
+  const dot = (level: Level) => <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: SEV_DOT[level] }} />;
+  const meta = (i: Item) => (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted">
+      {dot(i.impact?.level ?? "low")}
+      <span className="sr-only">{t(SEV_KEY[i.impact?.level ?? "low"])}</span>
+      <span className="truncate">{i.sources[0]}</span>
+      <span aria-hidden>·</span>
+      <time dateTime={i.date} title={fmtTime(i.date)}>{relTime(i.date, lang)}</time>
+      {i.sources.length > 1 && <span className="inline-flex items-center gap-1 text-icon"><ShieldCheck size={12} />+{i.sources.length - 1}</span>}
+    </span>
+  );
+  const affects = (i: Item, overlay?: boolean) => {
+    const sym = openHit(i);
+    return sym ? (
+      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-[#fcd34d] ${overlay ? "bg-black/75" : "border border-[#fcd34d]/30 bg-[#fcd34d]/10"}`}>
+        <TriangleAlert size={13} />{fill(LL(TX.affects), { s: sym })}
+      </span>
+    ) : null;
+  };
+  const one = (i: Item) => { const a = i.impact?.assets ?? []; return a.length ? <Assets assets={a.slice(0, 1)} t={t} /> : null; };
   const chip = (on: boolean) =>
-    `rounded-full border px-3 py-1 text-sm font-medium ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
+    `rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
 
   return (
-    <section className="mx-auto flex max-w-5xl flex-col gap-4">
+    <section className="flex w-full flex-col gap-4">
+      {/* search */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
           <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-icon" />
@@ -193,82 +310,154 @@ export default function NewsView({ t, lang, interests }: { t: (k: Key) => string
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("newsInterests")}>
-        <button type="button" className={chip(cats.length === 0)} onClick={() => setCats([])}>{t("catAll")}</button>
-        {CATS.map((c) => (
-          <button key={c} type="button" aria-pressed={cats.includes(c)} className={chip(cats.includes(c))} onClick={() => toggle(c)}>
-            {t(`cat_${c}` as Key)}
+      {/* one filter row: topics + For you; language and the rest of the filters on the far side */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("newsInterests")}>
+          <button type="button" className={chip(cats.length === 0 && !mine)} onClick={() => { setCats([]); setMine(false); }}>{t("catAll")}</button>
+          <button type="button" aria-pressed={mine} title={LL(TX.forYouTip)} onClick={() => setMine(!mine)}
+            className={`${chip(mine)} inline-flex items-center gap-1.5 ${mine ? "" : "!border-[#fcd34d]/40 !text-[#fcd34d]"}`}>
+            {LL(TX.forYou)}{mineCount > 0 && <span className="tnum rounded-full bg-[#f5b731] px-1.5 text-[11px] font-bold text-black">{mineCount}</span>}
           </button>
-        ))}
-        <span className="mx-1 h-5 w-px bg-border" aria-hidden />
-        <select className="field !min-h-0 !w-auto !py-1 text-sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("newsSource")}>
-          <option value="">{t("allSources")}</option>
-          {(data?.sources ?? []).map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <button type="button" aria-pressed={multi} className={`${chip(multi)} flex items-center gap-1.5`} onClick={() => setMulti(!multi)}>
-          <ShieldCheck size={14} />{t("multiOnly")}
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("sevFilter")}>
-        <span className="text-sm font-semibold text-muted">{t("sevFilter")}:</span>
-        <button type="button" className={chip(sev === "")} onClick={() => setSev("")}>{t("catAll")}</button>
-        {LEVELS.map((l) => (
-          <button key={l} type="button" aria-pressed={sev === l} onClick={() => setSev(sev === l ? "" : l)} className={`rounded-full transition-transform ${sev === l ? "scale-110 ring-2 ring-icon ring-offset-2 ring-offset-bg" : "opacity-80 hover:opacity-100"}`}>
-            <Sev level={l} t={t} big />
+          {CATS.map((c) => (
+            <button key={c} type="button" aria-pressed={cats.includes(c)} className={chip(cats.includes(c))} onClick={() => toggle(c)}>
+              {t(`cat_${c}` as Key)}
+            </button>
+          ))}
+        </div>
+        <div className="relative ms-auto flex items-center gap-2">
+          <div role="group" aria-label={LL(TX.langLabel)} className="flex overflow-hidden rounded-xl border border-border text-xs">
+            {(["all", "en", "ar"] as const).map((l) => (
+              <button key={l} type="button" aria-pressed={langF === l} onClick={() => setLangF(l)}
+                className={`px-3 py-2 font-semibold ${langF === l ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}>
+                {l === "all" ? LL(TX.langAll) : l === "en" ? "EN" : LL(TX.langAr)}
+              </button>
+            ))}
+          </div>
+          <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}
+            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${activeFilters ? "border-icon text-icon" : "border-border text-muted hover:text-text"}`}>
+            <SlidersHorizontal size={15} />{LL(TX.filters)}{activeFilters > 0 && <span className="tnum rounded-full bg-primary-tint px-1.5 text-[11px]">{activeFilters}</span>}
           </button>
-        ))}
+          {filtersOpen && (
+            <>
+              <button type="button" aria-label="close" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setFiltersOpen(false)} />
+              <div className="absolute end-0 top-full z-40 mt-2 flex w-[min(340px,90vw)] flex-col gap-3 rounded-2xl border border-border bg-bg p-4 shadow-2xl">
+                <div>
+                  <p className="mb-1.5 text-xs font-semibold text-muted">{t("sevFilter")}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" className={chip(sev === "")} onClick={() => setSev("")}>{t("catAll")}</button>
+                    {LEVELS.map((l) => (
+                      <button key={l} type="button" aria-pressed={sev === l} onClick={() => setSev(sev === l ? "" : l)} className={`${chip(sev === l)} inline-flex items-center gap-1.5`}>
+                        {dot(l)}{t(SEV_KEY[l])}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <select className="field !min-h-0 !py-1.5 text-sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("newsSource")}>
+                  <option value="">{t("allSources")}</option>
+                  {(data?.sources ?? []).map((src) => <option key={src}>{src}</option>)}
+                </select>
+                <button type="button" aria-pressed={multi} className={`${chip(multi)} inline-flex items-center justify-center gap-1.5`} onClick={() => setMulti(!multi)}>
+                  <ShieldCheck size={14} />{t("multiOnly")}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
       </div>
 
       {err && <p role="alert" className="rounded-xl border border-loss/40 p-4 text-sm text-loss">{t("newsError")}</p>}
       {!err && !data && (
-        <div className="grid gap-4 sm:grid-cols-2" aria-busy="true" aria-label={t("loadingNews")}>
-          {[0, 1, 2, 3].map((k) => <div key={k} className={`news-skel h-48 rounded-2xl ${k === 0 ? "sm:col-span-2 h-60" : ""}`} />)}
+        <div className="grid gap-4 lg:grid-cols-3" aria-busy="true" aria-label={t("loadingNews")}>
+          <div className="news-skel h-[420px] rounded-2xl lg:col-span-2" />
+          <div className="flex flex-col gap-4"><div className="news-skel h-[202px] rounded-2xl" /><div className="news-skel h-[202px] rounded-2xl" /></div>
         </div>
       )}
-      {data && data.failed.length > 0 && <p className="text-xs text-muted">{t("someSourcesDown")} {data.failed.join(", ")}</p>}
-      {data && items.length === 0 && <p className="text-muted">{t("noNews")}</p>}
+      {data && items.length === 0 && <p className="text-muted">{mine ? LL(TX.forYouNone) : t("noNews")}</p>}
 
-      <ul className="grid gap-4 sm:grid-cols-2">
-        {items.map((i, idx) => {
-          const hero = idx === 0;
-          const level = i.impact?.level ?? "low";
-          return (
-            <li key={i.id} className={`relative ${hero ? "sm:col-span-2" : ""}`}>
-              <HeartButton on={interests.has(newsKey(i))} label={interests.has(newsKey(i)) ? t("unfollow") : t("follow")} onClick={() => interests.toggle(newsKey(i))} overlay className="absolute end-3 top-3 z-10" />
-              <button
-                type="button"
-                onClick={() => { setDir("none"); setOpen(idx); }}
-                style={{ ["--i" as string]: idx }}
-                className={`news-card group relative flex h-full w-full overflow-hidden rounded-2xl border bg-surface text-start ${hero ? "flex-col sm:flex-row" : "flex-col"} ${level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_50%,transparent)]" : "border-border"}`}
-              >
-                <div className={`relative shrink-0 overflow-hidden ${hero ? "h-48 sm:h-auto sm:w-[46%]" : "h-40"}`}>
-                  <Cover item={i} big={hero} className="h-full w-full transition-transform duration-500 group-hover:scale-110" />
-                  <span className="absolute start-3 top-3"><Sev level={level} t={t} /></span>
+      {/* the top three, with covers */}
+      {hero && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <article className={`group relative overflow-hidden rounded-2xl border bg-surface lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_50%,transparent)]" : "border-border"}`}>
+            <button type="button" onClick={() => openItem(hero)} className="flex h-full w-full flex-col text-start">
+              <div className="relative h-56 w-full shrink-0 overflow-hidden sm:h-72 xl:h-80">
+                <Cover item={hero} big className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                <div className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-2 pe-10">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
+                    <span className={`h-2 w-2 rounded-full ${hero.impact?.level === "high" ? "animate-pulse" : ""}`} style={{ background: SEV_DOT[hero.impact?.level ?? "low"] }} />
+                    {t(SEV_KEY[hero.impact?.level ?? "low"])}
+                  </span>
+                  <span className="ms-auto">{affects(hero, true)}</span>
                 </div>
-                <div className={`flex min-w-0 flex-1 flex-col ${hero ? "p-6" : "p-4"}`}>
-                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted">
-                    <span className="font-semibold text-icon">{t(`cat_${i.category}` as Key)}</span>
-                    <span aria-hidden>·</span>
-                    <time dateTime={i.date}>{fmtTime(i.date)}</time>
-                    {i.sources.length > 1 && (
-                      <span className="ms-auto flex items-center gap-1 rounded-full bg-primary-tint px-2 py-0.5 font-semibold text-icon"><ShieldCheck size={13} />{i.sources.length} {t("sourcesCount")}</span>
-                    )}
+              </div>
+              <div className="flex flex-1 flex-col gap-2 p-5">
+                {meta(hero)}
+                <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{hero.title}</h2>
+                {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-muted">{hero.summary}</p>}
+                <div className="mt-auto flex flex-wrap gap-1.5 pt-1"><Assets assets={(hero.impact?.assets ?? []).slice(0, 2)} t={t} /></div>
+              </div>
+            </button>
+            {heart(hero, true, "absolute end-3 top-3 z-10")}
+          </article>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            {side.map((i) => (
+              <article key={i.id} className="group relative overflow-hidden rounded-2xl border border-border bg-surface">
+                <button type="button" onClick={() => openItem(i)} className="flex h-full w-full flex-col text-start">
+                  <div className="relative h-32 w-full shrink-0 overflow-hidden xl:h-36">
+                    <Cover item={i} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                    {openHit(i) && <span className="absolute start-3 top-3">{affects(i, true)}</span>}
                   </div>
-                  <h3 dir="auto" className={`font-heading font-semibold leading-snug ${hero ? "text-xl sm:text-2xl" : "text-base"}`}>{i.title}</h3>
-                  {i.summary && <p dir="auto" className={`mt-2 text-sm text-muted ${hero ? "line-clamp-4" : "line-clamp-2"}`}>{i.summary}</p>}
-                  <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-3">
-                    <Assets assets={i.impact?.assets ?? []} t={t} />
+                  <div className="flex flex-1 flex-col gap-1.5 p-4">
+                    {meta(i)}
+                    <h3 dir="auto" className="line-clamp-2 font-heading font-semibold leading-snug">{i.title}</h3>
+                    <div className="mt-auto flex flex-wrap gap-1.5 pt-1">{one(i)}</div>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    {i.sources.map((s) => <span key={s} className="rounded-full border border-border px-2 py-0.5 text-xs text-muted">{s}</span>)}
-                  </div>
-                </div>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+                </button>
+                {heart(i, true, "absolute end-3 top-3 z-10")}
+              </article>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* the rest as a list, with the calendar beside it */}
+      <div className="flex flex-wrap items-start gap-4">
+        {rest.length > 0 && (
+          <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
+            <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
+              {rest.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0 hover:bg-primary-tint/40">
+                  <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                    <Cover item={i} className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <span dir="auto" className="line-clamp-2 font-semibold leading-snug">{i.title}</span>
+                      {meta(i)}
+                    </span>
+                  </button>
+                  <span className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">{openHit(i) ? affects(i) : one(i)}</span>
+                  {heart(i, false, "shrink-0")}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <aside className="flex min-w-[260px] flex-[1_1_300px] flex-col gap-3 rounded-2xl border border-border bg-surface p-4 lg:mt-6">
+          <h3 className="flex items-center gap-2 text-sm font-bold"><CalendarDays size={15} className="text-icon" />{LL(TX.next)}</h3>
+          {upcoming.length === 0 ? <p className="text-xs text-muted">{LL(TX.nextNone)}</p> : (
+            <ul className="flex flex-col gap-2.5 text-sm">
+              {upcoming.map((e) => (
+                <li key={e.time + e.currency + e.title} className="flex items-center gap-2.5">
+                  <span className="tnum w-11 shrink-0 text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
+                  <span className="min-w-0 flex-1 truncate" title={e.title}><b className="tnum">{e.currency}</b> {e.title}</span>
+                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
+                </li>
+              ))}
+            </ul>
+          )}
+          {onCalendar && <button type="button" onClick={onCalendar} className="self-start text-xs font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
+          {data && data.failed.length > 0 && <p className="text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</p>}
+        </aside>
+      </div>
 
       {open !== null && items[open] && (() => {
         const i = items[open];
