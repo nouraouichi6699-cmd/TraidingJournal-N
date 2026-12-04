@@ -324,6 +324,13 @@ async function loadCalendar() {
 // remembered per link so a page is read once.
 const COVER_TRIES = 40, COVER_PARALLEL = 8;
 const coverOf = new Map<string, string | null>();
+const PAGE_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+  Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9,ar;q=0.8",
+};
+/** How the last round of cover look-ups went, per source: [found, tried] (sent along, to see who blocks). */
+let coverStats: Record<string, [number, number]> = {};
 
 /** The share picture named in an article page's <head>, or undefined. */
 export function shareImage(html: string, base: string): string | undefined {
@@ -342,6 +349,7 @@ export function shareImage(html: string, base: string): string | undefined {
 
 async function addCovers(items: Item[]) {
   const todo = items.filter((i) => !i.image).slice(0, COVER_TRIES);
+  const stats: Record<string, [number, number]> = {};
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
@@ -349,14 +357,18 @@ async function addCovers(items: Item[]) {
       if (coverOf.has(it.url)) { it.image = coverOf.get(it.url) ?? undefined; continue; }
       let img: string | undefined;
       try {
-        const r = await fetch(it.url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; MizanNews/1.0)", Accept: "text/html" }, signal: AbortSignal.timeout(4000) });
+        // asked like an ordinary browser would: several publishers turn away anything that looks like a script
+        const r = await fetch(it.url, { headers: PAGE_HEADERS, redirect: "follow", signal: AbortSignal.timeout(4000) });
         if (r.ok && (r.headers.get("content-type") ?? "").includes("html")) img = shareImage(await r.text(), r.url || it.url);
       } catch { /* no cover */ }
       coverOf.set(it.url, img ?? null);
       if (img) it.image = img;
+      const st = (stats[it.sources[0]] ??= [0, 0]);
+      st[1]++; if (img) st[0]++;
     }
   };
   await Promise.all(Array.from({ length: COVER_PARALLEL }, worker));
+  coverStats = stats;
   if (coverOf.size > 2000) for (const k of [...coverOf.keys()].slice(0, 1000)) coverOf.delete(k); // keep it small
 }
 
@@ -399,7 +411,7 @@ Deno.serve(async (req) => {
     });
   }
   const { items, failed, at } = await load();
-  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source) }), {
+  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats }), {
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
   });
 });

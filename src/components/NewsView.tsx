@@ -22,7 +22,7 @@ interface Item {
   id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string;
   image?: string; impact?: { level: Level; assets: Asset[] };
 }
-interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[] }
+interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[]; covers?: Record<string, [number, number]> }
 
 const CATS: Cat[] = ["forex", "crypto", "geopolitics", "economy"];
 const LEVELS: Level[] = ["high", "medium", "low"];
@@ -101,13 +101,53 @@ function Assets({ assets, t }: { assets: Asset[]; t: (k: Key) => string }) {
 /** The story's picture; with none (or a broken one), a cover drawn from the story itself: the assets it moves, with
  *  their arrows, on a ground tinted by the direction (green up, red down, blue mixed or flat), the topic's icon faint
  *  behind. `size`: "lg" the lead story, "md" the cards, "sm" the list rows. */
+// Real photos by topic (free-licence stock pictures kept in public/news-covers/) for stories the publisher gave no
+// picture: the story's first asset picks the topic, its id the variant. A file not there yet falls back to the drawn cover.
+const TOPIC_PHOTOS: Record<string, number> = {
+  gold: 3, oil: 2, dollar: 2, fed: 1, euro: 1, ecb: 1, yen: 1, pound: 1, bitcoin: 2, crypto: 1, world: 2, bank: 1, market: 2,
+};
+function topicOf(item: Item): string {
+  const a = (item.impact?.assets ?? [])[0]?.sym.toUpperCase() ?? "";
+  const fed = /\b(fed|fomc|powell|federal reserve)\b/i.test(item.title) || item.sources.includes("Federal Reserve");
+  const ecb = /\b(ecb|lagarde)\b/i.test(item.title) || item.sources.includes("ECB");
+  if (a === "XAU") return "gold";
+  if (a === "OIL") return "oil";
+  if (a === "BTC") return "bitcoin";
+  if (a === "ETH" || item.category === "crypto") return "crypto";
+  if (a.startsWith("USD")) return fed ? "fed" : "dollar";
+  if (a.startsWith("EUR")) return ecb ? "ecb" : "euro";
+  if (a.startsWith("JPY")) return "yen";
+  if (a.startsWith("GBP")) return "pound";
+  if (item.category === "geopolitics") return "world";
+  if (item.category === "economy") return fed ? "fed" : ecb ? "ecb" : "bank";
+  return "market";
+}
+function topicPhoto(item: Item): string {
+  const t = topicOf(item), n = TOPIC_PHOTOS[t] ?? 1;
+  let h = 0;
+  for (const ch of item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return `/news-covers/${t}-${(h % n) + 1}.jpg`;
+}
+
 function Cover({ item, className, size = "md" }: { item: Item; className: string; size?: "sm" | "md" | "lg"; big?: boolean }) {
-  const [bad, setBad] = useState(false);
+  // the publisher's picture, else a topic photo, else the drawn cover
+  const [step, setStep] = useState(item.image ? 0 : 1);
   const Icon = CAT_ICON[item.category];
-  if (item.image && !bad)
+  if (step < 2) {
+    const first = (item.impact?.assets ?? [])[0];
     return (
-      <img src={item.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setBad(true)} className={`${className} object-cover`} />
+      <span className={`${className} relative block overflow-hidden`}>
+        <img src={step === 0 ? item.image : topicPhoto(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setStep(step + 1)} className="h-full w-full object-cover" />
+        {/* on a stock photo the story's own direction stays readable */}
+        {step === 1 && first && size !== "sm" && (
+          <span className={`absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 font-mono font-bold ${size === "lg" ? "text-base" : "text-xs"}`}
+            style={{ color: first.dir === "up" ? "var(--profit)" : first.dir === "down" ? "var(--loss)" : "#60a5fa" }}>
+            {first.sym}{first.dir === "up" ? <ArrowUp size={14} strokeWidth={3} /> : first.dir === "down" ? <ArrowDown size={14} strokeWidth={3} /> : <Equal size={14} strokeWidth={3} />}
+          </span>
+        )}
+      </span>
     );
+  }
   const assets = (item.impact?.assets ?? []).slice(0, size === "sm" ? 1 : 2);
   const dirs = new Set(assets.map((a) => a.dir));
   const tone = dirs.size === 1 && dirs.has("up") ? "var(--profit)" : dirs.size === 1 && dirs.has("down") ? "var(--loss)" : "#3b82f6";
@@ -223,6 +263,8 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     setBusy(false);
     if (error || !data?.items) return setErr(true);
     setData(data as Payload);
+    // which publishers gave a picture through their article page ([found, tried]): blocked ones show 0
+    if (data.covers && Object.keys(data.covers).length) console.info("[news] article pictures found", data.covers);
     const newest = (data as Payload).items.reduce((m, i) => (i.date > m ? i.date : m), "");
     if (newest) markNewsSeen(newest); // the top bar's News count goes back to zero
   };
