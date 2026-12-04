@@ -104,7 +104,7 @@ function Assets({ assets, t }: { assets: Asset[]; t: (k: Key) => string }) {
 // Real photos by topic (free-licence stock pictures kept in public/news-covers/) for stories the publisher gave no
 // picture: the story's first asset picks the topic, its id the variant. A file not there yet falls back to the drawn cover.
 const TOPIC_PHOTOS: Record<string, number> = {
-  gold: 3, oil: 2, dollar: 2, fed: 1, euro: 1, ecb: 1, yen: 1, pound: 1, bitcoin: 2, crypto: 1, world: 2, bank: 1, market: 2,
+  gold: 3, oil: 3, dollar: 2, fed: 1, euro: 1, ecb: 1, yen: 1, pound: 1, bitcoin: 2, crypto: 0, world: 2, bank: 1, market: 1,
 };
 function topicOf(item: Item): string {
   const a = (item.impact?.assets ?? [])[0]?.sym.toUpperCase() ?? "";
@@ -122,8 +122,9 @@ function topicOf(item: Item): string {
   if (item.category === "economy") return fed ? "fed" : ecb ? "ecb" : "bank";
   return "market";
 }
-function topicPhoto(item: Item): string {
-  const t = topicOf(item), n = TOPIC_PHOTOS[t] ?? 1;
+function topicPhoto(item: Item): string | null {
+  const t = topicOf(item), n = TOPIC_PHOTOS[t] ?? 0;
+  if (!n) return null; // no photo for this topic yet: the drawn cover
   let h = 0;
   for (const ch of item.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return `/news-covers/${t}-${(h % n) + 1}.jpg`;
@@ -131,13 +132,14 @@ function topicPhoto(item: Item): string {
 
 function Cover({ item, className, size = "md" }: { item: Item; className: string; size?: "sm" | "md" | "lg"; big?: boolean }) {
   // the publisher's picture, else a topic photo, else the drawn cover
-  const [step, setStep] = useState(item.image ? 0 : 1);
+  const photo = topicPhoto(item);
+  const [step, setStep] = useState(item.image ? 0 : photo ? 1 : 2);
   const Icon = CAT_ICON[item.category];
   if (step < 2) {
     const first = (item.impact?.assets ?? [])[0];
     return (
       <span className={`${className} relative block overflow-hidden`}>
-        <img src={step === 0 ? item.image : topicPhoto(item)} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setStep(step + 1)} className="h-full w-full object-cover" />
+        <img src={step === 0 ? item.image : photo ?? ""} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setStep(step === 0 && photo ? 1 : 2)} className="h-full w-full object-cover" />
         {/* on a stock photo the story's own direction stays readable */}
         {step === 1 && first && size !== "sm" && (
           <span className={`absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 font-mono font-bold ${size === "lg" ? "text-base" : "text-xs"}`}
