@@ -319,10 +319,23 @@ async function loadCalendar() {
   return calCache;
 }
 
+// ---------- only what can move a market ----------
+// General news outlets also carry sport, culture and local politics: from them keep only stories the impact estimate
+// ties to an asset or rates medium or more. Sport never stays, from any source.
+const GENERAL = new Set(["Al Jazeera", "BBC News", "Al Jazeera Arabic", "Sky News Arabia", "CNN Arabic"]);
+const SPORT = /\b(premier league|champions league|la liga|serie a|bundesliga|ligue 1|football|soccer|nba|nfl|nhl|tennis|wimbledon|formula (?:1|one)|grand prix|olympics?|world cup|cricket|golf|lineups?|kick-?off|transfer window)\b/i;
+const SPORT_AR = /(كرة القدم|مباراة|مباريات|الدوري|كأس العالم|كأس ملك|ريال مدريد|برشلونة|ليفربول|تشيلسي|المنتخب|منتخب|لاعب|ركلات|البطولة)/;
+export function relevant(i: Item): boolean {
+  const text = `${i.title} ${i.summary}`;
+  if (SPORT.test(text) || SPORT_AR.test(text)) return false;
+  if (!i.sources.some((s) => GENERAL.has(s))) return true;
+  return i.impact.assets.length > 0 || i.impact.level !== "low";
+}
+
 // ---------- covers for stories whose feed gives no picture ----------
 // The article page's share picture (og:image / twitter:image: what a link preview shows), for the newest stories only,
 // remembered per link so a page is read once.
-const COVER_TRIES = 40, COVER_PARALLEL = 8;
+const COVER_TRIES = 80, COVER_PARALLEL = 12;
 const coverOf = new Map<string, string | null>();
 const PAGE_HEADERS = {
   "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
@@ -348,7 +361,9 @@ export function shareImage(html: string, base: string): string | undefined {
 }
 
 async function addCovers(items: Item[]) {
-  const todo = items.filter((i) => !i.image).slice(0, COVER_TRIES);
+  // a source whose pages gave nothing last round (3 tries or more) is skipped: it blocks us, no time lost on it
+  const blocked = new Set(Object.entries(coverStats).filter(([, [f, n]]) => f === 0 && n >= 3).map(([src]) => src));
+  const todo = items.filter((i) => !i.image && !(blocked.has(i.sources[0]) && !coverOf.has(i.url))).slice(0, COVER_TRIES);
   const stats: Record<string, [number, number]> = {};
   let next = 0;
   const worker = async () => {
@@ -392,7 +407,7 @@ async function load() {
       return [];
     }),
   );
-  const items = merge(results.flat()).slice(0, 200);
+  const items = merge(results.flat().filter(relevant)).slice(0, 200);
   await addCovers(items);
   cache = { at: Date.now(), items, failed };
   return cache;

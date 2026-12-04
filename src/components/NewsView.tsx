@@ -458,7 +458,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                   <span className="ms-auto">{affects(hero, true)}</span>
                 </div>
               </div>
-              <div className="flex flex-1 flex-col gap-2 p-5">
+              <div dir={isArabic(hero) ? "rtl" : undefined} className="flex flex-1 flex-col gap-2 p-5">
                 {meta(hero)}
                 <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{hero.title}</h2>
                 {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-muted">{hero.summary}</p>}
@@ -475,7 +475,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     <Cover item={i} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
                     {openHit(i) && <span className="absolute start-3 top-3">{affects(i, true)}</span>}
                   </div>
-                  <div className="flex flex-1 flex-col gap-1.5 p-4">
+                  <div dir={isArabic(i) ? "rtl" : undefined} className="flex flex-1 flex-col gap-1.5 p-4">
                     {meta(i)}
                     <h3 dir="auto" className="line-clamp-2 font-heading font-semibold leading-snug">{i.title}</h3>
                     <div className="mt-auto flex flex-wrap gap-1.5 pt-1">{one(i)}</div>
@@ -498,7 +498,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                 <li key={i.id} className="flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0 hover:bg-primary-tint/40">
                   <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
                     <Cover item={i} size="sm" className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
-                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                    <span dir={isArabic(i) ? "rtl" : undefined} className="flex min-w-0 flex-1 flex-col gap-1">
                       <span dir="auto" className="line-clamp-2 font-semibold leading-snug">{i.title}</span>
                       {meta(i)}
                     </span>
