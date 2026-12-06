@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
-  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star, Flame, Briefcase, BadgeCheck, Building2,
+  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star, Flame, BadgeCheck, Building2, Target,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
@@ -209,6 +209,10 @@ const TX = {
   tipFlat: ["no clear direction for {s}", "ما فماش اتجاه واضح لـ {s}", "pas de direction claire pour {s}"],
   tipStrength: ["Strength: {l}", "القوّة: {l}", "Force : {l}"],
   tipWords: ["From the words: {w}", "من الكلمات: {w}", "D'après les mots : {w}"],
+  tipAcc: ["Past calls on {s}: {p}% right (4 h, {n})", "التوقّعات اللي فاتت على {s}: {p}% صحاح (4 ساعات، {n})", "Appels passés sur {s} : {p}% justes (4 h, {n})"],
+  tipAccWait: ["Past calls on {s}: still measuring ({n})", "التوقّعات اللي فاتت على {s}: مازلنا نقيسو ({n})", "Appels passés sur {s} : mesure en cours ({n})"],
+  accAll: ["Direction calls right: {p}% (4 h after, {n} calls)", "التوقّعات الصحيحة: {p}% (بعد 4 ساعات، {n} توقّع)", "Directions justes : {p}% (4 h après, {n} appels)"],
+  accWait: ["Measuring direction calls against prices… ({n} so far)", "نقيسو التوقّعات بالأسعار… ({n} لتوّا)", "Mesure des directions en cours… ({n})"],
   tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
@@ -259,6 +263,8 @@ function mySymbols(trades: Trade[]) {
   return { open: [...open], all: [...new Set([...open, ...recent])] };
 }
 
+interface Score { n: number; hit: number }
+const pct = (s: Score) => Math.round((s.hit / s.n) * 100);
 interface CalRow { time: string; currency: string; title: string; impact: string }
 
 export default function NewsView({ t, lang, interests, trades = [], onCalendar }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[]; onCalendar?: () => void }) {
@@ -303,6 +309,15 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     if (newest) markNewsSeen(newest); // the top bar's News count goes back to zero
   };
   useEffect(() => { void load(); }, []);
+  // how past direction calls did against real prices (4 h after the story)
+  const [acc, setAcc] = useState<{ all: Score; bySym: Record<string, Score> } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void supabase.functions.invoke("news", { body: { type: "accuracy" } }).then(({ data }) => {
+      if (live && data?.h4?.all) setAcc(data.h4);
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   // the next big releases, for the side column
   useEffect(() => {
     let live = true;
@@ -475,6 +490,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                 <b className="text-sm" style={{ color: col }}>{fill(LL(a.dir === "up" ? TX.tipUp : a.dir === "down" ? TX.tipDown : TX.tipFlat), { s: symLabel(a.sym) })}</b>
                 <span>{fill(LL(TX.tipStrength), { l: t(SEV_KEY[lv]) })}</span>
                 {triggers(i.title).length > 0 && <span className="text-muted">{fill(LL(TX.tipWords), { w: triggers(i.title).join(", ") })}</span>}
+                {(() => { const sc = acc?.bySym[a.sym]; return sc ? <span className="text-muted">{fill(LL(sc.n >= 10 ? TX.tipAcc : TX.tipAccWait), { s: symLabel(a.sym), p: sc.n ? pct(sc) : 0, n: sc.n })}</span> : null; })()}
                 <span className="text-[11px] italic text-muted">{LL(TX.tipNote)}</span>
               </span>
             </span>
@@ -606,6 +622,11 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
             <Flame size={18} className="text-[var(--impact-high)]" />
             <span className="font-heading text-lg font-bold">{LL(TX.top3)}</span>
             <span className="text-xs text-muted">· {LL(TX.ranked)}{data?.updated ? ` · ${fill(LL(TX.updated), { t: relTime(data.updated, lang) })}` : ""}</span>
+            {acc && (
+              <span className={`ms-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${acc.all.n >= 20 && pct(acc.all) >= 55 ? "border-[color-mix(in_srgb,var(--profit)_40%,transparent)] text-[var(--profit)]" : "border-border text-muted"}`}>
+                <Target size={12} />{fill(LL(acc.all.n >= 20 ? TX.accAll : TX.accWait), { p: acc.all.n ? pct(acc.all) : 0, n: acc.all.n })}
+              </span>
+            )}
           </h2>
           <div className="grid gap-4 lg:grid-cols-3">
             <article className={`group relative overflow-hidden rounded-2xl border-2 bg-gradient-to-b from-surface to-[color-mix(in_srgb,var(--surface)_85%,#000)] lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_70%,transparent)] shadow-[0_0_28px_-6px_color-mix(in_srgb,var(--impact-high)_55%,transparent)]" : "border-[#fcd34d]/50 shadow-[0_0_24px_-8px_rgba(252,211,77,.45)]"}`}>

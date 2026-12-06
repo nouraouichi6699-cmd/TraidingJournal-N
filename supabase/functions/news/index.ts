@@ -1,3 +1,4 @@
+import { tickerOf, barsOf, priceAt, grade, tally, type Res } from "./grade.ts";
 // Supabase Edge Function "news": aggregates public RSS feeds from several outlets.
 // Returns headline + short snippet + link to the original (never full articles).
 
@@ -260,6 +261,86 @@ export function merge(items: Item[]): Item[] {
 }
 
 
+// ---------- direction calls checked against real prices ----------
+// Every story that calls an asset up or down is written to news_calls; once 4 h have passed, the price 1 h and 4 h
+// after the story (Yahoo Finance 15-minute bars) says whether the call was right. The page shows the hit rate.
+const rest = (path: string, init: RequestInit = {}) => {
+  const SB = Deno.env.get("SUPABASE_URL") ?? "", SR = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!SB || !SR) return Promise.resolve(null);
+  return fetch(`${SB}/rest/v1/${path}`, {
+    ...init,
+    headers: { "content-type": "application/json", authorization: `Bearer ${SR}`, apikey: SR, ...(init.headers ?? {}) },
+    signal: AbortSignal.timeout(10000),
+  }).catch((err) => { console.error(`news_calls ${path.split("?")[0]}: ${err instanceof Error ? err.message : err}`); return null; });
+};
+
+/** Stories of the last 5 days with an up/down call on a priceable asset (Yahoo keeps 15-minute bars that long). */
+async function recordCalls(items: Item[]): Promise<void> {
+  const since = Date.now() - 5 * 864e5;
+  const rows = items.flatMap((i) =>
+    +new Date(i.date) < since ? [] : i.impact.assets
+      .filter((a) => a.dir !== "flat" && tickerOf(a.sym))
+      .map((a) => ({ item_id: i.id, sym: a.sym, title: i.title.slice(0, 300), source: i.sources[0], published: i.date, level: i.impact.level, dir: a.dir })),
+  );
+  if (!rows.length) return;
+  const r = await rest("news_calls?on_conflict=item_id,sym", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  if (r && !r.ok) console.error(`news_calls insert: ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+
+let gradedAt = 0;
+export let gradeStats: { pending: number; graded: number; failedTickers: string[] } = { pending: 0, graded: 0, failedTickers: [] };
+type CallRow = { item_id: string; sym: string; title: string; source: string | null; published: string; level: string; dir: "up" | "down"; move_1h: number | null; move_4h: number | null; res_1h: string | null; res_4h: string | null; graded_at: string | null };
+/** Grades calls older than 4 h (at most every 10 minutes, 200 at a time). */
+async function gradeCalls(): Promise<void> {
+  if (Date.now() - gradedAt < 10 * 60_000) return;
+  gradedAt = Date.now();
+  const before = new Date(Date.now() - 4.25 * 3_600_000).toISOString(), after = new Date(Date.now() - 6 * 864e5).toISOString();
+  const r = await rest(`news_calls?select=*&graded_at=is.null&published=lt.${before}&published=gt.${after}&order=published.asc&limit=200`);
+  if (!r || !r.ok) return;
+  const rows = (await r.json()) as CallRow[];
+  gradeStats = { pending: rows.length, graded: 0, failedTickers: [] };
+  if (!rows.length) return;
+  const tickers = [...new Set(rows.map((x) => tickerOf(x.sym)?.t).filter(Boolean))] as string[];
+  const bars = new Map<string, ReturnType<typeof barsOf>>();
+  await Promise.all(tickers.map(async (t) => {
+    try {
+      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?interval=15m&range=7d`, { headers: { "User-Agent": PAGE_HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(String(res.status));
+      bars.set(t, barsOf(await res.json()));
+    } catch { gradeStats.failedTickers.push(t); }
+  }));
+  const done: CallRow[] = [];
+  for (const row of rows) {
+    const tk = tickerOf(row.sym);
+    const b = tk && bars.get(tk.t);
+    if (!tk || !b) continue;
+    const at = +new Date(row.published);
+    const p0 = priceAt(b, at), p1 = priceAt(b, at + 3_600_000), p4 = priceAt(b, at + 4 * 3_600_000);
+    const one = p0 && p1 ? grade(row.dir, p0, p1, tk.inv, tk.noise) : null;
+    const four = p0 && p4 ? grade(row.dir, p0, p4, tk.inv, tk.noise) : null;
+    // markets closed at the time (weekend, holiday): give up after 2 days, else try again later
+    if (!four && Date.now() - at < 2 * 864e5) continue;
+    done.push({ ...row, move_1h: one?.move ?? null, res_1h: one?.res ?? "nodata", move_4h: four?.move ?? null, res_4h: four?.res ?? "nodata", graded_at: new Date().toISOString() });
+  }
+  if (!done.length) return;
+  const w = await rest("news_calls?on_conflict=item_id,sym", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(done) });
+  if (w && !w.ok) console.error(`news_calls grade: ${w.status} ${(await w.text()).slice(0, 200)}`);
+  else gradeStats.graded = done.length;
+}
+
+let accCache: { at: number; body: unknown } | null = null;
+/** Hit rates of the last 90 days, at 4 h and 1 h, overall and per asset. */
+async function accuracy(): Promise<unknown> {
+  if (accCache && Date.now() - accCache.at < 10 * 60_000) return accCache.body;
+  const since = new Date(Date.now() - 90 * 864e5).toISOString();
+  const r = await rest(`news_calls?select=sym,res_1h,res_4h&graded_at=not.is.null&published=gt.${since}&limit=20000`);
+  if (!r || !r.ok) return { h4: tally([]), h1: tally([]) };
+  const rows = (await r.json()) as { sym: string; res_1h: Res | null; res_4h: Res | null }[];
+  const body = { h4: tally(rows.map((x) => ({ sym: x.sym, res: x.res_4h }))), h1: tally(rows.map((x) => ({ sym: x.sym, res: x.res_1h }))), since };
+  accCache = { at: Date.now(), body };
+  return body;
+}
+
 // ---------- Economic calendar (public weekly JSON feed) ----------
 export interface CalEvent { id: string; time: string; currency: string; title: string; impact: "high" | "medium" | "low" | "none" | "holiday"; previous: string; forecast: string; actual: string }
 const CAL_URLS = ["https://nfs.faireconomy.media/ff_calendar_thisweek.json", "https://nfs.faireconomy.media/ff_calendar_nextweek.json"];
@@ -433,6 +514,7 @@ async function load() {
   );
   const items = merge(results.flat().filter(relevant)).slice(0, 200);
   await addCovers(items);
+  await recordCalls(items);
   cache = { at: Date.now(), items, failed };
   return cache;
 }
@@ -449,8 +531,12 @@ Deno.serve(async (req) => {
       headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
     });
   }
+  if (type === "accuracy") {
+    return new Response(JSON.stringify(await accuracy()), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=600" } });
+  }
   const { items, failed, at } = await load();
-  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats }), {
+  await gradeCalls();
+  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats, grading: gradeStats }), {
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
   });
 });
