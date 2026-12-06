@@ -6,7 +6,7 @@ type Cat = "forex" | "crypto" | "geopolitics" | "economy";
 interface Feed { source: string; urls: string[]; cat: Cat; bank?: string }
 type Dir = "up" | "down" | "flat";
 export interface Asset { sym: string; dir: Dir }
-export interface Impact { level: "high" | "medium" | "low"; assets: Asset[] }
+export interface Impact { level: "high" | "medium" | "low"; assets: Asset[]; shock?: boolean }
 export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact }
 
 const FEEDS: Feed[] = [
@@ -102,6 +102,10 @@ const AR = /[\u0600-\u06FF]/;
 const arWord = (alts: string) => new RegExp(`(?:^|[\\s،.:؛"'«(])(?:${alts})(?=$|[\\s،.:؛"'»)])`);
 const AR_UP = arWord("يرتفع|ترتفع|ارتفع|ارتفعت|ارتفاع|صعود|يصعد|تصعد|يقفز|تقفز|قفز|قفزت|مكاسب|يربح|تربح|يتعافى|تتعافى|مستوى قياسي|أعلى مستوى");
 const AR_DOWN = arWord("يتراجع|تتراجع|تراجع|تراجعت|انخفاض|انخفض|انخفضت|ينخفض|تنخفض|هبوط|يهبط|تهبط|هبط|هبطت|خسائر|يخسر|تخسر|تهاوى|تهاوت|أدنى مستوى");
+// A world shock: news that can throw every market at once (war breaking out, a crash, a coup, a default...).
+// Read from the headline only; the page puts a confirmed one in a banner above the top stories.
+export const SHOCK = /\b(declares? war|declaration of war|war (?:breaks out|erupts|begins)|outbreak of war|full-scale (?:war|invasion)|invasion of|invades?|invaded|nuclear (?:strike|attack|launch|detonation)|assassinat\w+|coup|martial law|state of emergency|market crash|stocks? (?:crash|plunge|plummet)\w*|crash(?:es|ed)? \d+%|circuit breakers?|trading (?:halted|suspended)|bank (?:collapse|run|failure)s?|sovereign default|defaults? on (?:its )?debt|emergency (?:rate cut|rate hike|meeting)|(?:closes?|closure of|blocks?) (?:the )?strait|hormuz (?:closed|closure|blocked)|terror(?:ist)? attack|pandemic|nationwide lockdown|(?:massive|deadly|devastating) earthquake|tsunami)\b/i;
+export const SHOCK_AR = /(إعلان الحرب|يعلن الحرب|اندلاع حرب|اندلاع الحرب|اجتياح|غزو|ضربة نووية|هجوم نووي|اغتيال|انقلاب|الأحكام العرفية|حالة الطوارئ|انهيار البورصة|انهيار الأسواق|انهيار بنك|إفلاس بنك|التخلف عن السداد|خفض طارئ|رفع طارئ|اجتماع طارئ|إغلاق مضيق|هجوم إرهابي|جائحة|زلزال مدمر|تسونامي)/;
 const AR_HIGH = arWord("حرب|الحرب|عقوبات|هجوم|ضربة|تصعيد|رفع الفائدة|خفض الفائدة|يرفع الفائدة|يخفض الفائدة|أسعار الفائدة|انهيار");
 const AR_MED = arWord("التضخم|الفيدرالي|الاحتياطي الفيدرالي|المركزي|البنك المركزي|الوظائف|البطالة|الناتج المحلي|أوبك|النفط|الذهب|الدولار|بيتكوين|البيتكوين");
 // "دولار" / "يورو" alone are usually units ("100 ألف دولار"): only the definite forms name the currency
@@ -137,9 +141,10 @@ function analyzeAr(text: string, bank?: string): Impact {
     assets.push({ sym, dir: cb ? (hawk ? "up" : "down") : arDirAt(text, m.index ?? 0, m[0].length) });
   }
   if (bank && !assets.some((a) => a.sym === bank)) assets.push({ sym: bank, dir: hawk && !dove ? "up" : dove && !hawk ? "down" : "flat" });
-  let level: Impact["level"] = AR_HIGH.test(text) ? "high" : AR_MED.test(text) ? "medium" : "low";
-  if (level === "high" && assets.length === 0) level = "medium";
-  return { level, assets: assets.slice(0, 4) };
+  const shock = SHOCK_AR.test(text.split(". ")[0]);
+  let level: Impact["level"] = shock || AR_HIGH.test(text) ? "high" : AR_MED.test(text) ? "medium" : "low";
+  if (level === "high" && assets.length === 0 && !shock) level = "medium";
+  return { level, assets: assets.slice(0, 4), ...(shock ? { shock } : {}) };
 }
 
 export function analyze(title: string, summary: string, source: string, bank?: string): Impact {
@@ -190,8 +195,10 @@ export function analyze(title: string, summary: string, source: string, bank?: s
   if (bank && !assets.some((a) => a.sym.includes(bank))) assets.push({ sym: bank, dir: macroHawk && !macroDove ? "up" : macroDove && !macroHawk ? "down" : "flat" });
   if (bank && level === "low") level = "medium";
   void source;
-  if (level === "high" && assets.length === 0) level = "medium";
-  return { level, assets: assets.slice(0, 4) };
+  const shock = SHOCK.test(title);
+  if (shock) level = "high";
+  if (level === "high" && assets.length === 0 && !shock) level = "medium";
+  return { level, assets: assets.slice(0, 4), ...(shock ? { shock } : {}) };
 }
 
 const imageOf = (b: string, base: string): string | undefined => {
@@ -246,6 +253,7 @@ export function merge(items: Item[]): Item[] {
     if (hit) {
       for (const s of it.sources) if (!hit.it.sources.includes(s)) hit.it.sources.push(s);
       if (!hit.it.image && it.image) hit.it.image = it.image;
+      if (it.impact.shock && !hit.it.impact.shock) hit.it.impact = { ...hit.it.impact, shock: true, level: "high" };
     } else out.push({ it, w });
   }
   return out.map((o) => o.it);

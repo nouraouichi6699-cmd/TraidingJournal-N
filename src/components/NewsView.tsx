@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
-  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star,
+  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star, Flame, Briefcase, BadgeCheck, Building2,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
@@ -14,6 +14,7 @@ import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
 import { bucketOf, clusterSimilar, type Bucket } from "../lib/newsGroups";
+import { pickTop, type Reason } from "../lib/newsRank";
 
 type Cat = "forex" | "crypto" | "geopolitics" | "economy";
 type Level = "high" | "medium" | "low";
@@ -21,7 +22,7 @@ type Dir = "up" | "down" | "flat";
 interface Asset { sym: string; dir: Dir }
 interface Item {
   id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string;
-  image?: string; impact?: { level: Level; assets: Asset[] };
+  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean };
 }
 interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[]; covers?: Record<string, [number, number]> }
 
@@ -195,6 +196,14 @@ const TX = {
   byTime: ["Time", "الوقت", "Heure"],
   byCat: ["Category", "القسم", "Catégorie"],
   colNone: ["Nothing here.", "ما فما شي.", "Rien ici."],
+  top3: ["Top 3 right now", "أهم 3 أخبار توّا", "Top 3 du moment"],
+  ranked: ["ranked by importance", "مرتّبين حسب الأهمية", "classés par importance"],
+  updated: ["updated {t}", "تحدّث {t}", "mis à jour {t}"],
+  youTrade: ["You trade {s}", "تتداول {s}", "Vous tradez {s}"],
+  official: ["Official: {s}", "رسمي: {s}", "Officiel : {s}"],
+  shock: ["Global shock", "صدمة عالمية", "Choc mondial"],
+  breaking: ["Breaking", "عاجل", "Urgent"],
+  calIn: ["{c} {e} {t}", "{c} {e} {t}", "{c} {e} {t}"],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
   nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
@@ -316,13 +325,14 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   }, [data, cats, q, source, sev, multi, langF, mine, syms]);
   const mineCount = useMemo(() => (data?.items ?? []).filter(forMe).length, [data, syms]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // the top three: the newest very-high story leads (else the newest), then the next two, covers first
-  const { hero, side, rest } = useMemo(() => {
-    const hero = items.find((i) => i.impact?.level === "high") ?? items[0];
-    const others = items.filter((i) => i !== hero);
-    const side = [...others.filter((i) => i.image), ...others.filter((i) => !i.image)].slice(0, 2);
-    return { hero, side, rest: others.filter((i) => !side.includes(i)) };
-  }, [items]);
+  // the top three by importance (strength, the reader's trades, confirmations, official, freshness); a confirmed
+  // world shock gets a banner above them
+  const { banner, hero, side, rest, why } = useMemo(() => {
+    const r = pickTop(items, { now: Date.now(), openHit: (i) => openHit(i as Item), traded: (i) => hits(i as Item, syms.all) });
+    const lead = new Set<Item>([...(r.banner ? [r.banner] : []), ...r.top]);
+    return { banner: r.banner, hero: r.top[0], side: r.top.slice(1, 3), rest: items.filter((i) => !lead.has(i)), why: r.why };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, syms]);
   // the board below the top three: five columns, by time or by category (newest first in each, related stories folded)
   const columns = useMemo(() => {
     type Col = { key: string; label: string; Icon?: typeof Clock; list: { lead: Item; more: Item[] }[] };
@@ -410,6 +420,75 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
       </li>
     );
   };
+  const REASON_STYLE = {
+    shock: "bg-[color-mix(in_srgb,var(--impact-high)_15%,transparent)] text-[var(--impact-high)] border-[color-mix(in_srgb,var(--impact-high)_40%,transparent)]",
+    open: "bg-[#fcd34d]/10 text-[#fcd34d] border-[#fcd34d]/35",
+    trade: "bg-[#fcd34d]/10 text-[#fcd34d] border-[#fcd34d]/35",
+    sources: "bg-[color-mix(in_srgb,var(--profit)_10%,transparent)] text-[var(--profit)] border-[color-mix(in_srgb,var(--profit)_35%,transparent)]",
+    official: "bg-[#3b82f6]/10 text-[#60a5fa] border-[#3b82f6]/35",
+    high: "bg-[color-mix(in_srgb,var(--impact-high)_10%,transparent)] text-[var(--impact-high)] border-[color-mix(in_srgb,var(--impact-high)_35%,transparent)]",
+  } as const;
+  const reasonChip = (r: Reason) => {
+    const [Icon, text] =
+      r.k === "shock" ? [Siren, LL(TX.shock)] :
+      r.k === "open" ? [TriangleAlert, fill(LL(TX.affects), { s: r.s })] :
+      r.k === "trade" ? [Star, fill(LL(TX.youTrade), { s: r.s })] :
+      r.k === "sources" ? [BadgeCheck, fill(LL(TX.confirmed), { n: r.n })] :
+      r.k === "official" ? [Building2, fill(LL(TX.official), { s: r.s })] :
+      [Flame, t("sevHigh")];
+    return (
+      <span key={r.k} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${REASON_STYLE[r.k]}`}>
+        <Icon size={12} />{text}
+      </span>
+    );
+  };
+  const reasons = (i: Item, n = 3) => {
+    const list = (why.get(i.id) ?? []).slice(0, n);
+    return list.length ? <div className="flex flex-wrap gap-1.5">{list.map(reasonChip)}</div> : null;
+  };
+  // the asset, its direction and three strength bars (very high 3, medium 2, low 1)
+  const meter = (i: Item, n = 3) => {
+    const lv = i.impact?.level ?? "low", bars = lv === "high" ? 3 : lv === "medium" ? 2 : 1;
+    const list = (i.impact?.assets ?? []).slice(0, n);
+    if (!list.length) return null;
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        {list.map((a) => {
+          const { Icon } = DIR_STYLE[a.dir];
+          const col = a.dir === "up" ? "var(--profit)" : a.dir === "down" ? "var(--loss)" : "#3b82f6";
+          return (
+            <span key={a.sym} className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: col }}>
+              {symIcon(a.sym)}<span className="tnum">{symLabel(a.sym)}</span><Icon size={15} strokeWidth={3} />
+              <span aria-hidden className="ms-0.5 inline-flex items-end gap-0.5">
+                {[6, 10, 14].map((h, k) => <span key={h} className="w-1 rounded-sm" style={{ height: h, background: k < bars ? col : "var(--border)" }} />)}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
+  // the next calendar release (24 h) on a currency this story moves
+  const calNext = (i: Item) => {
+    const ccy = new Set((i.impact?.assets ?? []).flatMap((a) => a.sym === "XAU" || a.sym === "OIL" ? ["USD"] : a.sym.split("/")));
+    const now = Date.now();
+    const e = cal.find((x) => ccy.has(x.currency) && +new Date(x.time) > now && +new Date(x.time) - now < 864e5 && (x.impact === "high" || x.impact === "medium"));
+    if (!e) return null;
+    const mins = Math.round((+new Date(e.time) - now) / 60000);
+    const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { numeric: "auto", style: "narrow" });
+    const when = mins < 60 ? rtf.format(mins, "minute") : rtf.format(Math.round(mins / 60), "hour");
+    return (
+      <button type="button" onClick={(ev) => { ev.stopPropagation(); onCalendar?.(); }} className="inline-flex min-w-0 items-center gap-1 text-xs text-muted hover:text-icon">
+        <CalendarDays size={13} className="shrink-0 text-icon" /><span className="truncate">{fill(LL(TX.calIn), { c: e.currency, e: e.title, t: when })}</span>
+      </button>
+    );
+  };
+  const rank = (n: number, tone: "red" | "gold" | "plain", big?: boolean) => (
+    <span className={`absolute start-3 top-3 z-10 flex items-center justify-center rounded-full border-2 bg-black/80 font-heading font-black ${big ? "h-11 w-11 text-xl" : "h-8 w-8 text-sm"}`}
+      style={{ color: tone === "red" ? "var(--impact-high)" : tone === "gold" ? "#fcd34d" : "#e5e7eb", borderColor: tone === "red" ? "var(--impact-high)" : tone === "gold" ? "#fcd34d" : "rgba(255,255,255,.35)" }}>
+      {n}
+    </span>
+  );
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
 
@@ -490,47 +569,72 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
       )}
       {data && items.length === 0 && <p className="text-muted">{mine ? LL(TX.forYouNone) : t("noNews")}</p>}
 
-      {/* the top three, with covers */}
+      {/* a confirmed world shock: full width, above everything */}
+      {banner && (
+        <button type="button" onClick={() => openItem(banner)} className="group flex w-full items-stretch gap-4 overflow-hidden rounded-2xl border-2 border-[var(--impact-high)] bg-[color-mix(in_srgb,var(--impact-high)_12%,var(--surface))] text-start">
+          <Cover item={banner} size="sm" className="hidden h-auto w-48 shrink-0 overflow-hidden sm:block" />
+          <span className="flex min-w-0 flex-1 flex-col gap-2 py-3 pe-4 ps-4 sm:ps-0">
+            <span className="flex flex-wrap items-center gap-2 text-xs font-black uppercase tracking-wider text-[var(--impact-high)]">
+              <Siren size={16} className="animate-pulse" />{LL(TX.breaking)} · {LL(TX.shock)}
+              <span className="font-medium normal-case tracking-normal text-muted">{meta(banner)}</span>
+            </span>
+            <span dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{banner.title}</span>
+            {meter(banner, 4)}
+          </span>
+        </button>
+      )}
+
+      {/* the top three, ranked by importance */}
       {hero && (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <article className={`group relative overflow-hidden rounded-2xl border bg-surface lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_50%,transparent)]" : "border-border"}`}>
-            <button type="button" onClick={() => openItem(hero)} className="flex h-full w-full flex-col text-start">
-              <div className="relative h-56 w-full shrink-0 overflow-hidden sm:h-72 xl:h-80">
-                <Cover item={hero} size="lg" className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                <div className="absolute inset-x-3 top-3 flex flex-wrap items-center gap-2 pe-10">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
+        <div className="flex flex-col gap-2">
+          <h2 className="flex flex-wrap items-center gap-2">
+            <Flame size={18} className="text-[var(--impact-high)]" />
+            <span className="font-heading text-lg font-bold">{LL(TX.top3)}</span>
+            <span className="text-xs text-muted">· {LL(TX.ranked)}{data?.updated ? ` · ${fill(LL(TX.updated), { t: relTime(data.updated, lang) })}` : ""}</span>
+          </h2>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <article className={`group relative overflow-hidden rounded-2xl border-2 bg-gradient-to-b from-surface to-[color-mix(in_srgb,var(--surface)_85%,#000)] lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_70%,transparent)] shadow-[0_0_28px_-6px_color-mix(in_srgb,var(--impact-high)_55%,transparent)]" : "border-[#fcd34d]/50 shadow-[0_0_24px_-8px_rgba(252,211,77,.45)]"}`}>
+              <button type="button" onClick={() => openItem(hero)} className="flex h-full w-full flex-col text-start">
+                <div className="relative h-52 w-full shrink-0 overflow-hidden sm:h-64 xl:h-72">
+                  <Cover item={hero} size="lg" className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                  {rank(1, hero.impact?.level === "high" ? "red" : "gold", true)}
+                  <span className="absolute end-14 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
                     <span className={`h-2 w-2 rounded-full ${hero.impact?.level === "high" ? "animate-pulse" : ""}`} style={{ background: SEV_DOT[hero.impact?.level ?? "low"] }} />
                     {t(SEV_KEY[hero.impact?.level ?? "low"])}
                   </span>
-                  <span className="ms-auto">{affects(hero, true)}</span>
                 </div>
-              </div>
-              <div dir={isArabic(hero) ? "rtl" : undefined} className="flex flex-1 flex-col gap-2 p-5">
-                {meta(hero)}
-                <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{hero.title}</h2>
-                {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-muted">{hero.summary}</p>}
-                <div className="mt-auto flex flex-wrap gap-1.5 pt-1"><Assets assets={(hero.impact?.assets ?? []).slice(0, 2)} t={t} /></div>
-              </div>
-            </button>
-            {heart(hero, true, "absolute end-3 top-3 z-10")}
-          </article>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
-            {side.map((i) => (
-              <article key={i.id} className="group relative overflow-hidden rounded-2xl border border-border bg-surface">
-                <button type="button" onClick={() => openItem(i)} className="flex h-full w-full flex-col text-start">
-                  <div className="relative h-32 w-full shrink-0 overflow-hidden xl:h-36">
-                    <Cover item={i} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                    {openHit(i) && <span className="absolute start-3 top-3">{affects(i, true)}</span>}
+                <div className="flex flex-1 flex-col gap-2.5 p-5">
+                  {meta(hero)}
+                  <h3 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{hero.title}</h3>
+                  {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-muted">{hero.summary}</p>}
+                  {reasons(hero)}
+                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                    {meter(hero) ?? <span />}
+                    {calNext(hero)}
                   </div>
-                  <div dir={isArabic(i) ? "rtl" : undefined} className="flex flex-1 flex-col gap-1.5 p-4">
-                    {meta(i)}
-                    <h3 dir="auto" className="line-clamp-2 font-heading font-semibold leading-snug">{i.title}</h3>
-                    <div className="mt-auto flex flex-wrap gap-1.5 pt-1">{one(i)}</div>
-                  </div>
-                </button>
-                {heart(i, true, "absolute end-3 top-3 z-10")}
-              </article>
-            ))}
+                </div>
+              </button>
+              {heart(hero, true, "absolute end-3 top-3 z-10")}
+            </article>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+              {side.map((i, k) => (
+                <article key={i.id} className={`group relative overflow-hidden rounded-2xl border bg-surface ${k === 0 ? "border-[#fcd34d]/45" : "border-border"}`}>
+                  <button type="button" onClick={() => openItem(i)} className="flex h-full w-full flex-col text-start">
+                    <div className="relative h-28 w-full shrink-0 overflow-hidden xl:h-32">
+                      <Cover item={i} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
+                      {rank(k + 2, k === 0 ? "gold" : "plain")}
+                    </div>
+                    <div className="flex flex-1 flex-col gap-2 p-4">
+                      {meta(i)}
+                      <h3 dir="auto" className="line-clamp-2 font-heading font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</h3>
+                      {reasons(i, 2)}
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">{meter(i, 2)}{calNext(i)}</div>
+                    </div>
+                  </button>
+                  {heart(i, true, "absolute end-3 top-3 z-10")}
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       )}
