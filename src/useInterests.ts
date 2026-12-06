@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { supabase } from "./lib/supabase";
+import { assetHits, getCalendar, getNews } from "./lib/newsFeed";
 
 const KEY = "mizan-interests";
 
 interface Store { keys: string[]; read: string[]; lead: number }
-export interface NewsLike { id: string; title: string; sources: string[]; category: string; date: string; impact?: { assets: { sym: string }[] } }
+export interface NewsLike { id: string; title: string; sources: string[]; category: string; date: string; impact?: { level?: "high" | "medium" | "low"; assets: { sym: string }[]; shock?: boolean } }
 export interface EventLike { id: string; time: string; currency: string; title: string }
-export interface Notice { id: string; kind: "news" | "event" | "edge" | "week"; title: string; sub: string; time: number; soon: boolean; unread: boolean }
+export interface Notice { id: string; kind: "news" | "event" | "edge" | "week" | "alert"; title: string; sub: string; time: number; soon: boolean; unread: boolean }
 
 const load = (): Store => {
   try {
@@ -29,8 +29,13 @@ const newsMatches = (n: NewsLike, keys: string[]) =>
   keys.some((k) => (k.startsWith("asset:") ? !!n.impact?.assets?.some((a) => `asset:${a.sym}` === k) : k === `cat:${n.category}`));
 const evMatches = (e: EventLike, keys: string[]) => keys.some((k) => k.startsWith("ev:") && k.toLowerCase() === evKey(e).toLowerCase());
 
-/** `extra`: notices computed elsewhere (trading edge alerts); they share the read / unread state and the bell. Pass a memoized array. */
-export function useInterests(extra: Omit<Notice, "unread">[] = []) {
+const OFFICIAL = /^(Federal Reserve|ECB|Bank of England|Bank of Japan|Reserve Bank of Australia|Bank of Canada|Reserve Bank of New Zealand|Swiss National Bank|US BEA)$/;
+const NO_SYMS: string[] = [];
+
+/** `extra`: notices computed elsewhere (trading edge alerts); they share the read / unread state and the bell. Pass a memoized array.
+ *  `openSyms`: the symbols of the trader's open positions. Big news rings the bell without following anything:
+ *  a confirmed world shock (two outlets or an official source), or a very-high story on an open position. */
+export function useInterests(extra: Omit<Notice, "unread">[] = [], openSyms: string[] = NO_SYMS) {
   const [store, setStore] = useState<Store>(load);
   const [news, setNews] = useState<NewsLike[]>([]);
   const [events, setEvents] = useState<EventLike[]>([]);
@@ -48,11 +53,11 @@ export function useInterests(extra: Omit<Notice, "unread">[] = []) {
 
   const fetchAll = useCallback(async () => {
     const [a, b] = await Promise.all([
-      supabase.functions.invoke("news").catch(() => ({ data: null })),
-      supabase.functions.invoke("news", { body: { type: "calendar" } }).catch(() => ({ data: null })),
+      getNews(4 * 60e3),
+      getCalendar(),
     ]);
-    if (Array.isArray(a.data?.items)) setNews(a.data.items);
-    if (Array.isArray(b.data?.events)) setEvents(b.data.events);
+    if (Array.isArray(a?.items)) setNews(a.items as NewsLike[]);
+    if (Array.isArray(b)) setEvents(b as EventLike[]);
     setReady(true);
   }, []);
 
@@ -82,10 +87,19 @@ export function useInterests(extra: Omit<Notice, "unread">[] = []) {
       const id = `c:${e.id}${soon ? ":soon" : ""}`;
       out.push({ id, kind: "event", title: `${e.currency} · ${e.title}`, sub: "", time: t, soon, unread: !read.has(id) });
     }
+    for (const n of news) {
+      const t = +new Date(n.date);
+      if (now - t > 12 * 36e5) continue;
+      const shock = !!n.impact?.shock && (n.sources.length >= 2 || n.sources.some((x) => OFFICIAL.test(x)));
+      const hit = n.impact?.level === "high" ? openSyms.find((sym) => (n.impact?.assets ?? []).some((a) => assetHits(a.sym, sym, "high"))) : undefined;
+      if (!shock && !hit) continue;
+      const id = `a:${n.id}`;
+      out.push({ id, kind: "alert", title: `${shock ? "🚨 " : "⚠️ "}${n.title}`, sub: [hit, n.sources.join(" · ")].filter(Boolean).join(" · "), time: t, soon: false, unread: !read.has(id) });
+    }
     for (const x of extra) out.push({ ...x, unread: !read.has(x.id) });
-    const rank = { edge: 0, week: 1, event: 2, news: 3 } as const; // trading alerts and the weekly report first, then upcoming events, then news
+    const rank = { alert: 0, edge: 1, week: 2, event: 3, news: 4 } as const; // trading alerts and the weekly report first, then upcoming events, then news
     return out.sort((a, b) => (a.kind === b.kind ? (a.kind === "event" ? a.time - b.time : b.time - a.time) : rank[a.kind] - rank[b.kind]));
-  }, [news, events, store, now, extra]);
+  }, [news, events, store, now, extra, openSyms]);
 
   const unread = notices.filter((n) => n.unread).length;
 

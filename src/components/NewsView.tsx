@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import StyledIcon from "./StyledIcon";
 import { useIconGlass } from "../useIconGlass";
 import { createPortal } from "react-dom";
@@ -15,6 +15,8 @@ import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
 import { bucketOf, clusterSimilar, type Bucket } from "../lib/newsGroups";
 import { pickTop, type Reason } from "../lib/newsRank";
+import { assetHits, getNews, getCalendar, onNews } from "../lib/newsFeed";
+import { readNewsSeen } from "../useTopBadges";
 
 type Cat = "forex" | "crypto" | "geopolitics" | "economy";
 type Level = "high" | "medium" | "low";
@@ -217,6 +219,8 @@ const TX = {
   aiUp: ["up", "طلوع", "hausse"], aiDown: ["down", "هبوط", "baisse"], aiNone: ["no clear effect", "ما فماش تأثير واضح", "pas d'effet clair"],
   aiStr: ["strength {k}/3", "قوّة {k}/3", "force {k}/3"],
   accVs: ["Words {a}% · AI {b}% right (4 h)", "الكلمات {a}% · الذكاء الاصطناعي {b}% صحاح (4 ساعات)", "Mots {a}% · IA {b}% justes (4 h)"],
+  isNew: ["New", "جديد", "Nouveau"],
+  newStories: ["{n} new stories", "{n} أخبار جديدة", "{n} nouvelles actualités"],
   tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
@@ -242,18 +246,7 @@ function relTime(iso: string, lang: Lang) {
   return rtf.format(-Math.round(sec / 86400), "day");
 }
 
-/** Does a news asset ("XAU", "USD", "EUR/USD", "OIL", "BTC") concern this trading symbol ("XAUUSD", "EURUSD.m",
- *  "USOIL")? The symbol's main asset (its first: EUR in EURUSD, XAU in XAUUSD) always counts; its quote currency (USD
- *  in EURUSD) only for a very-high story, so ordinary dollar news does not flood every USD pair. */
-export function assetHits(asset: string, symbol: string, level: Level = "high"): boolean {
-  const s = symbol.toUpperCase().replace(/[^A-Z]/g, "");
-  const a = asset.toUpperCase();
-  if (a === "OIL") return /OIL|WTI|BRENT|XTI|XBR|^CL/.test(s);
-  if (a === "XAU") return s.startsWith("XAU") || s.includes("GOLD");
-  if (a.includes("/")) return a.split("/").every((p) => s.includes(p));
-  if (a.length < 3 || !s.includes(a)) return false;
-  return s.startsWith(a) || level === "high";
-}
+export { assetHits } from "../lib/newsFeed";
 
 /** The symbols a trader is in now (open) and traded lately (90 days). */
 function mySymbols(trades: Trade[]) {
@@ -300,19 +293,47 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [open, setOpen] = useState<number | null>(null);
   const [dir, setDir] = useState<"next" | "prev" | "none">("none");
 
-  const load = async () => {
+  // "new since your last visit": what the top-bar count said before this page marked everything seen
+  const [prevSeen] = useState(() => readNewsSeen());
+  const [pending, setPending] = useState<Payload | null>(null);
+  const shown = useRef<Payload | null>(null);
+  shown.current = data;
+  const load = async (force = false) => {
     setBusy(true);
     setErr(false);
-    const { data, error } = await supabase.functions.invoke("news");
+    const data = await getNews(force ? 0 : 60_000);
     setBusy(false);
-    if (error || !data?.items) return setErr(true);
-    setData(data as Payload);
+    if (!data?.items) return setErr(true);
+    setPending(null);
+    setData(data as unknown as Payload);
     // which publishers gave a picture through their article page ([found, tried]): blocked ones show 0
     if (data.covers && Object.keys(data.covers).length) console.info("[news] article pictures found", data.covers);
-    const newest = (data as Payload).items.reduce((m, i) => (i.date > m ? i.date : m), "");
+    const newest = (data as unknown as Payload).items.reduce((m, i) => (i.date > m ? i.date : m), "");
     if (newest) markNewsSeen(newest); // the top bar's News count goes back to zero
   };
   useEffect(() => { void load(); }, []);
+  // the feed refreshes in the background (every 5 minutes): new stories wait behind a "N new" button, so the page
+  // never jumps while it is being read
+  useEffect(() => onNews((p) => {
+    const cur = shown.current;
+    if (!cur) return;
+    const have = new Set(cur.items.map((i) => i.id));
+    if ((p.items as Item[]).some((i) => !have.has(i.id))) setPending(p as unknown as Payload);
+  }), []);
+  const pendingNew = useMemo(() => {
+    if (!pending || !data) return 0;
+    const have = new Set(data.items.map((i) => i.id));
+    return pending.items.filter((i) => !have.has(i.id)).length;
+  }, [pending, data]);
+  const showPending = () => {
+    if (!pending) return;
+    setData(pending);
+    setPending(null);
+    const newest = pending.items.reduce((m, i) => (i.date > m ? i.date : m), "");
+    if (newest) markNewsSeen(newest);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const isNew = (i: Item) => prevSeen != null && +new Date(i.date) > prevSeen;
   // how past direction calls did against real prices (4 h after the story)
   const [acc, setAcc] = useState<{ all: Score; bySym: Record<string, Score> } | null>(null);
   const [accAi, setAccAi] = useState<{ all: Score; bySym: Record<string, Score> } | null>(null);
@@ -327,9 +348,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   // the next big releases, for the side column
   useEffect(() => {
     let live = true;
-    void supabase.functions.invoke("news", { body: { type: "calendar" } }).then(({ data }) => {
-      if (live && Array.isArray(data?.events)) setCal(data.events as CalRow[]);
-    }).catch(() => {});
+    void getCalendar().then((ev) => { if (live && ev) setCal(ev as CalRow[]); });
     return () => { live = false; };
   }, []);
 
@@ -415,6 +434,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const dot = (level: Level) => <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: SEV_DOT[level] }} />;
   const meta = (i: Item) => (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted">
+      {isNew(i) && <span className="rounded-full bg-[var(--impact-high)] px-1.5 py-px text-[10px] font-black uppercase tracking-wide text-white">{LL(TX.isNew)}</span>}
       {dot(i.impact?.level ?? "low")}
       <span className="sr-only">{t(SEV_KEY[i.impact?.level ?? "low"])}</span>
       <span className="truncate">{i.sources[0]}</span>
@@ -538,7 +558,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <Search size={16} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-icon" />
           <input className="field !ps-9" value={q} onChange={(e) => setF((f) => ({ ...f, q: e.target.value }))} placeholder={t("newsSearch")} aria-label={t("newsSearch")} />
         </div>
-        <button type="button" onClick={load} disabled={busy} aria-label={t("refresh")} title={t("refresh")} className={ibtn}>
+        <button type="button" onClick={() => void load(true)} disabled={busy} aria-label={t("refresh")} title={t("refresh")} className={ibtn}>
           <StyledIcon icon={RefreshCw} size={30} color="#d946ef" plain={{ size: 16, className: `text-icon ${busy ? "animate-spin" : ""}` }} className={busy ? "animate-spin" : ""} />
         </button>
       </div>
@@ -606,6 +626,13 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         </div>
       )}
       {data && items.length === 0 && <p className="text-muted">{mine ? LL(TX.forYouNone) : t("noNews")}</p>}
+
+      {/* stories that arrived while the page was open */}
+      {pendingNew > 0 && (
+        <button type="button" onClick={showPending} className="sticky top-3 z-30 mx-auto inline-flex items-center gap-1.5 rounded-full border border-icon bg-surface px-4 py-1.5 text-sm font-bold text-icon shadow-lg hover:bg-primary-tint">
+          <ArrowUp size={15} strokeWidth={3} />{fill(LL(TX.newStories), { n: pendingNew })}
+        </button>
+      )}
 
       {/* a confirmed world shock: full width, above everything */}
       {banner && (

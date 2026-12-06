@@ -198,7 +198,9 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
     return [{ id: `w:${w.week}`, kind: "week" as const, title: `${t("notifWeek")} · ${df.format(new Date(`${w.week}T00:00Z`))} – ${df.format(new Date(w.end))}`, sub: lang === "ar" ? ltrNumbers(sub) : sub, time: w.end + new Date(w.end).getTimezoneOffset() * 60e3, soon: false }];
   }, [lab, journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const trading = useMemo(() => [...edge, ...week], [edge, week]);
-  const interests = useInterests(trading);
+  // the symbols of open positions: big news on them rings the bell
+  const openSyms = useMemo(() => [...new Set(journal.trades.filter((tr) => tr.status === "open" && tr.symbol).map((tr) => tr.symbol.toUpperCase()))], [journal.trades]);
+  const interests = useInterests(trading, openSyms);
   const [connecting, setConnecting] = useState(false);
   // A trade to open from the "note" button of a Telegram alert (?trade=<key>): the journal opens it once it has it.
   const [openTrade, setOpenTrade] = useState<string | null>(() => { try { return new URLSearchParams(location.search).get("trade"); } catch { return null; } });
