@@ -304,7 +304,12 @@ async function aiRead(items: Item[]): Promise<void> {
   if (r && r.ok) for (const x of (await r.json()) as { item_id: string; assets: AiAsset[] }[]) known.set(x.item_id, x.assets);
   for (const i of items) { const a = known.get(i.id); if (a) i.ai = a; }
   if (!KEY) return;
-  const fresh = items.filter((i) => !known.has(i.id) && Date.now() - +new Date(i.date) < 2 * 864e5).slice(0, 75);
+  // the strongest stories first (they lead the page), then the newest; the rest are read on the next refreshes
+  const rank = { high: 0, medium: 1, low: 2 } as const;
+  const fresh = items
+    .filter((i) => !known.has(i.id) && Date.now() - +new Date(i.date) < 2 * 864e5)
+    .sort((a, b) => rank[a.impact.level] - rank[b.impact.level] || +new Date(b.date) - +new Date(a.date))
+    .slice(0, 75);
   // Groq retires models often (llama-3.3-70b-versatile was shut down in 2026): GROQ_MODEL overrides, else the
   // first of these that answers.
   const models = [Deno.env.get("GROQ_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-20b"].filter(Boolean) as string[];
