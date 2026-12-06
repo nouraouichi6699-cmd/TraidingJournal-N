@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
-  SlidersHorizontal, TriangleAlert, CalendarDays,
+  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Rows3, Columns2, TrendingUp,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
@@ -13,6 +13,7 @@ import type { Key } from "../i18n";
 import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
+import { bucketOf, clusterSimilar, laneOf, type Bucket, type Lane } from "../lib/newsGroups";
 
 type Cat = "forex" | "crypto" | "geopolitics" | "economy";
 type Level = "high" | "medium" | "low";
@@ -188,6 +189,13 @@ const TX = {
   today: ["Earlier today", "اليوم", "Plus tôt aujourd'hui"],
   yesterday: ["Yesterday", "البارح", "Hier"],
   older: ["Older", "أقدم", "Plus ancien"],
+  related: ["+{n} related", "+{n} مشابهة", "+{n} liées"],
+  hide: ["Hide", "خبّي", "Masquer"],
+  markets: ["Markets", "الأسواق", "Marchés"],
+  world: ["World", "العالم", "Monde"],
+  oneList: ["One list", "ليستة وحدة", "Une liste"],
+  twoLanes: ["Markets | World", "الأسواق | العالم", "Marchés | Monde"],
+  laneNone: ["Nothing here right now.", "ما فما شي توّا.", "Rien pour l'instant."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
   nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
@@ -197,15 +205,6 @@ const TX = {
 const SEV_DOT: Record<Level, string> = { high: "var(--impact-high)", medium: "#f59e0b", low: "#71717a" };
 const AR_RE = /[\u0600-\u06FF]/;
 const isArabic = (i: Item) => AR_RE.test(i.title);
-type Bucket = "hour" | "today" | "yesterday" | "older";
-/** Which time group a story falls in: the last hour, earlier today, yesterday, or older (local days). */
-export function bucketOf(iso: string, now = new Date()): Bucket {
-  const d = new Date(iso);
-  if (+now - +d < 3_600_000) return "hour";
-  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  return diff <= 0 ? "today" : diff === 1 ? "yesterday" : "older";
-}
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
 /** "5 min ago", "2 hr. ago", "3 days ago" (Latin digits in Arabic too). */
@@ -260,6 +259,9 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
+  const [lanes, setLanesState] = useState(() => { try { return localStorage.getItem("mizan-news-lanes") === "1"; } catch { return false; } });
+  const setLanes = (on: boolean) => { setLanesState(on); try { localStorage.setItem("mizan-news-lanes", on ? "1" : "0"); } catch {} };
+  const [unfold, setUnfold] = useState<Set<string>>(new Set());
   const syms = useMemo(() => mySymbols(trades), [trades]);
   // only medium and very-high stories: a background item never reaches "For you" or the open-trade badge
   const hits = (i: Item, list: string[]) => {
@@ -322,14 +324,22 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     const side = [...others.filter((i) => i.image), ...others.filter((i) => !i.image)].slice(0, 2);
     return { hero, side, rest: others.filter((i) => !side.includes(i)) };
   }, [items]);
-  const groups = useMemo(() => {
-    const out: { b: Bucket; list: Item[] }[] = [];
-    for (const i of rest) {
-      const b = bucketOf(i.date);
-      if (out[out.length - 1]?.b === b) out[out.length - 1].list.push(i);
-      else out.push({ b, list: [i] });
-    }
-    return out;
+  // related stories fold under the newest one, then the list splits by time (and by lane when asked)
+  const grouped = useMemo(() => {
+    const byTime = (list: Item[]) => {
+      const out: { b: Bucket; list: { lead: Item; more: Item[] }[] }[] = [];
+      for (const c of clusterSimilar(list)) {
+        const b = bucketOf(c.lead.date);
+        if (out[out.length - 1]?.b === b) out[out.length - 1].list.push(c);
+        else out.push({ b, list: [c] });
+      }
+      return out;
+    };
+    return {
+      all: byTime(rest),
+      markets: byTime(rest.filter((i) => laneOf(i) === "markets")),
+      world: byTime(rest.filter((i) => laneOf(i) === "world")),
+    };
   }, [rest]);
   const upcoming = useMemo(() => {
     const now = Date.now();
@@ -387,6 +397,58 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     ) : null;
   };
   const one = (i: Item) => { const a = i.impact?.assets ?? []; return a.length ? <Assets assets={a.slice(0, 1)} t={t} /> : null; };
+  const row = (i: Item, narrow: boolean, sub?: boolean) => {
+    const Icon = CAT_ICON[i.category];
+    const quiet = !openHit(i) && !(i.impact?.assets ?? []).length && (i.impact?.level ?? "low") === "low";
+    const impact = openHit(i) ? affects(i) : one(i);
+    return (
+      <li key={i.id} className={`flex items-center gap-3 border-t border-border px-3 py-2.5 hover:bg-primary-tint/40 ${sub ? "bg-bg/30 ps-8" : ""} ${quiet ? "opacity-60 hover:opacity-100" : ""}`}>
+        <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
+          <Cover item={i} size="sm" className={`${sub ? "h-12 w-16" : "h-16 w-24"} shrink-0 overflow-hidden rounded-xl`} />
+          <span className="flex min-w-0 flex-1 flex-col gap-1">
+            <span dir="auto" className="line-clamp-2 font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
+            {meta(i)}
+            {narrow && impact && <span className="flex flex-wrap gap-1.5">{impact}</span>}
+          </span>
+        </button>
+        {/* the impact column: same place on every row */}
+        {!narrow && (
+          <span className="hidden w-44 shrink-0 flex-col items-end gap-1.5 sm:flex">
+            <span className="flex flex-wrap justify-end gap-1.5">{impact}</span>
+            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted"><Icon size={12} />{t(`cat_${i.category}` as Key)}</span>
+          </span>
+        )}
+        {heart(i, false, "shrink-0")}
+      </li>
+    );
+  };
+  const listOf = (groups: { b: Bucket; list: { lead: Item; more: Item[] }[] }[], narrow: boolean) => (
+    <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
+      {groups.map((g) => [
+        <li key={`g-${g.b}`} className="border-t border-border bg-bg/40 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted first:border-t-0">
+          {LL(TX[g.b])} <span className="tnum font-medium">· {g.list.reduce((n, c) => n + 1 + c.more.length, 0)}</span>
+        </li>,
+        ...g.list.flatMap((c) => {
+          const shown = unfold.has(c.lead.id);
+          const flip = () => setUnfold((u) => { const n = new Set(u); if (n.has(c.lead.id)) n.delete(c.lead.id); else n.add(c.lead.id); return n; });
+          return [
+            row(c.lead, narrow),
+            ...(c.more.length
+              ? [
+                  <li key={`m-${c.lead.id}`} className="-mt-px px-3 pb-2 ps-[7.5rem]">
+                    <button type="button" onClick={flip} aria-expanded={shown} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold text-icon hover:bg-primary-tint">
+                      <ChevronDown size={13} className={`transition ${shown ? "rotate-180" : ""}`} />
+                      {shown ? LL(TX.hide) : fill(LL(TX.related), { n: c.more.length })}
+                    </button>
+                  </li>,
+                  ...(shown ? c.more.map((m) => row(m, narrow, true)) : []),
+                ]
+              : []),
+          ];
+        }),
+      ])}
+    </ul>
+  );
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
 
@@ -516,35 +578,23 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
       <div className="flex flex-wrap items-start gap-4">
         {rest.length > 0 && (
           <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
-            <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
-              {groups.map((g) => [
-                <li key={`g-${g.b}`} className="border-t border-border bg-bg/40 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted first:border-t-0">
-                  {LL(TX[g.b])} <span className="tnum font-medium">· {g.list.length}</span>
-                </li>,
-                ...g.list.map((i) => {
-                  const Icon = CAT_ICON[i.category];
-                  const quiet = !openHit(i) && !(i.impact?.assets ?? []).length && (i.impact?.level ?? "low") === "low";
-                  return (
-                    <li key={i.id} className={`flex items-center gap-3 border-t border-border px-3 py-2.5 hover:bg-primary-tint/40 ${quiet ? "opacity-60 hover:opacity-100" : ""}`}>
-                      <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-                        <Cover item={i} size="sm" className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
-                        <span className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span dir="auto" className="line-clamp-2 font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
-                          {meta(i)}
-                        </span>
-                      </button>
-                      {/* the impact column: same place on every row */}
-                      <span className="hidden w-44 shrink-0 flex-col items-end gap-1.5 sm:flex">
-                        <span className="flex flex-wrap justify-end gap-1.5">{openHit(i) ? affects(i) : one(i)}</span>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted"><Icon size={12} />{t(`cat_${i.category}` as Key)}</span>
-                      </span>
-                      {heart(i, false, "shrink-0")}
-                    </li>
-                  );
-                }),
-              ])}
-            </ul>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
+              <div role="group" className="flex rounded-full border border-border p-0.5 text-xs">
+                <button type="button" aria-pressed={!lanes} onClick={() => setLanes(false)} title={LL(TX.oneList)} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${!lanes ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Rows3 size={13} />{LL(TX.oneList)}</button>
+                <button type="button" aria-pressed={lanes} onClick={() => setLanes(true)} title={LL(TX.twoLanes)} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${lanes ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Columns2 size={13} />{LL(TX.twoLanes)}</button>
+              </div>
+            </div>
+            {lanes ? (
+              <div className="grid gap-3 md:grid-cols-2">
+                {(["markets", "world"] as Lane[]).map((l) => (
+                  <div key={l} className="flex min-w-0 flex-col gap-2">
+                    <h4 className="flex items-center gap-1.5 text-sm font-bold">{l === "markets" ? <TrendingUp size={15} className="text-icon" /> : <Globe2 size={15} className="text-icon" />}{LL(TX[l])}</h4>
+                    {grouped[l].length ? listOf(grouped[l], true) : <p className="rounded-2xl border border-border bg-surface p-4 text-xs text-muted">{LL(TX.laneNone)}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : listOf(grouped.all, false)}
           </div>
         )}
         <aside className="flex min-w-[260px] flex-[1_1_300px] flex-col gap-3 rounded-2xl border border-border bg-surface p-4 lg:mt-6">
