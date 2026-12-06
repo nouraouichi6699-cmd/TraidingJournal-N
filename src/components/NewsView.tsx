@@ -184,6 +184,10 @@ const TX = {
   langLabel: ["Language", "اللغة", "Langue"],
   filters: ["Filters", "فلاتر", "Filtres"],
   latest: ["Latest", "الأحدث", "Dernières"],
+  hour: ["Last hour", "الساعة الأخيرة", "Dernière heure"],
+  today: ["Earlier today", "اليوم", "Plus tôt aujourd'hui"],
+  yesterday: ["Yesterday", "البارح", "Hier"],
+  older: ["Older", "أقدم", "Plus ancien"],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
   nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
@@ -193,6 +197,15 @@ const TX = {
 const SEV_DOT: Record<Level, string> = { high: "var(--impact-high)", medium: "#f59e0b", low: "#71717a" };
 const AR_RE = /[\u0600-\u06FF]/;
 const isArabic = (i: Item) => AR_RE.test(i.title);
+type Bucket = "hour" | "today" | "yesterday" | "older";
+/** Which time group a story falls in: the last hour, earlier today, yesterday, or older (local days). */
+export function bucketOf(iso: string, now = new Date()): Bucket {
+  const d = new Date(iso);
+  if (+now - +d < 3_600_000) return "hour";
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86_400_000);
+  return diff <= 0 ? "today" : diff === 1 ? "yesterday" : "older";
+}
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
 /** "5 min ago", "2 hr. ago", "3 days ago" (Latin digits in Arabic too). */
@@ -309,6 +322,15 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     const side = [...others.filter((i) => i.image), ...others.filter((i) => !i.image)].slice(0, 2);
     return { hero, side, rest: others.filter((i) => !side.includes(i)) };
   }, [items]);
+  const groups = useMemo(() => {
+    const out: { b: Bucket; list: Item[] }[] = [];
+    for (const i of rest) {
+      const b = bucketOf(i.date);
+      if (out[out.length - 1]?.b === b) out[out.length - 1].list.push(i);
+      else out.push({ b, list: [i] });
+    }
+    return out;
+  }, [rest]);
   const upcoming = useMemo(() => {
     const now = Date.now();
     const fut = cal.filter((e) => +new Date(e.time) > now && (e.impact === "high" || e.impact === "medium"));
@@ -496,19 +518,32 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-2">
             <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
             <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
-              {rest.map((i) => (
-                <li key={i.id} className="flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0 hover:bg-primary-tint/40">
-                  <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-                    <Cover item={i} size="sm" className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
-                    <span dir={isArabic(i) ? "rtl" : undefined} className="flex min-w-0 flex-1 flex-col gap-1">
-                      <span dir="auto" className="line-clamp-2 font-semibold leading-snug">{i.title}</span>
-                      {meta(i)}
-                    </span>
-                  </button>
-                  <span className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">{openHit(i) ? affects(i) : one(i)}</span>
-                  {heart(i, false, "shrink-0")}
-                </li>
-              ))}
+              {groups.map((g) => [
+                <li key={`g-${g.b}`} className="border-t border-border bg-bg/40 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted first:border-t-0">
+                  {LL(TX[g.b])} <span className="tnum font-medium">· {g.list.length}</span>
+                </li>,
+                ...g.list.map((i) => {
+                  const Icon = CAT_ICON[i.category];
+                  const quiet = !openHit(i) && !(i.impact?.assets ?? []).length && (i.impact?.level ?? "low") === "low";
+                  return (
+                    <li key={i.id} className={`flex items-center gap-3 border-t border-border px-3 py-2.5 hover:bg-primary-tint/40 ${quiet ? "opacity-60 hover:opacity-100" : ""}`}>
+                      <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
+                        <Cover item={i} size="sm" className="h-16 w-24 shrink-0 overflow-hidden rounded-xl" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span dir="auto" className="line-clamp-2 font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
+                          {meta(i)}
+                        </span>
+                      </button>
+                      {/* the impact column: same place on every row */}
+                      <span className="hidden w-44 shrink-0 flex-col items-end gap-1.5 sm:flex">
+                        <span className="flex flex-wrap justify-end gap-1.5">{openHit(i) ? affects(i) : one(i)}</span>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted"><Icon size={12} />{t(`cat_${i.category}` as Key)}</span>
+                      </span>
+                      {heart(i, false, "shrink-0")}
+                    </li>
+                  );
+                }),
+              ])}
             </ul>
           </div>
         )}

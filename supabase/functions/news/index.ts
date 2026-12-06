@@ -321,15 +321,19 @@ async function loadCalendar() {
 
 // ---------- only what can move a market ----------
 // General news outlets also carry sport, culture and local politics: from them keep only stories the impact estimate
-// ties to an asset or rates medium or more. Sport never stays, from any source.
+// ties to an asset or to a market word (below). Sport never stays, from any source.
 const GENERAL = new Set(["Al Jazeera", "BBC News", "Al Jazeera Arabic", "Sky News Arabia", "CNN Arabic"]);
 const SPORT = /\b(premier league|champions league|la liga|serie a|bundesliga|ligue 1|football|soccer|nba|nfl|nhl|tennis|wimbledon|formula (?:1|one)|grand prix|olympics?|world cup|cricket|golf|lineups?|kick-?off|transfer window)\b/i;
 const SPORT_AR = /(كرة القدم|مباراة|مباريات|الدوري|كأس العالم|كأس ملك|ريال مدريد|برشلونة|ليفربول|تشيلسي|المنتخب|منتخب|لاعب|ركلات|البطولة)/;
+// From general outlets a story must also name something markets watch: an asset, a central bank, energy, trade,
+// war and sanctions, or one of the big economies. A local election or a landslide stays out even when it scores medium.
+const MARKET_WORDS = /\b(oil|crude|gas|opec|gold|dollar|euro|yen|bitcoin|crypto|stocks?|shares|markets?|economy|economic|inflation|recession|gdp|interest rates?|central bank|federal reserve|fed|ecb|imf|debt|budget|tariffs?|trade war|exports?|imports?|sanctions?|war|ceasefire|missiles?|drones?|strikes?|nuclear|blockade|shipping|red sea|hormuz|houthis?|iran|israel|gaza|russia|ukraine|china|taiwan|white house|trump|putin|xi)\b/i;
+const MARKET_WORDS_AR = /(نفط|النفط|خام|غاز|أوبك|ذهب|الذهب|دولار|الدولار|يورو|بيتكوين|عملات|أسهم|الأسهم|بورصة|البورصة|أسواق|الأسواق|اقتصاد|الاقتصاد|تضخم|التضخم|ركود|فائدة|الفائدة|البنك المركزي|الفيدرالي|المركزي الأوروبي|صندوق النقد|ديون|الديون|ميزانية|رسوم جمركية|الرسوم الجمركية|تجارة|صادرات|واردات|عقوبات|العقوبات|حرب|الحرب|هدنة|وقف إطلاق النار|صواريخ|صاروخ|مسيرة|مسيّرة|غارة|غارات|نووي|النووي|الشحن|البحر الأحمر|هرمز|الحوثي|الحوثيين|إيران|إسرائيل|غزة|روسيا|أوكرانيا|الصين|تايوان|البيت الأبيض|ترامب|بوتين)/;
 export function relevant(i: Item): boolean {
   const text = `${i.title} ${i.summary}`;
   if (SPORT.test(text) || SPORT_AR.test(text)) return false;
   if (!i.sources.some((s) => GENERAL.has(s))) return true;
-  return i.impact.assets.length > 0 || i.impact.level !== "low";
+  return i.impact.assets.length > 0 || MARKET_WORDS.test(text) || MARKET_WORDS_AR.test(text);
 }
 
 // ---------- covers for stories whose feed gives no picture ----------
