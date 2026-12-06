@@ -204,6 +204,12 @@ const TX = {
   shock: ["Global shock", "صدمة عالمية", "Choc mondial"],
   breaking: ["Breaking", "عاجل", "Urgent"],
   calIn: ["{c} {e} {t}", "{c} {e} {t}", "{c} {e} {t}"],
+  tipUp: ["may push {s} up", "ينجم يطلّع {s}", "peut faire monter {s}"],
+  tipDown: ["may push {s} down", "ينجم يهبّط {s}", "peut faire baisser {s}"],
+  tipFlat: ["no clear direction for {s}", "ما فماش اتجاه واضح لـ {s}", "pas de direction claire pour {s}"],
+  tipStrength: ["Strength: {l}", "القوّة: {l}", "Force : {l}"],
+  tipWords: ["From the words: {w}", "من الكلمات: {w}", "D'après les mots : {w}"],
+  tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
   nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
@@ -213,6 +219,9 @@ const TX = {
 const SEV_DOT: Record<Level, string> = { high: "var(--impact-high)", medium: "#f59e0b", low: "#71717a" };
 const AR_RE = /[\u0600-\u06FF]/;
 const isArabic = (i: Item) => AR_RE.test(i.title);
+// The headline words the direction estimate leans on (shown in the impact tooltip).
+const TRIGGER = /\b(war|invasion|invades?|missiles?|air ?strikes?|strikes?|attacks?|escalat\w+|tensions?|sanctions?|blockade|hormuz|ceasefire|truce|peace|hikes?|cuts?|pause\w*|hawkish|dovish|inflation|cools?|hot|jobs|payrolls|rall\w+|jumps?|surges?|soars?|climbs?|rises?|gains?|rebounds?|records?|highs?|falls?|drops?|slips?|slides?|plunges?|tumbles?|sinks?|lows?|weak\w*|strong\w*|crash\w*|default|coup)\b|(حرب|هجوم|ضربة|تصعيد|عقوبات|هدنة|رفع الفائدة|خفض الفائدة|ارتفاع|يرتفع|صعود|قفز|انخفاض|ينخفض|تراجع|يتراجع|هبوط|انهيار)/gi;
+const triggers = (title: string) => [...new Set((title.match(TRIGGER) ?? []).map((w) => w.toLowerCase()))].slice(0, 4);
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
 
 /** "5 min ago", "2 hr. ago", "3 days ago" (Latin digits in Arabic too). */
@@ -457,10 +466,16 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           const { Icon } = DIR_STYLE[a.dir];
           const col = a.dir === "up" ? "var(--profit)" : a.dir === "down" ? "var(--loss)" : "#3b82f6";
           return (
-            <span key={a.sym} className="inline-flex items-center gap-1.5 text-sm font-bold" style={{ color: col }}>
+            <span key={a.sym} tabIndex={0} className="group/m relative inline-flex items-center gap-1.5 text-sm font-bold outline-none" style={{ color: col }}>
               {symIcon(a.sym)}<span className="tnum">{symLabel(a.sym)}</span><Icon size={15} strokeWidth={3} />
               <span aria-hidden className="ms-0.5 inline-flex items-end gap-0.5">
                 {[6, 10, 14].map((h, k) => <span key={h} className="w-1 rounded-sm" style={{ height: h, background: k < bars ? col : "var(--border)" }} />)}
+              </span>
+              <span role="tooltip" className="pointer-events-none absolute bottom-full start-0 z-30 mb-2 hidden w-64 flex-col gap-1 rounded-xl border border-border bg-[#0b0f1a] p-3 text-start text-xs font-normal text-text shadow-xl group-hover/m:flex group-focus/m:flex">
+                <b className="text-sm" style={{ color: col }}>{fill(LL(a.dir === "up" ? TX.tipUp : a.dir === "down" ? TX.tipDown : TX.tipFlat), { s: symLabel(a.sym) })}</b>
+                <span>{fill(LL(TX.tipStrength), { l: t(SEV_KEY[lv]) })}</span>
+                {triggers(i.title).length > 0 && <span className="text-muted">{fill(LL(TX.tipWords), { w: triggers(i.title).join(", ") })}</span>}
+                <span className="text-[11px] italic text-muted">{LL(TX.tipNote)}</span>
               </span>
             </span>
           );
