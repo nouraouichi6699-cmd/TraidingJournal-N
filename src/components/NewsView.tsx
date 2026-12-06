@@ -132,7 +132,7 @@ function topicPhoto(item: Item): string | null {
   return `/news-covers/${t}-${(h % n) + 1}.jpg`;
 }
 
-function Cover({ item, className, size = "md" }: { item: Item; className: string; size?: "sm" | "md" | "lg"; big?: boolean }) {
+function Cover({ item, className, size = "md", bare }: { item: Item; className: string; size?: "sm" | "md" | "lg"; big?: boolean; bare?: boolean }) {
   // the publisher's picture, else a topic photo, else the drawn cover
   const photo = topicPhoto(item);
   const [step, setStep] = useState(item.image ? 0 : photo ? 1 : 2);
@@ -143,7 +143,7 @@ function Cover({ item, className, size = "md" }: { item: Item; className: string
       <span className={`${className} relative block overflow-hidden`}>
         <img src={step === 0 ? item.image : photo ?? ""} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setStep(step === 0 && photo ? 1 : 2)} className="h-full w-full object-cover" />
         {/* on a stock photo the story's own direction stays readable */}
-        {step === 1 && first && size !== "sm" && (
+        {step === 1 && first && size !== "sm" && !bare && (
           <span className={`absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-black/70 px-2 py-1 font-mono font-bold ${size === "lg" ? "text-base" : "text-xs"}`}
             style={{ color: first.dir === "up" ? "var(--profit)" : first.dir === "down" ? "var(--loss)" : "#60a5fa" }}>
             {first.sym}{first.dir === "up" ? <ArrowUp size={14} strokeWidth={3} /> : first.dir === "down" ? <ArrowDown size={14} strokeWidth={3} /> : <Equal size={14} strokeWidth={3} />}
@@ -157,7 +157,7 @@ function Cover({ item, className, size = "md" }: { item: Item; className: string
   const tone = dirs.size === 1 && dirs.has("up") ? "var(--profit)" : dirs.size === 1 && dirs.has("down") ? "var(--loss)" : "#3b82f6";
   const txt = size === "lg" ? "text-4xl sm:text-5xl" : size === "md" ? "text-2xl" : "text-sm";
   return (
-    <div aria-hidden className={`${className} relative flex items-center justify-center overflow-hidden`}
+    <div aria-hidden className={`${className} relative flex items-center justify-center overflow-hidden ${bare ? "pb-[30%]" : ""}`}
       style={{ background: `radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, ${tone} 22%, transparent), transparent 70%), linear-gradient(135deg, color-mix(in srgb, ${tone} 10%, var(--surface)), var(--surface))` }}>
       <Icon size={size === "lg" ? 220 : size === "md" ? 120 : 60} strokeWidth={1} className="absolute -bottom-6 -end-4 opacity-[0.07]" />
       {assets.length ? (
@@ -516,9 +516,9 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     const rtf = new Intl.RelativeTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { numeric: "auto", style: "narrow" });
     const when = mins < 60 ? rtf.format(mins, "minute") : rtf.format(Math.round(mins / 60), "hour");
     return (
-      <button type="button" onClick={(ev) => { ev.stopPropagation(); onCalendar?.(); }} className="inline-flex min-w-0 items-center gap-1 text-xs text-muted hover:text-icon">
+      <span role="link" tabIndex={0} onClick={(ev) => { ev.stopPropagation(); onCalendar?.(); }} onKeyDown={(ev) => { if (ev.key === "Enter") { ev.stopPropagation(); onCalendar?.(); } }} className="inline-flex min-w-0 cursor-pointer items-center gap-1 text-xs text-muted hover:text-icon">
         <CalendarDays size={13} className="shrink-0 text-icon" /><span className="truncate">{fill(LL(TX.calIn), { c: e.currency, e: e.title, t: when })}</span>
-      </button>
+      </span>
     );
   };
   const rank = (n: number, tone: "red" | "gold" | "plain", big?: boolean) => (
@@ -638,43 +638,42 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
             )}
           </h2>
           <div className="grid gap-4 lg:grid-cols-3">
-            <article className={`group relative overflow-hidden rounded-2xl border-2 bg-gradient-to-b from-surface to-[color-mix(in_srgb,var(--surface)_85%,#000)] lg:col-span-2 ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_70%,transparent)] shadow-[0_0_28px_-6px_color-mix(in_srgb,var(--impact-high)_55%,transparent)]" : "border-[#fcd34d]/50 shadow-[0_0_24px_-8px_rgba(252,211,77,.45)]"}`}>
-              <button type="button" onClick={() => openItem(hero)} className="flex h-full w-full flex-col text-start">
-                <div className="relative h-52 w-full shrink-0 overflow-hidden sm:h-64 xl:h-72">
-                  <Cover item={hero} size="lg" className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                  {rank(1, hero.impact?.level === "high" ? "red" : "gold", true)}
-                  <span className="absolute end-14 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
-                    <span className={`h-2 w-2 rounded-full ${hero.impact?.level === "high" ? "animate-pulse" : ""}`} style={{ background: SEV_DOT[hero.impact?.level ?? "low"] }} />
-                    {t(SEV_KEY[hero.impact?.level ?? "low"])}
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col gap-2.5 p-5">
+            <article className={`group relative h-[440px] overflow-hidden rounded-2xl border-2 sm:h-[480px] lg:col-span-2 xl:h-[520px] ${hero.impact?.level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_70%,transparent)] shadow-[0_0_28px_-6px_color-mix(in_srgb,var(--impact-high)_55%,transparent)]" : "border-[#fcd34d]/50 shadow-[0_0_24px_-8px_rgba(252,211,77,.45)]"}`}>
+              <button type="button" onClick={() => openItem(hero)} className="absolute inset-0 text-start">
+                {/* the photo fills the card; the words sit on a dark fade at the bottom */}
+                <Cover item={hero} size="lg" bare className="absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-105" />
+                <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black via-black/65 via-35% to-transparent to-70%" />
+                {rank(1, hero.impact?.level === "high" ? "red" : "gold", true)}
+                <span className="absolute end-14 top-3.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-bold" style={{ color: SEV_DOT[hero.impact?.level ?? "low"] }}>
+                  <span className={`h-2 w-2 rounded-full ${hero.impact?.level === "high" ? "animate-pulse" : ""}`} style={{ background: SEV_DOT[hero.impact?.level ?? "low"] }} />
+                  {t(SEV_KEY[hero.impact?.level ?? "low"])}
+                </span>
+                <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-5 text-white [&_.text-muted]:text-white/70">
                   {meta(hero)}
-                  <h3 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{hero.title}</h3>
-                  {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-muted">{hero.summary}</p>}
+                  <h3 dir="auto" className="font-heading text-2xl font-bold leading-snug drop-shadow sm:text-3xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{hero.title}</h3>
+                  {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-white/75">{hero.summary}</p>}
                   {reasons(hero)}
-                  <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                  <span className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
                     {meter(hero) ?? <span />}
                     {calNext(hero)}
-                  </div>
-                </div>
+                  </span>
+                </span>
               </button>
               {heart(hero, true, "absolute end-3 top-3 z-10")}
             </article>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 lg:grid-rows-2">
               {side.map((i, k) => (
-                <article key={i.id} className={`group relative overflow-hidden rounded-2xl border bg-surface ${k === 0 ? "border-[#fcd34d]/45" : "border-border"}`}>
-                  <button type="button" onClick={() => openItem(i)} className="flex h-full w-full flex-col text-start">
-                    <div className="relative h-28 w-full shrink-0 overflow-hidden xl:h-32">
-                      <Cover item={i} className="h-full w-full transition-transform duration-500 group-hover:scale-105" />
-                      {rank(k + 2, k === 0 ? "gold" : "plain")}
-                    </div>
-                    <div className="flex flex-1 flex-col gap-2 p-4">
+                <article key={i.id} className={`group relative h-[260px] overflow-hidden rounded-2xl border lg:h-auto ${k === 0 ? "border-[#fcd34d]/45" : "border-border"}`}>
+                  <button type="button" onClick={() => openItem(i)} className="absolute inset-0 text-start">
+                    <Cover item={i} bare className="absolute inset-0 h-full w-full transition-transform duration-700 group-hover:scale-105" />
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black via-black/60 via-40% to-transparent to-75%" />
+                    {rank(k + 2, k === 0 ? "gold" : "plain")}
+                    <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 text-white [&_.text-muted]:text-white/70">
                       {meta(i)}
-                      <h3 dir="auto" className="line-clamp-2 font-heading font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</h3>
+                      <h3 dir="auto" className="line-clamp-2 font-heading text-lg font-semibold leading-snug drop-shadow" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</h3>
                       {reasons(i, 2)}
-                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-1">{meter(i, 2)}{calNext(i)}</div>
-                    </div>
+                      <span className="flex flex-wrap items-center justify-between gap-2">{meter(i, 2)}{calNext(i)}</span>
+                    </span>
                   </button>
                   {heart(i, true, "absolute end-3 top-3 z-10")}
                 </article>
