@@ -104,7 +104,7 @@ function Assets({ assets, t }: { assets: Asset[]; t: (k: Key) => string }) {
 // Real photos by topic (free-licence stock pictures kept in public/news-covers/) for stories the publisher gave no
 // picture: the story's first asset picks the topic, its id the variant. A file not there yet falls back to the drawn cover.
 const TOPIC_PHOTOS: Record<string, number> = {
-  gold: 3, oil: 3, dollar: 2, fed: 1, euro: 1, ecb: 1, yen: 1, pound: 1, bitcoin: 2, crypto: 1, world: 2, bank: 1, market: 1,
+  gold: 3, oil: 3, dollar: 2, fed: 2, euro: 1, ecb: 1, yen: 1, pound: 1, bitcoin: 3, crypto: 2, world: 2, bank: 3, market: 1,
 };
 function topicOf(item: Item): string {
   const a = (item.impact?.assets ?? [])[0]?.sym.toUpperCase() ?? "";
