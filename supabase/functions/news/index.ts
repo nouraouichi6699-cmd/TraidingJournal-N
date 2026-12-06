@@ -94,6 +94,7 @@ const ESCALATE = /\b(war|missiles?|airstrikes?|attack\w*|escalat\w+|tensions?|co
 const PEACE = /\b(ceasefire|cease-fire|peace deal|truce|de-escalat\w+|talks resume|agreement reached)\b/i;
 const HAWK = /\b(hike|hikes|hiking|hawkish|higher for longer|strong jobs|hot inflation|stronger dollar|yields? (?:rise|jump|climb)\w*|raises? rates?)\b/i;
 const DOVE = /\b(rate cuts?|cuts? rates?|dovish|pause|paus\w+|weak jobs|softer inflation|cooling inflation|weaker dollar|easing|slash\w* rates?)\b/i;
+const MACRO_CTX = /\b(fed|federal reserve|fomc|powell|ecb|lagarde|boe|boj|central banks?|interest rates?|rate decision|inflation|yields?|treasur(?:y|ies))\b/i;
 const MIDEAST = /\b(iran|iraq|israel|gaza|hormuz|saudi|houthi|red sea|russia|ukraine|opec)\b/i;
 
 // ---------- Arabic headlines (no \b for Arabic script: words are matched between spaces / edges) ----------
@@ -154,6 +155,8 @@ export function analyze(title: string, summary: string, source: string, bank?: s
   if (assets.length === 0 && /\b(crypto|altcoins?|stablecoins?|defi)\b/i.test(text)) add("Crypto", near(title, /\b(crypto|altcoins?|stablecoins?|defi)\b/i, text));
   if (/\b(gold|xau|bullion)\b/i.test(text)) add("XAU", near(title, /\b(gold|xau|bullion)\b/i, text));
   if (/\b(oil|crude|brent|wti)\b/i.test(text)) add("OIL", near(title, /\b(oil|crude|brent|wti)\b/i, text));
+  // energy: gas and LNG trade with oil
+  if (/\b(lng|natural gas|gas prices?)\b/i.test(text)) add("OIL", near(title, /\b(lng|natural gas|gas prices?)\b/i, text));
 
   // US data releases speak for the dollar even when the headline never says "dollar". The data's own tone decides
   // (a miss / weak / cooling print = down, a beat / strong / hot one = up); else the headline's words, unless they
@@ -171,11 +174,13 @@ export function analyze(title: string, summary: string, source: string, bank?: s
   }
   for (const [re, sym] of CCY) if (re.test(text) && !assets.some((a) => a.sym.includes(sym))) add(sym, near(title, re, text));
 
-  // Implicit effects of big macro / geopolitical stories (only when not already named)
-  const escalate = ESCALATE.test(text), peace = PEACE.test(text);
-  if (!assets.some((a) => a.sym === "XAU") && (escalate || peace || macroHawk || macroDove)) {
-    const up = (escalate && !peace) || (macroDove && !macroHawk);
-    const down = peace || (macroHawk && !macroDove);
+  // Implicit effects of big macro / geopolitical stories (only when not already named). Gold is read in only when
+  // the headline itself is about conflict, or the story is about rates (a "pause" in AI research is not a Fed pause).
+  const escalate = ESCALATE.test(title), peace = PEACE.test(title);
+  const rates = MACRO_CTX.test(text), hawk = rates && macroHawk, dove = rates && macroDove;
+  if (!assets.some((a) => a.sym === "XAU") && (escalate || peace || hawk || dove)) {
+    const up = (escalate && !peace) || (dove && !hawk);
+    const down = peace || (hawk && !dove);
     if (up !== down) add("XAU", up ? "up" : "down");
   }
   if (!assets.some((a) => a.sym === "OIL") && MIDEAST.test(text) && (escalate || peace)) add("OIL", peace && !escalate ? "down" : "up");
@@ -320,20 +325,27 @@ async function loadCalendar() {
 }
 
 // ---------- only what can move a market ----------
-// General news outlets also carry sport, culture and local politics: from them keep only stories the impact estimate
-// ties to an asset or to a market word (below). Sport never stays, from any source.
-const GENERAL = new Set(["Al Jazeera", "BBC News", "Al Jazeera Arabic", "Sky News Arabia", "CNN Arabic"]);
+// Market sources (forex, crypto, commodities, central banks) always stay. Every other source (CNBC, Reuters-style
+// business desks, Arabic business pages, general outlets) must name something traders watch: an asset, a market,
+// rates and data, energy, trade, war and sanctions, or the big geopolitical players (countries and leaders).
+// Lifestyle (parenting, health, careers, travel...) and sport never stay, from any source.
+const MARKET_SOURCES = new Set([
+  "investingLive", "FXStreet", "Cointelegraph", "CoinDesk", "Kitco", "OilPrice", "Decrypt", "The Block",
+  "Federal Reserve", "ECB", "Bank of England", "Bank of Japan", "Reserve Bank of Australia", "Bank of Canada",
+  "Reserve Bank of New Zealand", "Swiss National Bank", "US BEA",
+]);
 const SPORT = /\b(premier league|champions league|la liga|serie a|bundesliga|ligue 1|football|soccer|nba|nfl|nhl|tennis|wimbledon|formula (?:1|one)|grand prix|olympics?|world cup|cricket|golf|lineups?|kick-?off|transfer window)\b/i;
 const SPORT_AR = /(كرة القدم|مباراة|مباريات|الدوري|كأس العالم|كأس ملك|ريال مدريد|برشلونة|ليفربول|تشيلسي|المنتخب|منتخب|لاعب|ركلات|البطولة)/;
-// From general outlets a story must also name something markets watch: an asset, a central bank, energy, trade,
-// war and sanctions, or one of the big economies. A local election or a landslide stays out even when it scores medium.
-const MARKET_WORDS = /\b(oil|crude|gas|opec|gold|dollar|euro|yen|bitcoin|crypto|stocks?|shares|markets?|economy|economic|inflation|recession|gdp|interest rates?|central bank|federal reserve|fed|ecb|imf|debt|budget|tariffs?|trade war|exports?|imports?|sanctions?|war|ceasefire|missiles?|drones?|strikes?|nuclear|blockade|shipping|red sea|hormuz|houthis?|iran|israel|gaza|russia|ukraine|china|taiwan|white house|trump|putin|xi)\b/i;
-const MARKET_WORDS_AR = /(نفط|النفط|خام|غاز|أوبك|ذهب|الذهب|دولار|الدولار|يورو|بيتكوين|عملات|أسهم|الأسهم|بورصة|البورصة|أسواق|الأسواق|اقتصاد|الاقتصاد|تضخم|التضخم|ركود|فائدة|الفائدة|البنك المركزي|الفيدرالي|المركزي الأوروبي|صندوق النقد|ديون|الديون|ميزانية|رسوم جمركية|الرسوم الجمركية|تجارة|صادرات|واردات|عقوبات|العقوبات|حرب|الحرب|هدنة|وقف إطلاق النار|صواريخ|صاروخ|مسيرة|مسيّرة|غارة|غارات|نووي|النووي|الشحن|البحر الأحمر|هرمز|الحوثي|الحوثيين|إيران|إسرائيل|غزة|روسيا|أوكرانيا|الصين|تايوان|البيت الأبيض|ترامب|بوتين)/;
+const LIFESTYLE = /\b(parent\w*|kids|toddlers?|teens?|school stress|habits|dating|marriage|divorce|wellness|workouts?|diets?|recipes?|vacations?|travel tips|happiness|happier|burnout|productivity|morning routine|self-care|longevity|mindset|loneliness|celebrity|hollywood|netflix series|horoscope)\b|^i[’']?(?:ve|m)\b/i;
+const LIFESTYLE_AR = /(تربية الأطفال|الأبوة|الأمومة|صحتك|رشاقة|وصفة|وصفات|نصائح للسفر|الزواج|العلاقات الزوجية|النوم الجيد|الحمية|أبراج|مشاهير)/;
+const MARKET_WORDS = /\b(oil|crude|brent|wti|gas|lng|coal|opec|gold|silver|copper|metals?|commodit\w+|wheat|dollar|euro|yen|pound|sterling|yuan|franc|currenc\w+|forex|fx|bitcoin|ethereum|crypto\w*|stablecoins?|stocks?|shares|equit\w+|bonds?|yields?|treasur(?:y|ies)|markets?|wall street|nasdaq|s&p|dow|ftse|dax|nikkei|indexes|indices|investors?|traders?|trading|hedge funds?|etfs?|ipo|earnings|revenue|profits?|banks?|banking|economy|economic|inflation|deflation|recession|gdp|cpi|ppi|pmi|payrolls?|jobs report|unemployment|retail sales|interest rates?|rate (?:cut|hike|decision)s?|central banks?|federal reserve|fed|ecb|boe|boj|imf|debt|deficit|budget|tariffs?|trade (?:war|deal|talks)|exports?|imports?|sanctions?|war|ceasefire|missiles?|drones?|air ?strikes?|attacks?|blockade|shipping|red sea|hormuz|houthis?|nuclear|iran|iraq|israel|gaza|lebanon|syria|yemen|saudi|qatar|uae|russia|ukraine|china|taiwan|north korea|white house|trump|putin|xi|netanyahu|zelensky)\b/i;
+const MARKET_WORDS_AR = /(نفط|النفط|خام|برنت|غاز|الغاز|أوبك|ذهب|الذهب|فضة|معادن|سلع|دولار|الدولار|يورو|اليورو|الين|الجنيه|عملة|عملات|العملات|بيتكوين|كريبتو|أسهم|الأسهم|سندات|عوائد|بورصة|البورصة|سوق|أسواق|الأسواق|مستثمر|المستثمرين|تداول|أرباح|إيرادات|بنك|بنوك|البنوك|مصرف|اقتصاد|الاقتصاد|اقتصادي|تضخم|التضخم|ركود|الناتج المحلي|البطالة|فائدة|الفائدة|البنك المركزي|الفيدرالي|المركزي الأوروبي|صندوق النقد|ديون|الديون|عجز|ميزانية|رسوم جمركية|الرسوم الجمركية|تجارة|التجارة|صادرات|واردات|عقوبات|العقوبات|حرب|الحرب|هدنة|وقف إطلاق النار|صواريخ|صاروخ|مسيرة|مسيّرة|غارة|غارات|هجوم|نووي|النووي|الشحن|البحر الأحمر|هرمز|الحوثي|الحوثيين|إيران|العراق|إسرائيل|غزة|لبنان|سوريا|اليمن|السعودية|قطر|الإمارات|روسيا|أوكرانيا|الصين|تايوان|كوريا الشمالية|البيت الأبيض|ترامب|بوتين|نتنياهو|زيلينسكي)/;
 export function relevant(i: Item): boolean {
   const text = `${i.title} ${i.summary}`;
   if (SPORT.test(text) || SPORT_AR.test(text)) return false;
-  if (!i.sources.some((s) => GENERAL.has(s))) return true;
-  return i.impact.assets.length > 0 || MARKET_WORDS.test(text) || MARKET_WORDS_AR.test(text);
+  if (LIFESTYLE.test(i.title) || LIFESTYLE_AR.test(i.title)) return false;
+  if (i.sources.some((s) => MARKET_SOURCES.has(s))) return true;
+  return MARKET_WORDS.test(i.title) || MARKET_WORDS_AR.test(i.title) || ((MARKET_WORDS.test(i.summary) || MARKET_WORDS_AR.test(i.summary)) && i.impact.assets.length > 0);
 }
 
 // ---------- covers for stories whose feed gives no picture ----------
