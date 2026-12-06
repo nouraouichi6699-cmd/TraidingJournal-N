@@ -294,7 +294,7 @@ async function recordCalls(items: Item[]): Promise<void> {
 // ---------- the AI reading (Groq free tier; key in the GROQ_API_KEY secret) ----------
 // Each story is read once and remembered in news_ai. At most 3 batches of 25 per refresh, so the free daily quota
 // lasts; with no key, or when the quota is used up, the page simply keeps the word rules.
-export let aiStats: { on: boolean; read: number; error?: string } = { on: false, read: 0 };
+export let aiStats: { on: boolean; read: number; model?: string; error?: string } = { on: false, read: 0 };
 async function aiRead(items: Item[]): Promise<void> {
   const KEY = Deno.env.get("GROQ_API_KEY") ?? "";
   aiStats = { on: !!KEY, read: 0 };
@@ -305,22 +305,38 @@ async function aiRead(items: Item[]): Promise<void> {
   for (const i of items) { const a = known.get(i.id); if (a) i.ai = a; }
   if (!KEY) return;
   const fresh = items.filter((i) => !known.has(i.id) && Date.now() - +new Date(i.date) < 2 * 864e5).slice(0, 75);
-  const model = Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
+  // Groq retires models often (llama-3.3-70b-versatile was shut down in 2026): GROQ_MODEL overrides, else the
+  // first of these that answers.
+  const models = [Deno.env.get("GROQ_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-20b"].filter(Boolean) as string[];
+  let model = models[0];
+  const ask = (m: string, batch: Item[]) => fetch("https://api.groq.com/openai/v1/chat/completions", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` },
+    body: JSON.stringify({
+      model: m, temperature: 0, response_format: { type: "json_object" },
+      ...(m.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+      messages: [{ role: "system", content: AI_SYSTEM }, { role: "user", content: aiPrompt(batch) }],
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
   for (let k = 0; k < fresh.length; k += 25) {
     const batch = fresh.slice(k, k + 25);
     try {
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` },
-        body: JSON.stringify({ model, temperature: 0, response_format: { type: "json_object" }, messages: [{ role: "system", content: AI_SYSTEM }, { role: "user", content: aiPrompt(batch) }] }),
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!res.ok) { aiStats.error = `${res.status} ${(await res.text()).slice(0, 160)}`; break; }
+      let res = await ask(model, batch);
+      // a retired or unknown model: try the next one
+      while (!res.ok && (res.status === 400 || res.status === 404) && models.indexOf(model) < models.length - 1) {
+        const body = await res.text();
+        if (!/model/i.test(body)) { aiStats.error = `${res.status} ${body.slice(0, 160)}`; break; }
+        model = models[models.indexOf(model) + 1];
+        res = await ask(model, batch);
+      }
+      if (!res.ok) { aiStats.error ??= `${res.status} ${(await res.text()).slice(0, 160)}`; break; }
       const out = parseAi(((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "", batch.length);
       batch.forEach((i, n) => { i.ai = out[n]; });
       const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], model }))) });
       if (w && !w.ok) console.error(`news_ai write: ${w.status}`);
       aiStats.read += batch.length;
+      aiStats.model = model;
     } catch (err) { aiStats.error = err instanceof Error ? err.message : String(err); break; }
   }
 }
