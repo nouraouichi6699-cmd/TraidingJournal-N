@@ -22,7 +22,7 @@ type Dir = "up" | "down" | "flat";
 interface Asset { sym: string; dir: Dir }
 interface Item {
   id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string;
-  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean };
+  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean }; ai?: { sym: string; dir: "up" | "down"; k: number }[];
 }
 interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[]; covers?: Record<string, [number, number]> }
 
@@ -213,6 +213,10 @@ const TX = {
   tipAccWait: ["Past calls on {s}: still measuring ({n})", "التوقّعات اللي فاتت على {s}: مازلنا نقيسو ({n})", "Appels passés sur {s} : mesure en cours ({n})"],
   accAll: ["Direction calls right: {p}% (4 h after, {n} calls)", "التوقّعات الصحيحة: {p}% (بعد 4 ساعات، {n} توقّع)", "Directions justes : {p}% (4 h après, {n} appels)"],
   accWait: ["Measuring direction calls against prices… ({n} so far)", "نقيسو التوقّعات بالأسعار… ({n} لتوّا)", "Mesure des directions en cours… ({n})"],
+  tipAi: ["AI reads: {d}", "الذكاء الاصطناعي يقرا: {d}", "L'IA lit : {d}"],
+  aiUp: ["up", "طلوع", "hausse"], aiDown: ["down", "هبوط", "baisse"], aiNone: ["no clear effect", "ما فماش تأثير واضح", "pas d'effet clair"],
+  aiStr: ["strength {k}/3", "قوّة {k}/3", "force {k}/3"],
+  accVs: ["Words {a}% · AI {b}% right (4 h)", "الكلمات {a}% · الذكاء الاصطناعي {b}% صحاح (4 ساعات)", "Mots {a}% · IA {b}% justes (4 h)"],
   tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
@@ -311,10 +315,12 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   useEffect(() => { void load(); }, []);
   // how past direction calls did against real prices (4 h after the story)
   const [acc, setAcc] = useState<{ all: Score; bySym: Record<string, Score> } | null>(null);
+  const [accAi, setAccAi] = useState<{ all: Score; bySym: Record<string, Score> } | null>(null);
   useEffect(() => {
     let live = true;
     void supabase.functions.invoke("news", { body: { type: "accuracy" } }).then(({ data }) => {
       if (live && data?.h4?.all) setAcc(data.h4);
+      if (live && data?.ai?.h4?.all) setAccAi(data.ai.h4);
     }).catch(() => {});
     return () => { live = false; };
   }, []);
@@ -490,6 +496,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                 <b className="text-sm" style={{ color: col }}>{fill(LL(a.dir === "up" ? TX.tipUp : a.dir === "down" ? TX.tipDown : TX.tipFlat), { s: symLabel(a.sym) })}</b>
                 <span>{fill(LL(TX.tipStrength), { l: t(SEV_KEY[lv]) })}</span>
                 {triggers(i.title).length > 0 && <span className="text-muted">{fill(LL(TX.tipWords), { w: triggers(i.title).join(", ") })}</span>}
+                {i.ai && (() => { const x = i.ai.find((y) => y.sym === a.sym); return <span className="text-muted">{fill(LL(TX.tipAi), { d: x ? `${LL(x.dir === "up" ? TX.aiUp : TX.aiDown)} · ${fill(LL(TX.aiStr), { k: x.k })}` : LL(TX.aiNone) })}</span>; })()}
                 {(() => { const sc = acc?.bySym[a.sym]; return sc ? <span className="text-muted">{fill(LL(sc.n >= 10 ? TX.tipAcc : TX.tipAccWait), { s: symLabel(a.sym), p: sc.n ? pct(sc) : 0, n: sc.n })}</span> : null; })()}
                 <span className="text-[11px] italic text-muted">{LL(TX.tipNote)}</span>
               </span>
@@ -624,7 +631,9 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
             <span className="text-xs text-muted">· {LL(TX.ranked)}{data?.updated ? ` · ${fill(LL(TX.updated), { t: relTime(data.updated, lang) })}` : ""}</span>
             {acc && (
               <span className={`ms-auto inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${acc.all.n >= 20 && pct(acc.all) >= 55 ? "border-[color-mix(in_srgb,var(--profit)_40%,transparent)] text-[var(--profit)]" : "border-border text-muted"}`}>
-                <Target size={12} />{fill(LL(acc.all.n >= 20 ? TX.accAll : TX.accWait), { p: acc.all.n ? pct(acc.all) : 0, n: acc.all.n })}
+                <Target size={12} />{accAi && accAi.all.n >= 20 && acc.all.n >= 20
+                  ? fill(LL(TX.accVs), { a: pct(acc.all), b: pct(accAi.all) })
+                  : fill(LL(acc.all.n >= 20 ? TX.accAll : TX.accWait), { p: acc.all.n ? pct(acc.all) : 0, n: acc.all.n })}
               </span>
             )}
           </h2>

@@ -1,4 +1,5 @@
 import { tickerOf, barsOf, priceAt, grade, tally, type Res } from "./grade.ts";
+import { AI_SYSTEM, aiPrompt, parseAi, type AiAsset } from "./ai.ts";
 // Supabase Edge Function "news": aggregates public RSS feeds from several outlets.
 // Returns headline + short snippet + link to the original (never full articles).
 
@@ -8,7 +9,7 @@ interface Feed { source: string; urls: string[]; cat: Cat; bank?: string }
 type Dir = "up" | "down" | "flat";
 export interface Asset { sym: string; dir: Dir }
 export interface Impact { level: "high" | "medium" | "low"; assets: Asset[]; shock?: boolean }
-export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact }
+export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact; ai?: AiAsset[] }
 
 const FEEDS: Feed[] = [
   // fast market news
@@ -274,22 +275,59 @@ const rest = (path: string, init: RequestInit = {}) => {
   }).catch((err) => { console.error(`news_calls ${path.split("?")[0]}: ${err instanceof Error ? err.message : err}`); return null; });
 };
 
-/** Stories of the last 5 days with an up/down call on a priceable asset (Yahoo keeps 15-minute bars that long). */
+/** Stories of the last 5 days with an up/down call on a priceable asset (Yahoo keeps 15-minute bars that long),
+ *  once for the word rules and once for the AI reading, so both are graded the same way. */
 async function recordCalls(items: Item[]): Promise<void> {
   const since = Date.now() - 5 * 864e5;
-  const rows = items.flatMap((i) =>
-    +new Date(i.date) < since ? [] : i.impact.assets
-      .filter((a) => a.dir !== "flat" && tickerOf(a.sym))
-      .map((a) => ({ item_id: i.id, sym: a.sym, title: i.title.slice(0, 300), source: i.sources[0], published: i.date, level: i.impact.level, dir: a.dir })),
-  );
+  const rows = items.flatMap((i) => {
+    if (+new Date(i.date) < since) return [];
+    const base = { item_id: i.id, title: i.title.slice(0, 300), source: i.sources[0], published: i.date, level: i.impact.level };
+    const rules = i.impact.assets.filter((a) => a.dir !== "flat" && tickerOf(a.sym)).map((a) => ({ ...base, sym: a.sym, dir: a.dir, method: "rules" }));
+    const ai = (i.ai ?? []).filter((a) => tickerOf(a.sym)).map((a) => ({ ...base, sym: a.sym, dir: a.dir, method: "ai" }));
+    return [...rules, ...ai];
+  });
   if (!rows.length) return;
-  const r = await rest("news_calls?on_conflict=item_id,sym", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
+  const r = await rest("news_calls?on_conflict=item_id,sym,method", { method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=minimal" }, body: JSON.stringify(rows) });
   if (r && !r.ok) console.error(`news_calls insert: ${r.status} ${(await r.text()).slice(0, 200)}`);
+}
+
+// ---------- the AI reading (Groq free tier; key in the GROQ_API_KEY secret) ----------
+// Each story is read once and remembered in news_ai. At most 3 batches of 25 per refresh, so the free daily quota
+// lasts; with no key, or when the quota is used up, the page simply keeps the word rules.
+export let aiStats: { on: boolean; read: number; error?: string } = { on: false, read: 0 };
+async function aiRead(items: Item[]): Promise<void> {
+  const KEY = Deno.env.get("GROQ_API_KEY") ?? "";
+  aiStats = { on: !!KEY, read: 0 };
+  const since = new Date(Date.now() - 6 * 864e5).toISOString();
+  const r = await rest(`news_ai?select=item_id,assets&created_at=gt.${since}&limit=5000`);
+  const known = new Map<string, AiAsset[]>();
+  if (r && r.ok) for (const x of (await r.json()) as { item_id: string; assets: AiAsset[] }[]) known.set(x.item_id, x.assets);
+  for (const i of items) { const a = known.get(i.id); if (a) i.ai = a; }
+  if (!KEY) return;
+  const fresh = items.filter((i) => !known.has(i.id) && Date.now() - +new Date(i.date) < 2 * 864e5).slice(0, 75);
+  const model = Deno.env.get("GROQ_MODEL") || "llama-3.3-70b-versatile";
+  for (let k = 0; k < fresh.length; k += 25) {
+    const batch = fresh.slice(k, k + 25);
+    try {
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: `Bearer ${KEY}` },
+        body: JSON.stringify({ model, temperature: 0, response_format: { type: "json_object" }, messages: [{ role: "system", content: AI_SYSTEM }, { role: "user", content: aiPrompt(batch) }] }),
+        signal: AbortSignal.timeout(20000),
+      });
+      if (!res.ok) { aiStats.error = `${res.status} ${(await res.text()).slice(0, 160)}`; break; }
+      const out = parseAi(((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "", batch.length);
+      batch.forEach((i, n) => { i.ai = out[n]; });
+      const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], model }))) });
+      if (w && !w.ok) console.error(`news_ai write: ${w.status}`);
+      aiStats.read += batch.length;
+    } catch (err) { aiStats.error = err instanceof Error ? err.message : String(err); break; }
+  }
 }
 
 let gradedAt = 0;
 export let gradeStats: { pending: number; graded: number; failedTickers: string[] } = { pending: 0, graded: 0, failedTickers: [] };
-type CallRow = { item_id: string; sym: string; title: string; source: string | null; published: string; level: string; dir: "up" | "down"; move_1h: number | null; move_4h: number | null; res_1h: string | null; res_4h: string | null; graded_at: string | null };
+type CallRow = { item_id: string; sym: string; method: string; title: string; source: string | null; published: string; level: string; dir: "up" | "down"; move_1h: number | null; move_4h: number | null; res_1h: string | null; res_4h: string | null; graded_at: string | null };
 /** Grades calls older than 4 h (at most every 10 minutes, 200 at a time). */
 async function gradeCalls(): Promise<void> {
   if (Date.now() - gradedAt < 10 * 60_000) return;
@@ -323,7 +361,7 @@ async function gradeCalls(): Promise<void> {
     done.push({ ...row, move_1h: one?.move ?? null, res_1h: one?.res ?? "nodata", move_4h: four?.move ?? null, res_4h: four?.res ?? "nodata", graded_at: new Date().toISOString() });
   }
   if (!done.length) return;
-  const w = await rest("news_calls?on_conflict=item_id,sym", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(done) });
+  const w = await rest("news_calls?on_conflict=item_id,sym,method", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(done) });
   if (w && !w.ok) console.error(`news_calls grade: ${w.status} ${(await w.text()).slice(0, 200)}`);
   else gradeStats.graded = done.length;
 }
@@ -333,10 +371,12 @@ let accCache: { at: number; body: unknown } | null = null;
 async function accuracy(): Promise<unknown> {
   if (accCache && Date.now() - accCache.at < 10 * 60_000) return accCache.body;
   const since = new Date(Date.now() - 90 * 864e5).toISOString();
-  const r = await rest(`news_calls?select=sym,res_1h,res_4h&graded_at=not.is.null&published=gt.${since}&limit=20000`);
+  const r = await rest(`news_calls?select=sym,method,res_1h,res_4h&graded_at=not.is.null&published=gt.${since}&limit=20000`);
   if (!r || !r.ok) return { h4: tally([]), h1: tally([]) };
-  const rows = (await r.json()) as { sym: string; res_1h: Res | null; res_4h: Res | null }[];
-  const body = { h4: tally(rows.map((x) => ({ sym: x.sym, res: x.res_4h }))), h1: tally(rows.map((x) => ({ sym: x.sym, res: x.res_1h }))), since };
+  const rows = (await r.json()) as { sym: string; method: string; res_1h: Res | null; res_4h: Res | null }[];
+  const of = (m: string) => { const x = rows.filter((y) => (y.method ?? "rules") === m); return { h4: tally(x.map((y) => ({ sym: y.sym, res: y.res_4h }))), h1: tally(x.map((y) => ({ sym: y.sym, res: y.res_1h }))) }; };
+  // h4 / h1 stay the word rules (what the page shows today); ai is the AI reading, graded the same way
+  const body = { ...of("rules"), ai: of("ai"), since };
   accCache = { at: Date.now(), body };
   return body;
 }
@@ -514,6 +554,7 @@ async function load() {
   );
   const items = merge(results.flat().filter(relevant)).slice(0, 200);
   await addCovers(items);
+  await aiRead(items);
   await recordCalls(items);
   cache = { at: Date.now(), items, failed };
   return cache;
@@ -536,7 +577,7 @@ Deno.serve(async (req) => {
   }
   const { items, failed, at } = await load();
   await gradeCalls();
-  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats, grading: gradeStats }), {
+  return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats, grading: gradeStats, ai: aiStats }), {
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
   });
 });

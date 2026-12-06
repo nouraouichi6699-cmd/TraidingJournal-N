@@ -31,3 +31,11 @@ test("tally counts hits and misses only", () => {
   assert.deepEqual(t.all, { n: 3, hit: 2 });
   assert.deepEqual(t.bySym.XAU, { n: 2, hit: 1 });
 });
+
+import { parseAi, aiPrompt } from "./ai.ts";
+test("parseAi keeps only known assets and directions", () => {
+  const r = parseAi('Sure: {"items":[{"i":0,"a":[{"s":"xau","d":"up","k":5},{"s":"SPX","d":"up","k":2},{"s":"USD","d":"sideways","k":1}]},{"i":7,"a":[{"s":"OIL","d":"up"}]},{"i":1,"a":[]}]}', 2);
+  assert.deepEqual(r, [[{ sym: "XAU", dir: "up", k: 3 }], []]);
+  assert.deepEqual(parseAi("not json", 1), [[]]);
+  assert.match(aiPrompt([{ title: "A", summary: "" }, { title: "B", summary: "c" }]), /^0\. A\n1\. B — c$/);
+});
