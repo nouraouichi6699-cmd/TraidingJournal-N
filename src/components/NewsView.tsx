@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
-  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Rows3, Columns2, TrendingUp,
+  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
@@ -13,7 +13,7 @@ import type { Key } from "../i18n";
 import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
-import { bucketOf, clusterSimilar, laneOf, type Bucket, type Lane } from "../lib/newsGroups";
+import { bucketOf, clusterSimilar, type Bucket } from "../lib/newsGroups";
 
 type Cat = "forex" | "crypto" | "geopolitics" | "economy";
 type Level = "high" | "medium" | "low";
@@ -191,11 +191,10 @@ const TX = {
   older: ["Older", "أقدم", "Plus ancien"],
   related: ["+{n} related", "+{n} مشابهة", "+{n} liées"],
   hide: ["Hide", "خبّي", "Masquer"],
-  markets: ["Markets", "الأسواق", "Marchés"],
-  world: ["World", "العالم", "Monde"],
-  oneList: ["One list", "ليستة وحدة", "Une liste"],
-  twoLanes: ["Markets | World", "الأسواق | العالم", "Marchés | Monde"],
-  laneNone: ["Nothing here right now.", "ما فما شي توّا.", "Rien pour l'instant."],
+  twodays: ["2 days ago", "قبل يومين", "Il y a 2 jours"],
+  byTime: ["Time", "الوقت", "Heure"],
+  byCat: ["Category", "القسم", "Catégorie"],
+  colNone: ["Nothing here.", "ما فما شي.", "Rien ici."],
   affects: ["Affects your open {s}", "يأثّر على صفقتك المفتوحة {s}", "Concerne votre position {s}"],
   next: ["Next on the calendar", "التالي في التقويم", "Prochainement au calendrier"],
   nextNone: ["No big release coming up.", "ما فماش أخبار كبيرة جاية.", "Aucune annonce majeure à venir."],
@@ -259,8 +258,8 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
-  const [lanes, setLanesState] = useState(() => { try { return localStorage.getItem("mizan-news-lanes") === "1"; } catch { return false; } });
-  const setLanes = (on: boolean) => { setLanesState(on); try { localStorage.setItem("mizan-news-lanes", on ? "1" : "0"); } catch {} };
+  const [board, setBoardState] = useState<"time" | "cat">(() => { try { return localStorage.getItem("mizan-news-board") === "cat" ? "cat" : "time"; } catch { return "time"; } });
+  const setBoard = (b: "time" | "cat") => { setBoardState(b); try { localStorage.setItem("mizan-news-board", b); } catch {} };
   const [unfold, setUnfold] = useState<Set<string>>(new Set());
   const syms = useMemo(() => mySymbols(trades), [trades]);
   // only medium and very-high stories: a background item never reaches "For you" or the open-trade badge
@@ -324,23 +323,19 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     const side = [...others.filter((i) => i.image), ...others.filter((i) => !i.image)].slice(0, 2);
     return { hero, side, rest: others.filter((i) => !side.includes(i)) };
   }, [items]);
-  // related stories fold under the newest one, then the list splits by time (and by lane when asked)
-  const grouped = useMemo(() => {
-    const byTime = (list: Item[]) => {
-      const out: { b: Bucket; list: { lead: Item; more: Item[] }[] }[] = [];
-      for (const c of clusterSimilar(list)) {
-        const b = bucketOf(c.lead.date);
-        if (out[out.length - 1]?.b === b) out[out.length - 1].list.push(c);
-        else out.push({ b, list: [c] });
-      }
-      return out;
-    };
-    return {
-      all: byTime(rest),
-      markets: byTime(rest.filter((i) => laneOf(i) === "markets")),
-      world: byTime(rest.filter((i) => laneOf(i) === "world")),
-    };
-  }, [rest]);
+  // the board below the top three: five columns, by time or by category (newest first in each, related stories folded)
+  const columns = useMemo(() => {
+    type Col = { key: string; label: string; Icon?: typeof Clock; list: { lead: Item; more: Item[] }[] };
+    const newest = [...rest].sort((a, b) => +new Date(b.date) - +new Date(a.date));
+    if (board === "time") {
+      const keys: Bucket[] = ["hour", "today", "yesterday", "twodays", "older"];
+      return keys.map((k): Col => ({ key: k, label: LL(TX[k]), list: clusterSimilar(newest.filter((i) => bucketOf(i.date) === k)) }));
+    }
+    const cols: Col[] = CATS.map((c) => ({ key: c, label: t(`cat_${c}` as Key), Icon: CAT_ICON[c], list: clusterSimilar(newest.filter((i) => i.category === c)) }));
+    cols.push({ key: "mine", label: LL(TX.forYou), Icon: Star, list: clusterSimilar(newest.filter(forMe)) });
+    return cols;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rest, board, lang, syms]);
   const upcoming = useMemo(() => {
     const now = Date.now();
     const fut = cal.filter((e) => +new Date(e.time) > now && (e.impact === "high" || e.impact === "medium"));
@@ -397,58 +392,24 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     ) : null;
   };
   const one = (i: Item) => { const a = i.impact?.assets ?? []; return a.length ? <Assets assets={a.slice(0, 1)} t={t} /> : null; };
-  const row = (i: Item, narrow: boolean, sub?: boolean) => {
-    const Icon = CAT_ICON[i.category];
-    const quiet = !openHit(i) && !(i.impact?.assets ?? []).length && (i.impact?.level ?? "low") === "low";
+  const card = (i: Item, sub?: boolean) => {
+    const level = i.impact?.level ?? "low";
+    const quiet = !openHit(i) && !(i.impact?.assets ?? []).length && level === "low";
     const impact = openHit(i) ? affects(i) : one(i);
     return (
-      <li key={i.id} className={`flex items-center gap-3 border-t border-border px-3 py-2.5 hover:bg-primary-tint/40 ${sub ? "bg-bg/30 ps-8" : ""} ${quiet ? "opacity-60 hover:opacity-100" : ""}`}>
-        <button type="button" onClick={() => openItem(i)} className="flex min-w-0 flex-1 items-center gap-3 text-start">
-          <Cover item={i} size="sm" className={`${sub ? "h-12 w-16" : "h-16 w-24"} shrink-0 overflow-hidden rounded-xl`} />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span dir="auto" className="line-clamp-2 font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
+      <li key={i.id} className={`group relative shrink-0 overflow-hidden rounded-xl border bg-surface transition hover:border-icon ${level === "high" ? "border-[color-mix(in_srgb,var(--impact-high)_55%,transparent)]" : "border-border"} ${sub ? "ms-3" : ""} ${quiet ? "opacity-60 hover:opacity-100" : ""}`}>
+        <button type="button" onClick={() => openItem(i)} className="flex w-full flex-col text-start">
+          {!sub && <Cover item={i} size="sm" className="h-24 w-full overflow-hidden" />}
+          <span className="flex flex-col gap-1.5 p-2.5">
+            <span dir="auto" className="line-clamp-3 text-sm font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
             {meta(i)}
-            {narrow && impact && <span className="flex flex-wrap gap-1.5">{impact}</span>}
+            {impact && <span className="flex flex-wrap gap-1.5">{impact}</span>}
           </span>
         </button>
-        {/* the impact column: same place on every row */}
-        {!narrow && (
-          <span className="hidden w-44 shrink-0 flex-col items-end gap-1.5 sm:flex">
-            <span className="flex flex-wrap justify-end gap-1.5">{impact}</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted"><Icon size={12} />{t(`cat_${i.category}` as Key)}</span>
-          </span>
-        )}
-        {heart(i, false, "shrink-0")}
+        {heart(i, true, "absolute end-1.5 top-1.5 scale-90")}
       </li>
     );
   };
-  const listOf = (groups: { b: Bucket; list: { lead: Item; more: Item[] }[] }[], narrow: boolean) => (
-    <ul className="overflow-hidden rounded-2xl border border-border bg-surface">
-      {groups.map((g) => [
-        <li key={`g-${g.b}`} className="border-t border-border bg-bg/40 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-muted first:border-t-0">
-          {LL(TX[g.b])} <span className="tnum font-medium">· {g.list.reduce((n, c) => n + 1 + c.more.length, 0)}</span>
-        </li>,
-        ...g.list.flatMap((c) => {
-          const shown = unfold.has(c.lead.id);
-          const flip = () => setUnfold((u) => { const n = new Set(u); if (n.has(c.lead.id)) n.delete(c.lead.id); else n.add(c.lead.id); return n; });
-          return [
-            row(c.lead, narrow),
-            ...(c.more.length
-              ? [
-                  <li key={`m-${c.lead.id}`} className="-mt-px px-3 pb-2 ps-[7.5rem]">
-                    <button type="button" onClick={flip} aria-expanded={shown} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold text-icon hover:bg-primary-tint">
-                      <ChevronDown size={13} className={`transition ${shown ? "rotate-180" : ""}`} />
-                      {shown ? LL(TX.hide) : fill(LL(TX.related), { n: c.more.length })}
-                    </button>
-                  </li>,
-                  ...(shown ? c.more.map((m) => row(m, narrow, true)) : []),
-                ]
-              : []),
-          ];
-        }),
-      ])}
-    </ul>
-  );
   const chip = (on: boolean) =>
     `rounded-full border px-3 py-1.5 text-sm font-medium transition ${on ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`;
 
@@ -574,46 +535,70 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         </div>
       )}
 
-      {/* the rest as a list, with the calendar beside it */}
-      <div className="flex flex-wrap items-start gap-4">
-        {rest.length > 0 && (
-          <div className="flex min-w-0 flex-[999_1_640px] flex-col gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
-              <div role="group" className="flex rounded-full border border-border p-0.5 text-xs">
-                <button type="button" aria-pressed={!lanes} onClick={() => setLanes(false)} title={LL(TX.oneList)} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${!lanes ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Rows3 size={13} />{LL(TX.oneList)}</button>
-                <button type="button" aria-pressed={lanes} onClick={() => setLanes(true)} title={LL(TX.twoLanes)} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${lanes ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Columns2 size={13} />{LL(TX.twoLanes)}</button>
-              </div>
-            </div>
-            {lanes ? (
-              <div className="grid gap-3 md:grid-cols-2">
-                {(["markets", "world"] as Lane[]).map((l) => (
-                  <div key={l} className="flex min-w-0 flex-col gap-2">
-                    <h4 className="flex items-center gap-1.5 text-sm font-bold">{l === "markets" ? <TrendingUp size={15} className="text-icon" /> : <Globe2 size={15} className="text-icon" />}{LL(TX[l])}</h4>
-                    {grouped[l].length ? listOf(grouped[l], true) : <p className="rounded-2xl border border-border bg-surface p-4 text-xs text-muted">{LL(TX.laneNone)}</p>}
-                  </div>
-                ))}
-              </div>
-            ) : listOf(grouped.all, false)}
-          </div>
-        )}
-        <aside className="flex min-w-[260px] flex-[1_1_300px] flex-col gap-3 rounded-2xl border border-border bg-surface p-4 lg:mt-6">
-          <h3 className="flex items-center gap-2 text-sm font-bold"><CalendarDays size={15} className="text-icon" />{LL(TX.next)}</h3>
-          {upcoming.length === 0 ? <p className="text-xs text-muted">{LL(TX.nextNone)}</p> : (
-            <ul className="flex flex-col gap-2.5 text-sm">
-              {upcoming.map((e) => (
-                <li key={e.time + e.currency + e.title} className="flex items-center gap-2.5">
-                  <span className="tnum w-11 shrink-0 text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-                  <span className="min-w-0 flex-1 truncate" title={e.title}><b className="tnum">{e.currency}</b> {e.title}</span>
-                  <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {onCalendar && <button type="button" onClick={onCalendar} className="self-start text-xs font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
-          {data && data.failed.length > 0 && <p className="text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</p>}
-        </aside>
+      {/* the calendar as one thin line */}
+      <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface px-3 py-2 text-xs">
+        <span className="flex shrink-0 items-center gap-1.5 font-bold"><CalendarDays size={14} className="text-icon" />{LL(TX.next)}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden whitespace-nowrap">
+          {upcoming.length === 0 ? <span className="text-muted">{LL(TX.nextNone)}</span> : upcoming.map((e) => (
+            <span key={e.time + e.currency + e.title} className="inline-flex items-center gap-1.5" title={e.title}>
+              <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
+              <span className="tnum text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
+              <b className="tnum">{e.currency}</b><span className="max-w-[180px] truncate">{e.title}</span>
+            </span>
+          ))}
+        </span>
+        {data && data.failed.length > 0 && <span className="shrink-0 text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
+        {onCalendar && <button type="button" onClick={onCalendar} className="shrink-0 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
       </div>
+
+      {/* the board: five columns that fill the screen, each scrolling on its own */}
+      {rest.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
+            <div role="group" className="flex rounded-full border border-border p-0.5 text-xs">
+              <button type="button" aria-pressed={board === "time"} onClick={() => setBoard("time")} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${board === "time" ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Clock size={13} />{LL(TX.byTime)}</button>
+              <button type="button" aria-pressed={board === "cat"} onClick={() => setBoard("cat")} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${board === "cat" ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><LayoutGrid size={13} />{LL(TX.byCat)}</button>
+            </div>
+          </div>
+          <div className="flex h-[calc(100vh-7rem)] min-h-[420px] snap-x gap-3 overflow-x-auto pb-1 xl:grid xl:grid-cols-5 xl:overflow-visible">
+            {columns.map((col) => {
+              const n = col.list.reduce((s, c) => s + 1 + c.more.length, 0);
+              const Icon = col.Icon;
+              return (
+                <section key={col.key} className="flex h-full w-[78vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-border bg-bg/40 sm:w-[260px] xl:w-auto xl:max-w-none">
+                  <h4 className="flex items-center gap-1.5 border-b border-border px-3 py-2 text-xs font-bold uppercase tracking-wider">
+                    {Icon && <Icon size={13} className="text-icon" />}<span className="truncate">{col.label}</span>
+                    <span className="tnum ms-auto rounded-full bg-primary-tint px-1.5 text-[11px] text-icon">{n}</span>
+                  </h4>
+                  {n === 0 ? <p className="p-4 text-xs text-muted">{LL(TX.colNone)}</p> : (
+                    <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2 [scrollbar-width:thin]">
+                      {col.list.flatMap((c) => {
+                        const shown = unfold.has(c.lead.id);
+                        const flip = () => setUnfold((u) => { const x = new Set(u); if (x.has(c.lead.id)) x.delete(c.lead.id); else x.add(c.lead.id); return x; });
+                        return [
+                          card(c.lead),
+                          ...(c.more.length
+                            ? [
+                                <li key={`m-${c.lead.id}`} className="-mt-1 shrink-0">
+                                  <button type="button" onClick={flip} aria-expanded={shown} className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold text-icon hover:bg-primary-tint">
+                                    <ChevronDown size={13} className={`transition ${shown ? "rotate-180" : ""}`} />
+                                    {shown ? LL(TX.hide) : fill(LL(TX.related), { n: c.more.length })}
+                                  </button>
+                                </li>,
+                                ...(shown ? c.more.map((m) => card(m, true)) : []),
+                              ]
+                            : []),
+                        ];
+                      })}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {open !== null && items[open] && (() => {
         const i = items[open];

@@ -1,14 +1,14 @@
 // Grouping helpers for the news list: time groups, related-story clusters and the Markets / World lanes.
 
-export type Bucket = "hour" | "today" | "yesterday" | "older";
+export type Bucket = "hour" | "today" | "yesterday" | "twodays" | "older";
 
-/** Which time group a story falls in: the last hour, earlier today, yesterday, or older (local days). */
+/** Which time group a story falls in: the last hour, earlier today, yesterday, two days ago, or older (local days). */
 export function bucketOf(iso: string, now = new Date()): Bucket {
   const d = new Date(iso);
   if (+now - +d < 3_600_000) return "hour";
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((day(now) - day(d)) / 86_400_000);
-  return diff <= 0 ? "today" : diff === 1 ? "yesterday" : "older";
+  return diff <= 0 ? "today" : diff === 1 ? "yesterday" : diff === 2 ? "twodays" : "older";
 }
 
 const STOP = new Set(

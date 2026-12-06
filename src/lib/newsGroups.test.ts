@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { bucketOf, sameStory, clusterSimilar, laneOf } from "./newsGroups";
 
-test("bucketOf: hour, today, yesterday, older", () => {
+test("bucketOf: hour, today, yesterday, two days ago, older", () => {
   const now = new Date(2026, 11, 6, 23, 0);
   assert.equal(bucketOf(new Date(2026, 11, 6, 22, 30).toISOString(), now), "hour");
   assert.equal(bucketOf(new Date(2026, 11, 6, 9, 0).toISOString(), now), "today");
   assert.equal(bucketOf(new Date(2026, 11, 5, 23, 30).toISOString(), now), "yesterday");
+  assert.equal(bucketOf(new Date(2026, 11, 4, 12, 0).toISOString(), now), "twodays");
   assert.equal(bucketOf(new Date(2026, 11, 3, 12, 0).toISOString(), now), "older");
 });
 
