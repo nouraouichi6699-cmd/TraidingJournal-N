@@ -3,7 +3,7 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, BookOpen, Check, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
 import { keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
@@ -34,6 +34,8 @@ const TXT = {
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
   basis: X("Written from your {n} closed trades, {a} → {b}. The AI can make mistakes: check the key figures in your reports.", "مكتوب من صفقاتك المغلقة الـ{n}، {a} ← {b}. قد يخطئ الذكاء الاصطناعي: تحقّق من الأرقام المهمة في تقاريرك.", "Écrit à partir de vos {n} trades clôturés, {a} → {b}. L'IA peut se tromper : vérifiez les chiffres clés dans vos rapports."),
+  full: X("Chat full screen", "المحادثة بملء الشاشة", "Chat en plein écran"),
+  fullOff: X("Exit full screen", "الخروج من ملء الشاشة", "Quitter le plein écran"),
   mic: X("Speak your question", "قل سؤالك بصوتك", "Dites votre question"),
   micStop: X("Stop listening", "أوقف الاستماع", "Arrêter l'écoute"),
   listen: X("Read aloud", "اقرأ بصوت عالٍ", "Lire à voix haute"),
@@ -361,6 +363,11 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const RecCtor = typeof window !== "undefined" ? ((window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition) : undefined;
   const rec = useRef<Rec | null>(null);
   const [hearing, setHearing] = useState(false);
+  // the chat alone on the whole screen (the browser's full screen on the chat; Esc leaves it too)
+  const [full, setFull] = useState(false);
+  useEffect(() => { const on = () => setFull(!!sec.current && document.fullscreenElement === sec.current); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
+  const canFull = inline && typeof document !== "undefined" && !!document.fullscreenEnabled;
+  const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen?.(); else void sec.current?.requestFullscreen?.().catch(() => {}); };
   const hear = () => {
     if (!RecCtor) return;
     if (hearing) { rec.current?.stop(); return; }
@@ -459,6 +466,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           })}
           </div>
           {turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setErr(null); setTyping(null); }} title={T(TXT.restart)} aria-label={T(TXT.restart)} className="grid w-10 shrink-0 place-items-center rounded-lg text-muted hover:text-text"><RotateCcw size={15} /></button>}
+          {canFull && <button type="button" onClick={toggleFull} aria-pressed={full} title={T(full ? TXT.fullOff : TXT.full)} aria-label={T(full ? TXT.fullOff : TXT.full)} className="grid w-10 shrink-0 place-items-center rounded-lg text-muted hover:text-[#d4a017]">{full ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>}
         </div>
 </>) : (<>
         <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: "color-mix(in srgb, var(--tone) 22%, var(--border))" }}>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, UserRound, Pencil, Maximize2, Minimize2, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, UserRound, Pencil, type LucideIcon } from "lucide-react";
 import AdvisorChat, { dly, PERSONA, tint } from "./AdvisorChat";
 import type { Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
@@ -71,8 +71,6 @@ const TXT = {
   noStop: X("Angry: on {d}, {n} without a stop loss.", "غاضبة: يوم {d}، {n} بلا وقف خسارة.", "En colère : le {d}, {n} sans stop loss."),
   broke: X("Angry: on {d}, you broke your rule “{r}”.", "غاضبة: يوم {d}، كسرت قاعدتك «{r}».", "En colère : le {d}, vous avez enfreint votre règle « {r} »."),
   jealous: X("Jealous: on {d}, your plan would have made {v} more.", "غيورة: يوم {d}، كانت خطتك ستربح {v} أكثر منك.", "Jalouse : le {d}, votre plan aurait gagné {v} de plus."),
-  full: X("Full screen", "ملء الشاشة", "Plein écran"),
-  fullOff: X("Exit full screen", "الخروج من ملء الشاشة", "Quitter le plein écran"),
   checkBtn: X("Check a trade", "افحص صفقة", "Vérifier un trade"),
   period: X("Period", "الفترة", "Période"),
   pAll: X("All time", "كل الفترة", "Depuis le début"),
@@ -244,10 +242,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
   const [profile, setProfile] = useState<TraderProfile>(readProfile);
-  // the whole screen for the page (the browser's full screen; Esc leaves it too)
-  const [full, setFull] = useState(() => typeof document !== "undefined" && !!document.fullscreenElement);
-  useEffect(() => { const on = () => setFull(!!document.fullscreenElement); document.addEventListener("fullscreenchange", on); return () => document.removeEventListener("fullscreenchange", on); }, []);
-  const toggleFull = () => { if (document.fullscreenElement) void document.exitFullscreen?.(); else void document.documentElement.requestFullscreen?.().catch(() => {}); };
   // a question asked from another page (a trade's replay): asked as soon as the page is open
   useEffect(() => {
     const take = () => { const q = takePendingQuestion(); if (q) { setPersona(null); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); } };
@@ -559,10 +553,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           <p className="text-sm text-muted">{T(TXT.sub)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {typeof document !== "undefined" && document.fullscreenEnabled && (
-            <button type="button" onClick={toggleFull} title={T(full ? TXT.fullOff : TXT.full)} aria-label={T(full ? TXT.fullOff : TXT.full)} aria-pressed={full}
-              className="grid h-10 w-10 place-items-center rounded-xl border border-border text-muted hover:border-[#d4a017] hover:text-[#d4a017]">{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
-          )}
           {res.trades >= MIN_TRADES && <button type="button" onClick={() => setChecking(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3.5 py-2 text-sm font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>}
           <select className="field !w-auto" value={period} onChange={(e) => setPeriod(e.target.value as "all" | "month" | "week")} aria-label={T(TXT.period)}>
             <option value="all">{T(TXT.pAll)}</option>

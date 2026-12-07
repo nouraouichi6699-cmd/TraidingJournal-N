@@ -1266,3 +1266,8 @@ h6 {
   .news-ticker-track { animation: none; }
   .news-ticker-viewport { overflow-x: auto; }
 }
+
+/* the Advisor chat on its own on the whole screen */
+.adv-inline:fullscreen { height: 100vh; max-height: none; border-radius: 0; background: var(--surface); }
+.adv-inline:fullscreen > * { width: 100%; max-width: 1100px; margin-inline: auto; }
+.adv-inline:fullscreen::backdrop { background: var(--bg); }
