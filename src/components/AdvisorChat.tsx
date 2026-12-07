@@ -27,8 +27,9 @@ const TXT = {
   close: X("Close", "إغلاق", "Fermer"),
   privacy: X("Your question and a summary of your trades (no account numbers) are sent to an AI provider (Groq, or Google Gemini) to write the answer. On free tiers the provider may keep them and use them to improve its service. This is not financial advice.", "يُرسَل سؤالك وملخّص لصفقاتك (بلا أرقام حسابات) إلى مزوّد ذكاء اصطناعي (Groq أو Google Gemini) لكتابة الجواب. في المستوى المجاني قد يحتفظ المزوّد بها ويستعملها لتحسين خدمته. هذا ليس نصيحة مالية.", "Votre question et un résumé de vos trades (sans numéros de compte) sont envoyés à un fournisseur d'IA (Groq ou Google Gemini) pour écrire la réponse. En offre gratuite, le fournisseur peut les conserver et s'en servir pour améliorer son service. Ce n'est pas un conseil financier."),
   notDeployed: X("The chat is not set up yet: deploy the \"advisor\" function in Supabase and add a free Gemini API key (GEMINI_API_KEY).", "المحادثة غير مفعّلة بعد: انشر الدالة advisor في Supabase وأضف مفتاح Gemini API المجاني باسم GEMINI_API_KEY.", "Le chat n'est pas encore installé : déployez la fonction « advisor » dans Supabase et ajoutez une clé API Gemini gratuite (GEMINI_API_KEY)."),
-  noKey: X("Add your free Gemini API key in Supabase › Edge Functions › Secrets, named GEMINI_API_KEY.", "أضف مفتاح Gemini API المجاني في Supabase › Edge Functions › Secrets باسم GEMINI_API_KEY.", "Ajoutez votre clé API Gemini gratuite dans Supabase › Edge Functions › Secrets, nommée GEMINI_API_KEY."),
-  busy: X("Today's free AI quota is used up. Try again tomorrow.", "انتهت حصة الذكاء الاصطناعي المجانية لهذا اليوم. حاول غداً.", "Le quota gratuit du jour est épuisé. Réessayez demain."),
+  noKey: X("Add a free AI key in Supabase › Edge Functions › Secrets: GROQ_API_KEY (console.groq.com) or GEMINI_API_KEY.", "أضف مفتاح ذكاء اصطناعي مجانياً في Supabase › Edge Functions › Secrets: ‏GROQ_API_KEY (console.groq.com) أو GEMINI_API_KEY.", "Ajoutez une clé d'IA gratuite dans Supabase › Edge Functions › Secrets : GROQ_API_KEY (console.groq.com) ou GEMINI_API_KEY."),
+  busy: X("The free AI quota is used up for now. Try again in a minute; if it keeps happening, tomorrow.", "انتهت حصة الذكاء الاصطناعي المجانية مؤقتاً. حاول بعد دقيقة، وإن تكرّر ذلك فغداً.", "Le quota gratuit de l'IA est épuisé pour l'instant. Réessayez dans une minute ; si cela continue, demain."),
+  tooBig: X("This question plus your journal is too long for the free AI. Start a new conversation or pick a shorter period.", "هذا السؤال مع سجلك طويل جداً على الذكاء الاصطناعي المجاني. ابدأ محادثة جديدة أو اختر فترة أقصر.", "Cette question avec votre journal est trop longue pour l'IA gratuite. Démarrez une nouvelle conversation ou choisissez une période plus courte."),
   signIn: X("Sign in to use the chat.", "سجّل الدخول لاستخدام المحادثة.", "Connectez-vous pour utiliser le chat."),
   hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
@@ -397,6 +398,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, [canSpeak]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<AskError | null>(null);
+  const [errDetail, setErrDetail] = useState<string | undefined>();
   const box = useRef<HTMLDivElement>(null);
   const sec = useRef<HTMLElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -437,11 +439,11 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
       setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}), ...basisOf(ctx) }]);
       setTyping(history.length + 1);
     }
-    else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
+    else { setErr(r.error); setErrDetail("detail" in r ? r.detail : undefined); setTurns((t) => t.slice(0, -1)); setDraft(question); }
   };
   const asked = useRef(0);
   useEffect(() => { if (request && request.n !== asked.current) { asked.current = request.n; if (inline) sec.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); void ask(request.q); } }); // eslint-disable-line react-hooks/exhaustive-deps
-  const errText = err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : TXT.failed);
+  const errText = err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : err === "tooBig" ? TXT.tooBig : TXT.failed) + (errDetail ? ` (${errDetail})` : "");
   const last = turns[turns.length - 1];
   const follow = !busy && typing === null && last?.role === "assistant" ? last.followups ?? [] : [];
   // the advisor as a whole is Mizan's logo (the scales); each candle is itself

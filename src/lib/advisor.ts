@@ -327,7 +327,7 @@ export function weeksOf(closed: Trade[], today = new Date().toISOString().slice(
 }
 
 /** What the AI gets: totals, results by symbol / side / weekday / entry hour / month, how the trader behaves, the
- *  advisor's findings, the plan, the rules the trader adopted (and how well they were kept), the last 40 trades. */
+ *  advisor's findings, the plan, the rules the trader adopted (and how well they were kept), the last 20 trades. */
 export function journalContext(trades: Trade[], plan: Plan, currency: string | null,
   extra: { rules?: { rule: string; since: string; kept: number; of: number }[]; title?: (a: Advice) => string;
     /** what the trader logged on a trade (mood, mistakes, strategy, note) */ info?: (t: Trade) => Record<string, unknown>;
@@ -337,7 +337,7 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     /** week by week over the last months (weeksOf), whatever the period shown */ weeks?: ReturnType<typeof weeksOf> } = {}) {
   const closed = trades.filter((t) => t.status === "closed" && t.pnl != null && Number.isFinite(t.pnl)).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""));
   const m = metrics(closed);
-  const one = (t: Trade) => ({ closed: t.exitTime, symbol: t.symbol, side: t.side, qty: t.qty, pnl: r2(t.pnl as number), minutes: minutes(t), stopLoss: t.sl != null && t.sl > 0, ...(extra.info?.(t) ?? {}) });
+  const one = (t: Trade) => ({ closed: (t.exitTime ?? "").slice(0, 16), symbol: t.symbol, side: t.side, qty: t.qty, pnl: r2(t.pnl as number), minutes: minutes(t), stopLoss: t.sl != null && t.sl > 0, ...(extra.info?.(t) ?? {}) });
   const wd = (t: Trade) => DAYS[(new Date(`${(t.entryTime ?? t.exitTime ?? "").slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7];
   return {
     currency: currency ?? "mixed", trades: m.n, from: closed[0]?.exitTime?.slice(0, 10) ?? null, to: closed[closed.length - 1]?.exitTime?.slice(0, 10) ?? null,
@@ -353,9 +353,9 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     ...(extra.profile && Object.keys(extra.profile).length ? { traderProfile: extra.profile } : {}),
     ...(extra.commitments?.length ? { commitments: extra.commitments } : {}),
     ...(extra.psych && Object.keys(extra.psych).length ? { logged: extra.psych } : {}),
-    best: [...closed].sort((a, b) => (b.pnl as number) - (a.pnl as number)).slice(0, 5).map(one),
-    worst: [...closed].sort((a, b) => (a.pnl as number) - (b.pnl as number)).slice(0, 5).map(one),
-    recent: closed.slice(-40).map(one),
+    best: [...closed].sort((a, b) => (b.pnl as number) - (a.pnl as number)).slice(0, 3).map(one),
+    worst: [...closed].sort((a, b) => (a.pnl as number) - (b.pnl as number)).slice(0, 3).map(one),
+    recent: closed.slice(-20).map(one),
   };
 }
 

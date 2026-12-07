@@ -33,7 +33,7 @@ export function psychOf(closed: Trade[], d: PsychData) {
   const inPlan = closed.filter((t) => d.plan[t.key] === true), outPlan = closed.filter((t) => d.plan[t.key] === false);
   const dayNet = new Map<string, number>();
   for (const t of closed) { const k = (t.exitTime ?? t.entryTime ?? "").slice(0, 10); dayNet.set(k, (dayNet.get(k) ?? 0) + (t.pnl as number)); }
-  const dayMoods = Object.entries(d.days).filter(([k, e]) => e.mood && dayNet.has(k)).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).map(([k, e]) => ({ day: k, mood: e.mood, net: r2(dayNet.get(k) as number) }));
+  const dayMoods = Object.entries(d.days).filter(([k, e]) => e.mood && dayNet.has(k)).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7).map(([k, e]) => ({ day: k, mood: e.mood, net: r2(dayNet.get(k) as number) }));
   const out: Record<string, unknown> = {};
   if (before.tagged) out.byMoodBeforeTrade = rows(before.moods);
   if (after.tagged) out.byMoodAfterTrade = rows(after.moods);
@@ -50,6 +50,6 @@ export function tradeInfo(t: Trade, d: PsychData) {
   return {
     ...(m?.before ? { moodBefore: m.before } : {}), ...(m?.after ? { moodAfter: m.after } : {}),
     ...(tags?.length ? { mistakes: tags } : {}), ...(s ? { strategy: s } : {}),
-    ...(d.plan[t.key] != null ? { inPlan: d.plan[t.key] } : {}), ...(note ? { note: note.slice(0, 160) } : {}),
+    ...(d.plan[t.key] != null ? { inPlan: d.plan[t.key] } : {}), ...(note ? { note: note.slice(0, 100) } : {}),
   };
 }
