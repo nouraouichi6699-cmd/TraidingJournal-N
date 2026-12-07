@@ -234,6 +234,7 @@ const TX = {
   trEn: ["English", "الإنجليزية", "Anglais"],
   trFr: ["French", "الفرنسية", "Français"],
   original: ["Original", "الأصل", "Original"],
+  live: ["Live", "مباشر", "Direct"],
   isNew: ["New", "جديد", "Nouveau"],
   newStories: ["{n} new stories", "{n} أخبار جديدة", "{n} nouvelles actualités"],
   tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
@@ -606,6 +607,43 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
 
   return (
     <section className="flex w-full flex-col gap-4">
+      {/* the market ticker, at the very top: the next releases and today's news pressure, running in a loop
+          like a stock-exchange board (pauses under the pointer) */}
+      {(upcoming.length > 0 || press.length > 0) && (() => {
+        const run = (copy: number) => (
+          <span key={copy} aria-hidden={copy === 1 || undefined} className="flex shrink-0 items-center gap-6 pe-6">
+            {upcoming.map((e) => (
+              <span key={e.time + e.currency + e.title} className="inline-flex items-center gap-1.5" title={e.title}>
+                <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
+                <CalendarDays size={12} className="text-icon" />
+                <span className="tnum text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
+                <b className="tnum">{e.currency}</b><span>{e.title}</span>
+              </span>
+            ))}
+            {press.map((p) => {
+              const tot = p.up + p.down, upW = Math.round((p.up / tot) * 100);
+              return (
+                <span key={p.sym} title={fill(LL(TX.pressTip), { s: symLabel(p.sym), u: p.up, d: p.down })} className="inline-flex items-center gap-1.5">
+                  <Gauge size={12} className="text-icon" />{symIcon(p.sym)}<b className="tnum">{p.sym}</b>
+                  <span className="tnum font-bold text-[var(--profit)]">▲{p.up}</span>
+                  <span aria-hidden className="flex h-1.5 w-10 overflow-hidden rounded-full bg-[var(--loss)]"><span className="h-full bg-[var(--profit)]" style={{ width: `${upW}%` }} /></span>
+                  <span className="tnum font-bold text-[var(--loss)]">▼{p.down}</span>
+                </span>
+              );
+            })}
+          </span>
+        );
+        return (
+          <div className="news-ticker flex min-w-0 items-center overflow-hidden rounded-xl border border-border bg-surface text-xs">
+            <span className="z-10 flex shrink-0 items-center gap-1.5 border-e border-border bg-surface px-3 py-2 font-bold"><Activity size={14} className="text-[var(--impact-high)]" />{LL(TX.live)}</span>
+            <div className="news-ticker-viewport min-w-0 flex-1 overflow-hidden whitespace-nowrap py-2" style={{ maskImage: "linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent)" }}>
+              <div className="news-ticker-track flex w-max" style={{ ["--ticker-s" as string]: `${Math.max(25, (upcoming.length + press.length) * 6)}s` }}>{run(0)}{run(1)}</div>
+            </div>
+            {onCalendar && <button type="button" onClick={onCalendar} className="z-10 shrink-0 border-s border-border bg-surface px-3 py-2 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
+          </div>
+        );
+      })()}
+
       {/* search */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
@@ -793,43 +831,13 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         </div>
       )}
 
-      {/* one thin line: the next releases (start) and today's news pressure per asset (end) */}
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface px-3 py-1.5 text-xs">
-        <span className="flex shrink-0 items-center gap-1.5 font-bold"><CalendarDays size={14} className="text-icon" /><span className="hidden xl:inline">{LL(TX.next)}</span></span>
-        <span className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden whitespace-nowrap">
-          {upcoming.length === 0 ? <span className="text-muted">{LL(TX.nextNone)}</span> : upcoming.map((e) => (
-            <span key={e.time + e.currency + e.title} className="inline-flex items-center gap-1.5" title={e.title}>
-              <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
-              <span className="tnum text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-              <b className="tnum">{e.currency}</b><span className="max-w-[160px] truncate">{e.title}</span>
-            </span>
-          ))}
-        </span>
-        {onCalendar && <button type="button" onClick={onCalendar} className="shrink-0 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
-        {press.length > 0 && (
-          <span className="flex shrink-0 items-center gap-2 border-s border-border ps-3">
-            <span title={LL(TX.pressure)} className="flex items-center gap-1 font-bold"><Gauge size={14} className="text-icon" /><span className="hidden 2xl:inline">{LL(TX.pressure)}</span></span>
-            {press.slice(0, 4).map((p) => {
-              const tot = p.up + p.down, upW = Math.round((p.up / tot) * 100);
-              return (
-                <span key={p.sym} title={fill(LL(TX.pressTip), { s: symLabel(p.sym), u: p.up, d: p.down })} className="inline-flex items-center gap-1 rounded-lg border border-border px-1.5 py-0.5">
-                  <b className="tnum">{p.sym}</b>
-                  <span className="tnum font-bold text-[var(--profit)]">▲{p.up}</span>
-                  <span aria-hidden className="flex h-1.5 w-8 overflow-hidden rounded-full bg-[var(--loss)]"><span className="h-full bg-[var(--profit)]" style={{ width: `${upW}%` }} /></span>
-                  <span className="tnum font-bold text-[var(--loss)]">▼{p.down}</span>
-                </span>
-              );
-            })}
-          </span>
-        )}
-        {data && data.failed.length > 0 && <span className="shrink-0 text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
-      </div>
-
       {/* the board: five columns that fill the screen, each scrolling on its own */}
       {rest.length > 0 && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}</h3>
+            <h3 className="flex items-center gap-3 text-xs font-bold uppercase tracking-wider text-muted">{LL(TX.latest)}
+              {data && data.failed.length > 0 && <span className="font-medium normal-case tracking-normal" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
+            </h3>
             <div role="group" className="flex rounded-full border border-border p-0.5 text-xs">
               <button type="button" aria-pressed={board === "time"} onClick={() => setBoard("time")} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${board === "time" ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><Clock size={13} />{LL(TX.byTime)}</button>
               <button type="button" aria-pressed={board === "cat"} onClick={() => setBoard("cat")} className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 ${board === "cat" ? "bg-primary-tint text-icon" : "text-muted hover:text-text"}`}><LayoutGrid size={13} />{LL(TX.byCat)}</button>

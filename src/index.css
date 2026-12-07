@@ -1287,3 +1287,28 @@ h6 {
 :root[data-reduce-motion="1"] .mz-shake-b,
 :root[data-reduce-motion="1"] .mz-banner { animation: none; }
 
+
+/* News › the market ticker line: the content runs twice, so sliding it by half loops without a seam.
+   Hover or focus pauses it; reduced motion keeps it still (it then scrolls by hand). */
+@keyframes news-ticker {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes news-ticker-rtl {
+  from { transform: translateX(0); }
+  to { transform: translateX(50%); }
+}
+.news-ticker-track {
+  animation: news-ticker var(--ticker-s, 45s) linear infinite;
+}
+[dir="rtl"] .news-ticker-track {
+  animation-name: news-ticker-rtl;
+}
+.news-ticker:hover .news-ticker-track,
+.news-ticker:focus-within .news-ticker-track {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .news-ticker-track { animation: none; }
+  .news-ticker-viewport { overflow-x: auto; }
+}
