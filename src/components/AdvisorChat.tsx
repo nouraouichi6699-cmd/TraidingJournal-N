@@ -40,14 +40,14 @@ const ASK: { q: L; tone: Tone; icon: LucideIcon }[] = [
   { q: X("What changed in my last month?", "ما الذي تغيّر في شهري الأخير؟", "Qu'est-ce qui a changé le mois dernier ?"), tone: "emerald", icon: TrendingUp },
 ];
 /** The four candles as advisors: a name, what they look at, and their own starter questions. */
-export const PERSONA: Record<Mood, { name: L; sub: L; ask: L[] }> = {
-  angry: { name: X("The strict coach", "المدرّب الصارم", "Le coach strict"), sub: X("Discipline and rules", "الانضباط والقواعد", "Discipline et règles"),
+export const PERSONA: Record<Mood, { short: L; name: L; sub: L; ask: L[] }> = {
+  angry: { short: X("Strict coach", "الصارم", "Coach strict"), name: X("The strict coach", "المدرّب الصارم", "Le coach strict"), sub: X("Discipline and rules", "الانضباط والقواعد", "Discipline et règles"),
     ask: [X("Which rule do I break the most?", "ما القاعدة التي أكسرها أكثر؟", "Quelle règle j'enfreins le plus ?"), X("Am I overtrading?", "هل أتداول أكثر من اللازم؟", "Est-ce que je surtrade ?"), X("What does trading without a stop cost me?", "كم يكلّفني التداول بلا وقف خسارة؟", "Combien me coûte trader sans stop ?")] },
-  sad: { name: X("The loss doctor", "طبيب الخسائر", "Le médecin des pertes"), sub: X("Where and why you lose", "أين ولماذا تخسر", "Où et pourquoi vous perdez"),
+  sad: { short: X("Loss doctor", "طبيب الخسائر", "Médecin"), name: X("The loss doctor", "طبيب الخسائر", "Le médecin des pertes"), sub: X("Where and why you lose", "أين ولماذا تخسر", "Où et pourquoi vous perdez"),
     ask: [X("Where do most of my losses come from?", "من أين تأتي أغلب خسائري؟", "D'où viennent la plupart de mes pertes ?"), X("Why are my long trades losing?", "لماذا تخسر صفقات الشراء عندي؟", "Pourquoi mes achats perdent-ils ?"), X("How do I recover after a bad day?", "كيف أتعافى بعد يوم سيّئ؟", "Comment me remettre d'une mauvaise journée ?")] },
-  jealous: { name: X("The plan watcher", "حارس الخطّة", "Le gardien du plan"), sub: X("What the plan would have changed", "ما كانت الخطّة ستغيّره", "Ce que le plan aurait changé"),
+  jealous: { short: X("Plan watcher", "حارس الخطّة", "Gardien"), name: X("The plan watcher", "حارس الخطّة", "Le gardien du plan"), sub: X("What the plan would have changed", "ما كانت الخطّة ستغيّره", "Ce que le plan aurait changé"),
     ask: [X("How much did ignoring my plan cost me?", "كم كلّفني تجاهل خطّتي؟", "Combien m'a coûté d'ignorer mon plan ?"), X("Which rule would help me most?", "أي قاعدة ستفيدني أكثر؟", "Quelle règle m'aiderait le plus ?"), X("What did I miss last month?", "ماذا فاتني الشهر الماضي؟", "Qu'ai-je manqué le mois dernier ?")] },
-  happy: { name: X("The strength coach", "مدرّب نقاط القوّة", "Le coach des forces"), sub: X("What works for you", "ما ينجح معك", "Ce qui marche pour vous"),
+  happy: { short: X("Strength coach", "مدرّب القوّة", "Coach forces"), name: X("The strength coach", "مدرّب نقاط القوّة", "Le coach des forces"), sub: X("What works for you", "ما ينجح معك", "Ce qui marche pour vous"),
     ask: [X("What am I doing well?", "ما الذي أفعله جيّداً؟", "Qu'est-ce que je fais bien ?"), X("What are my best trading hours?", "ما أفضل ساعات تداولي؟", "Quelles sont mes meilleures heures ?"), X("How can I do more of what works?", "كيف أكرّر ما ينجح معي أكثر؟", "Comment faire plus de ce qui marche ?")] },
 };
 export const STARTERS = ASK;
@@ -200,9 +200,11 @@ const readChat = (): ChatTurn[] => {
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
-export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
+export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
   /** which candle answers (null: the advisor as a whole, with the page's mood) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
-  /** the floating button (off where the page has its own buttons) */ fab?: boolean }) {
+  /** the floating button (off where the page has its own buttons) */ fab?: boolean;
+  /** in the page instead of a side panel (no button, no overlay, always open) */ inline?: boolean;
+  /** each candle's own line (why it feels so, from your numbers) and questions, for the empty chat */ card?: (m: Mood) => { why: ReactNode; qs: string[] } }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
   const mood = persona ?? pageMood, P = persona ? PERSONA[persona] : null;
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
@@ -260,12 +262,14 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<AskError | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  const sec = useRef<HTMLElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => writeChat(turns), [turns]);
   // a new answer is read from its first line; otherwise follow the end of the conversation
   useEffect(() => {
     const el = box.current;
     if (!el) return;
+    if (!turns.length && !busy) { el.scrollTo({ top: 0 }); return; }
     const all = el.querySelectorAll<HTMLElement>("[data-turn]"), last = all[all.length - 1];
     const top = !busy && last && turns[turns.length - 1]?.role === "assistant" ? last.offsetTop - 12 : el.scrollHeight;
     el.scrollTo({ top, behavior: still() ? "auto" : "smooth" });
@@ -274,12 +278,12 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    if (!open) return;
+    if (!open || inline) return;
     const t = setTimeout(() => area.current?.focus({ preventScroll: true }), 380);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") close.current(); };
     window.addEventListener("keydown", key);
     return () => { clearTimeout(t); window.removeEventListener("keydown", key); };
-  }, [open]);
+  }, [open, inline]);
   const ask = async (q: string) => {
     const question = q.trim();
     if (!question || busy) return;
@@ -291,26 +295,30 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
   };
   const asked = useRef(0);
-  useEffect(() => { if (request && request.n !== asked.current) { asked.current = request.n; void ask(request.q); } }); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (request && request.n !== asked.current) { asked.current = request.n; if (inline) sec.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); void ask(request.q); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const errText = err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : TXT.failed);
   const last = turns[turns.length - 1];
   const follow = !busy && typing === null && last?.role === "assistant" ? last.followups ?? [] : [];
   const avatar = <span className="tone-tile mt-0.5 h-9 w-9 overflow-visible rounded-xl max-sm:hidden"><Mascot mood={mood} className="h-8 w-7" /></span>;
 
-  // in <body>: the page sits in an animated (transformed) container, which would pin "fixed" to it instead of the screen
-  return createPortal(
+  const panel = (
     <>
-      {showFab && <button ref={fab} type="button" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
-        aria-label={T(TXT.chat)} aria-expanded={open} title={T(TXT.drag)} dir="ltr" style={pos ? { left: pos.x, top: pos.y } : undefined}
-        className={`adv-fab fixed z-40 flex touch-none select-none items-center gap-2 rounded-full py-1.5 pe-1.5 ps-1.5 sm:pe-5 ${pos ? "" : "bottom-5 right-5"} ${walk ? "adv-walk" : ""}`}>
-        {hi && <span role="status" className="adv-hi absolute -top-12 right-2 whitespace-nowrap rounded-2xl rounded-ee-sm bg-[#d4a017] px-3 py-1.5 text-sm font-semibold text-black shadow-lg" dir="auto">{T(TXT.hi)}</span>}
-        <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: "radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c-violet) 30%, transparent), transparent 72%)" }}><Mascot mood={pageMood} className="h-[54px] w-[46px]" /></span>
-        <span className="text-sm font-semibold max-sm:hidden" dir="auto">{T(TXT.chat)}</span>
-      </button>}
-      <div className="adv-scrim fixed inset-0 z-40" data-open={open || undefined} onClick={onClose} aria-hidden="true" />
-      {/* the panel slides in from the edge; this frame clips it so the page never scrolls sideways */}
-      <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
-      <aside role="dialog" aria-modal="true" aria-label={T(TXT.chat)} aria-hidden={!open} data-open={open || undefined} className="tone-violet adv-drawer pointer-events-auto absolute inset-y-0 right-0 flex w-full flex-col sm:w-[460px]">
+{inline ? (<>
+        <div className="flex items-stretch gap-1.5 border-b px-2.5 py-2" style={{ borderColor: "color-mix(in srgb, var(--tone) 22%, var(--border))" }}>
+          <div className="grid min-w-0 flex-1 grid-cols-5 gap-1.5" role="radiogroup" aria-label={T(TXT.me)}>
+          {([null, "angry", "sad", "jealous", "happy"] as const).map((m) => {
+            const on = persona === m;
+            return (
+              <button key={m ?? "all"} type="button" role="radio" aria-checked={on} onClick={() => onPersona?.(m)} title={m ? T(PERSONA[m].name) : T(TXT.me)}
+                className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-[11px] font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
+                <Mascot mood={m ?? pageMood} bare className="h-9 w-8" /><span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
+              </button>
+            );
+          })}
+          </div>
+          {turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setErr(null); setTyping(null); }} title={T(TXT.restart)} aria-label={T(TXT.restart)} className="grid w-10 shrink-0 place-items-center rounded-lg text-muted hover:text-text"><RotateCcw size={15} /></button>}
+        </div>
+</>) : (<>
         <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: "color-mix(in srgb, var(--tone) 22%, var(--border))" }}>
           <span className="tone-tile h-11 w-11 overflow-visible rounded-xl"><Mascot mood={mood} className="h-10 w-9" /></span>
           <div className="min-w-0 flex-1">
@@ -331,16 +339,19 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           <button type="button" onClick={onClose} title={T(TXT.close)} aria-label={T(TXT.close)} className="grid h-9 w-9 place-items-center rounded-lg text-muted transition-colors hover:bg-[var(--bg)] hover:text-text"><Close size={18} /></button>
         </div>
 
+</>)}
         <div ref={box} className="adv-scroll relative flex-1 space-y-5 overflow-y-auto px-4 py-5">
           {turns.length === 0 && !busy && (
             <div className="space-y-5">
               <div className="adv-pop flex flex-col items-center text-center">
                 <Mascot mood={mood} className="h-28 w-24" />
                 <p className="mt-3 max-w-xs font-heading text-base font-semibold text-text">{P ? `${T(P.name)}: ${T(P.sub)}` : T(TXT.hello)}</p>
+                {persona && card && <p dir="auto" className="mt-2 max-w-sm text-sm leading-relaxed text-muted">{card(persona).why}</p>}
               </div>
               <div className="grid gap-2.5">
-                {(P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
-                  <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
+                {(persona && card ? card(persona).qs.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
+                  : P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
+                  <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${inline ? "gold" : tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
                     <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>
                     <span className="min-w-0 flex-1 text-sm font-medium text-text">{T(q)}</span>
                     <ArrowRight size={15} className="tone-text shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100" />
@@ -377,7 +388,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             <div className="space-y-2 sm:ps-12">
               <p className="text-xs font-semibold text-muted">{T(TXT.next)}</p>
               {follow.map((q, i) => (
-                <button key={q} type="button" onClick={() => void ask(q)} className={`tone-${ANS[i % ANS.length]} adv-pop adv-ask flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start`} style={dly(i * 90)}>
+                <button key={q} type="button" onClick={() => void ask(q)} className={`tone-${inline ? "gold" : ANS[i % ANS.length]} adv-pop adv-ask flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start`} style={dly(i * 90)}>
                   <CornerDownRight size={15} className="tone-text shrink-0 rtl:-scale-x-100" />
                   <span dir="auto" className="min-w-0 flex-1 text-sm text-text">{q}</span>
                 </button>
@@ -400,6 +411,29 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           </form>
           <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-muted"><Lock size={11} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
         </div>
+    </>
+  );
+  if (inline) return (
+    <section ref={sec} aria-label={T(TXT.chat)} className="tone-gold adv-inline flex h-[680px] min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-surface">
+      {panel}
+    </section>
+  );
+
+  // in <body>: the page sits in an animated (transformed) container, which would pin "fixed" to it instead of the screen
+  return createPortal(
+    <>
+      {showFab && <button ref={fab} type="button" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+        aria-label={T(TXT.chat)} aria-expanded={open} title={T(TXT.drag)} dir="ltr" style={pos ? { left: pos.x, top: pos.y } : undefined}
+        className={`adv-fab fixed z-40 flex touch-none select-none items-center gap-2 rounded-full py-1.5 pe-1.5 ps-1.5 sm:pe-5 ${pos ? "" : "bottom-5 right-5"} ${walk ? "adv-walk" : ""}`}>
+        {hi && <span role="status" className="adv-hi absolute -top-12 right-2 whitespace-nowrap rounded-2xl rounded-ee-sm bg-[#d4a017] px-3 py-1.5 text-sm font-semibold text-black shadow-lg" dir="auto">{T(TXT.hi)}</span>}
+        <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: "radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c-violet) 30%, transparent), transparent 72%)" }}><Mascot mood={pageMood} className="h-[54px] w-[46px]" /></span>
+        <span className="text-sm font-semibold max-sm:hidden" dir="auto">{T(TXT.chat)}</span>
+      </button>}
+      <div className="adv-scrim fixed inset-0 z-40" data-open={open || undefined} onClick={onClose} aria-hidden="true" />
+      {/* the panel slides in from the edge; this frame clips it so the page never scrolls sideways */}
+      <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">
+      <aside role="dialog" aria-modal="true" aria-label={T(TXT.chat)} aria-hidden={!open} data-open={open || undefined} className="tone-violet adv-drawer pointer-events-auto absolute inset-y-0 right-0 flex w-full flex-col sm:w-[460px]">
+        {panel}
       </aside>
       </div>
     </>,

@@ -893,19 +893,11 @@ h6 {
 }
 [dir="rtl"] .pc-grid { -webkit-mask-image: linear-gradient(to right, #000 25%, transparent 80%); mask-image: linear-gradient(to right, #000 25%, transparent 80%); }
 .pc-chip-gold { color: #f5c25a; background: rgba(245, 184, 61, .12); border: 1px solid rgba(245, 184, 61, .38); }
-.pc-chip-gray { color: #b9b3a4; background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
 .pc-big { background: linear-gradient(180deg, #ffe9a8 0%, #f5b83d 55%, #c98a12 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(245, 184, 61, .35)); }
 .pc-cap { color: #c9bf9f; }
 .pc-muted { color: #a39d8e; }
-.pc-now { background: rgba(255, 255, 255, .05); border: 1px solid rgba(255, 255, 255, .12); }
-.pc-plan { background: rgba(245, 184, 61, .1); border: 1px solid rgba(245, 184, 61, .45); box-shadow: 0 0 24px -8px rgba(245, 184, 61, .5); }
-.pc-chev span { opacity: .25; animation: pc-chev 1.4s ease-in-out infinite; }
-.pc-chev span:nth-child(2) { animation-delay: .18s; }
-.pc-chev span:nth-child(3) { animation-delay: .36s; }
-@keyframes pc-chev { 0%, 100% { opacity: .2; } 40% { opacity: 1; } }
 .pc-step { color: #f1ead8; background: rgba(255, 255, 255, .035); border: 1px solid rgba(245, 184, 61, .26); }
 .pc-num { color: #1a1200; background: linear-gradient(180deg, #ffd36b, #e0a32c); }
-.pc-ico { color: #5ab8f0; background: rgba(90, 184, 240, .14); }
 .pc-cta {
   position: relative;
   overflow: hidden;
@@ -920,84 +912,11 @@ h6 {
 .pc-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pc-draw 1.6s cubic-bezier(.45, 0, .2, 1) .25s forwards; }
 @keyframes pc-draw { to { stroke-dashoffset: 0; } }
 .pc-gap { opacity: 0; animation: pc-fade .9s ease 1.4s forwards; }
-.pc-endl { opacity: 0; animation: pc-fade .5s ease 1.7s forwards; }
 @keyframes pc-fade { to { opacity: 1; } }
-.pc-pulse { transform-box: fill-box; transform-origin: center; animation: pc-pulse 1.6s ease-in-out 1.8s infinite; }
-@keyframes pc-pulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.9); opacity: .15; } }
-/* the candles take turns talking: one bubble after another, then the happy one's bulb lights up */
-.pc-bub {
-  position: absolute;
-  bottom: calc(100% + 4px);
-  left: 50%;
-  z-index: 1;
-  width: max-content;
-  max-width: 172px;
-  padding: 6px 11px;
-  border: 2px solid #d4a017;
-  border-radius: 12px;
-  text-align: center;
-  font-size: 12.5px;
-  font-weight: 700;
-  line-height: 1.35;
-  color: #1c1024;
-  background: #fff;
-  box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .6);
-  transform-origin: bottom center;
-  opacity: 0;
-  animation: pc-talk 12s ease-in-out infinite;
-}
-.pc-bub::after { content: ""; position: absolute; left: 50%; bottom: -8px; margin-left: -6px; border: 6px solid transparent; border-top-color: #d4a017; }
-.pc-s1 .pc-bub { animation-delay: 1.5s; }
-.pc-s2 .pc-bub { animation-delay: 4.5s; }
-.pc-s3 .pc-bub { animation-delay: 7.5s; }
-.pc-s4 .pc-bub { animation-delay: 10.5s; }
-@keyframes pc-talk {
-  0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); }
-  3%, 20% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  24%, 100% { opacity: 0; transform: translate(-50%, -6px) scale(.95); }
-}
-/* hovering a candle: a card with why it feels that way and questions to ask it (mouse only; a tap opens the chat) */
-.pc-card { display: none; }
-@media (hover: hover) {
-  .pc-card { display: block; position: absolute; bottom: 100%; z-index: 5; width: 232px; padding-bottom: 10px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; }
-  .pc-card-mid { left: 50%; margin-left: -116px; }
-  .pc-hov:hover .pc-card, .pc-hov:focus-within .pc-card { opacity: 1; visibility: visible; transform: none; transition-delay: .3s, .3s, .3s; }
-  #adv-plan:has(.pc-hov:hover) .pc-bub, #adv-plan:has(.pc-hov:hover) .pc-bulb, #adv-plan:has(.pc-hov:focus-within) .pc-bub { visibility: hidden; }
-}
-.pc-card-in { padding: 10px 12px; border: 1.5px solid rgba(212, 160, 23, .7); border-radius: 14px; background: #15130f; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .8); }
-.pc-card-q { border: 1px solid rgba(212, 160, 23, .35); color: #f1e6c8; background: rgba(212, 160, 23, .06); }
-.pc-card-q:hover, .pc-card-q:focus-visible { border-color: #d4a017; color: #d4a017; outline: none; }
-/* and the candle acts its mood */
-.pc-ask[data-m="angry"]:hover > * { animation: pc-shake .5s ease-in-out 2; }
-.pc-ask[data-m="sad"]:hover > * { animation: pc-droop 1.4s ease-in-out infinite; }
-.pc-ask[data-m="jealous"]:hover > * { animation: pc-tilt 1.2s ease-in-out infinite; }
-.pc-ask[data-m="happy"]:hover > * { animation: pc-hop .6s ease-in-out infinite; }
-@keyframes pc-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-3px) rotate(-3deg); } 40%, 80% { transform: translateX(3px) rotate(3deg); } }
-@keyframes pc-droop { 0%, 100% { transform: none; } 50% { transform: translateY(4px) scaleY(.95); } }
-@keyframes pc-tilt { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 70% { transform: rotate(6deg); } }
-@keyframes pc-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-@media (prefers-reduced-motion: reduce) { .pc-ask:hover > * { animation: none !important; } .pc-card { transition: none !important; } }
-.pc-bulb { position: absolute; bottom: calc(100% + 44px); left: 50%; margin-left: -15px; opacity: 0; filter: drop-shadow(0 0 12px rgba(255, 214, 90, .9)); animation: pc-bulb 12s ease-in-out 10.5s infinite; }
-@keyframes pc-bulb { 0% { opacity: 0; transform: translateY(10px) scale(.4); } 5% { opacity: 1; transform: translateY(0) scale(1.15); } 8%, 30% { opacity: 1; transform: none; } 36%, 100% { opacity: 0; } }
-@media (max-width: 639px) {
-  /* narrow seats: one bubble at a time */
-  .pc-bub { max-width: 118px; padding: 5px 8px; font-size: 11px; animation-name: pc-talk-sm; }
-  .pc-s1 .pc-bub { animation-delay: 1.2s; }
-  .pc-s2 .pc-bub { animation-delay: 2.9s; }
-  .pc-s3 .pc-bub { animation-delay: 4.6s; }
-  .pc-s4 .pc-bub { animation-delay: 6.3s; }
-  .pc-bulb { animation-delay: 6.3s; }
-  @keyframes pc-talk-sm {
-    0% { opacity: 0; transform: translate(-50%, 8px) scale(.8); }
-    3%, 17% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-    20%, 100% { opacity: 0; transform: translate(-50%, -6px) scale(.95); }
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .pc *, .pc *::after { animation: none !important; }
   .pc-draw { stroke-dashoffset: 0; }
-  .pc-gap, .pc-endl, .pc-bub, .pc-bulb { opacity: 1; }
-  .pc-bub { transform: translateX(-50%); }
+  .pc-gap { opacity: 1; }
   .pc-cta:hover { transform: none; }
 }
 

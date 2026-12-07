@@ -81,9 +81,6 @@ const TXT = {
   worse: X("worse", "أسوأ", "pire"),
   pRow: X("{nT}, {net}, {wr} won", "{nT}، {net}، ربحت {wr}", "{nT}, {net}, {wr} gagnants"),
   showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
-  askBtn: X("Ask your advisor", "اسأل مستشارك", "Demandez à votre conseiller"),
-  askCandle: X("Tap a candle to ask it", "اضغط على شمعة لتسألها", "Touchez une bougie pour lui parler"),
-  askThis: X("Ask {n}", "اسأل {n}", "Demander à {n}"),
   whyAngry: X("I'm angry: {t}", "أنا غاضب: {t}", "Je suis en colère : {t}"),
   whyAngry0: X("I'm calm: no rule to fix here.", "أنا هادئ: لا قاعدة لإصلاحها هنا.", "Je suis calme : aucune règle à corriger ici."),
   whySad: X("I'm sad: {n} losing trades cost you {m}.", "أنا حزين: {n} صفقة خاسرة كلّفتك {m}.", "Je suis triste : {n} trades perdants vous ont coûté {m}."),
@@ -194,7 +191,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
   const [acc, setAcc] = useState("all");
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
-  const [chat, setChat] = useState(false);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
   const [tab, setTab] = useState<"fix" | "watch" | "strength" | "rules" | null>(null); // null: the first with something in it
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
@@ -272,7 +268,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const text = (a: Pick<Advice, "id" | "data">, i: 0 | 1 | 2) => RLM + fill(T(COPY[a.id][i]), a);
   const plain = (s: string) => s.replace(/[⁦-⁩\u200F]/g, "");
   const tryRules = (r: Advice["rules"]) => { if (!r) return; presetWhatIf(r); onWhatIf(acc === "all" ? null : acc); }; // What if opens on the same account
-  const askAbout = (a: Advice) => { setRequest((r) => ({ q: T(TXT.askQ).replace("{t}", plain(text(a, 0))), n: (r?.n ?? 0) + 1 })); setChat(true); };
+  const askAbout = (a: Advice) => { setRequest((r) => ({ q: T(TXT.askQ).replace("{t}", plain(text(a, 0))), n: (r?.n ?? 0) + 1 })); };
   const isAdopted = (a: Advice) => adopted.some((x) => keyOf(x) === keyOf(a));
   const toggleAdopt = (a: Advice) => {
     if (!a.rules) return;
@@ -294,8 +290,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     jealous: res.plan ? T(TXT.whyJealous).replace("{m}", money(res.plan.impact, true)) : T(TXT.whyJealous0),
     happy: topWin ? T(TXT.whyHappy).replace("{t}", plain(text(topWin, 0))) : T(TXT.whyHappy0),
   };
-  const candleCard = (m: Mood) => ({ name: T(PERSONA[m].name), why: tint(RLM + ltrNumbers(plain(why[m]))), qs: [T(TXT.qWhy[m]), ...PERSONA[m].ask.slice(0, 2).map(T)] });
-  const askCandleQ = (m: Mood, q: string) => { setPersona(m); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); };
+  const candleCard = (m: Mood) => ({ why: tint(RLM + ltrNumbers(plain(why[m]))), qs: [T(TXT.qWhy[m]), ...PERSONA[m].ask.slice(0, 2).map(T)] });
 
   const face = mood.mood;
 
@@ -353,7 +348,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   if (myRules.length) rulesEl = (
     <section id="adv-rules" className="p-4">
       <p className="text-xs text-muted">{T(TXT.rulesSub)}</p>
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+      <div className="mt-3 grid gap-3">
         {myRules.map(({ r, s }, i) => {
           const Icon = ICON[r.topic], pct = s.n ? (s.kept / s.n) * 100 : 0, tone: Tone = !s.n ? "slate" : pct >= 80 ? "emerald" : pct >= 50 ? "amber" : "rose";
           return (
@@ -398,7 +393,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           <p className="text-sm text-muted">{T(TXT.sub)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => { setPersona(null); setChat(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 py-2 text-sm font-semibold text-black hover:brightness-110"><MessagesSquare size={15} />{T(TXT.askBtn)}</button>
           {res.trades >= MIN_TRADES && <button type="button" onClick={() => setChecking(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3.5 py-2 text-sm font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>}
           <select className="field !w-auto" value={period} onChange={(e) => setPeriod(e.target.value as "all" | "month" | "week")} aria-label={T(TXT.period)}>
             <option value="all">{T(TXT.pAll)}</option>
@@ -425,11 +419,15 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
       ) : (
         <>
-          <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
-            steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)}
-            onAsk={(m) => { setPersona(m); setChat(true); }} askTitle={(m) => T(TXT.askThis).replace("{n}", T(PERSONA[m].name))} askHint={T(TXT.askCandle)} card={candleCard} onAskQ={askCandleQ} />
-
-
+          <div className="flex flex-wrap items-start gap-5">
+            <div className="w-full lg:w-[320px] lg:shrink-0">
+              <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} curve={curve}
+                steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
+            </div>
+            <div className="min-w-0 flex-[999_1_480px]">
+              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} card={candleCard} fab={false} />
+            </div>
+            <div className="w-full xl:w-[340px] xl:shrink-0">
           {/* the advice in tabs: one list at a time, one line per piece */}
           {(() => {
             type Tab = "fix" | "watch" | "strength" | "rules";
@@ -458,6 +456,8 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
               </section>
             );
           })()}
+            </div>
+          </div>
 
           <div className="tone-slate adv-reveal flex gap-3 rounded-2xl p-4" style={{ border: "1px dashed color-mix(in srgb, var(--tone) 35%, var(--border))" }}>
             <span className="tone-tile h-9 w-9 rounded-xl"><Info size={16} /></span>
@@ -481,7 +481,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           </div>
         </div>
       )}
-      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} fab={false} />
     </div>
   );
 }
