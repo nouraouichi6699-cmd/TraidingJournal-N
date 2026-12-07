@@ -84,3 +84,15 @@ export function cleanProfile(v: unknown): TraderProfile {
   return p;
 }
 export function readProfile(): TraderProfile { try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE) ?? "null")); } catch { return {}; } }
+
+/** Asking the advisor from another page (a trade's replay): the question waits here, the app opens the Advisor page,
+ *  and its chat asks it. */
+export const ASK_ADVISOR = "mizan-ask-advisor";
+const PENDING = "mizan-adv-pending";
+export function askAdvisorAbout(q: string) {
+  try { sessionStorage.setItem(PENDING, q.slice(0, 1000)); } catch { /* blocked */ }
+  window.dispatchEvent(new Event(ASK_ADVISOR));
+}
+export function takePendingQuestion(): string | null {
+  try { const q = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING); return q; } catch { return null; }
+}

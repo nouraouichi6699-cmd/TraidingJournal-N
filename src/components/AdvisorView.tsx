@@ -7,7 +7,7 @@ import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
 import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
-import { cleanProfile, PROFILE, readProfile, readSteps, type TraderProfile } from "../lib/advisorExtras";
+import { ASK_ADVISOR, cleanProfile, PROFILE, readProfile, readSteps, takePendingQuestion, type TraderProfile } from "../lib/advisorExtras";
 import { advise, behaviourOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
@@ -242,6 +242,13 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
   const [profile, setProfile] = useState<TraderProfile>(readProfile);
+  // a question asked from another page (a trade's replay): asked as soon as the page is open
+  useEffect(() => {
+    const take = () => { const q = takePendingQuestion(); if (q) { setPersona(null); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); } };
+    take();
+    window.addEventListener(ASK_ADVISOR, take);
+    return () => window.removeEventListener(ASK_ADVISOR, take);
+  }, []);
   const [editPf, setEditPf] = useState(false);
   const setPf = (p: TraderProfile) => { const c = cleanProfile(p); setProfile(c); try { localStorage.setItem(PROFILE, JSON.stringify(c)); } catch { /* storage full or blocked */ } };
   const [more, setMore] = useState<string[]>([]); // the advice lists shown in full (else the first three)

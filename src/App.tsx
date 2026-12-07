@@ -1,4 +1,5 @@
 import { brokenAtEntry, readAdoptedRules } from "./lib/ruleBreak";
+import { ASK_ADVISOR } from "./lib/advisorExtras";
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Session } from "@supabase/supabase-js";
@@ -247,6 +248,11 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
     };
     window.addEventListener(OPEN_CALCULATOR, on);
     return () => window.removeEventListener(OPEN_CALCULATOR, on);
+  }, []);
+  useEffect(() => {
+    const on = () => setView("advisor");
+    window.addEventListener(ASK_ADVISOR, on);
+    return () => window.removeEventListener(ASK_ADVISOR, on);
   }, []);
   useEffect(() => {
     const on = () => setView("charts");

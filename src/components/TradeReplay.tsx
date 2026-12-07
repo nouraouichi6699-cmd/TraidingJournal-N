@@ -2,7 +2,7 @@
 // result, the best and worst points, and what price did after the exit.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Pause, Play, RotateCcw, SkipForward, StepBack, StepForward, X } from "lucide-react";
+import { MessagesSquare, Pause, Play, RotateCcw, SkipForward, StepBack, StepForward, X } from "lucide-react";
 import type { Lang, Trade } from "../types";
 import { fmtMoney, ltrNumbers } from "../lib/money";
 import { numberLocale } from "../lib/numberFormat";
@@ -17,9 +17,14 @@ import { moodOf, saveMood, type TradeMood } from "../lib/tradeMood";
 import { MISTAKES, mistakesOf, toggleMistake, type MistakeId } from "../lib/tradeMistakes";
 import { voiceOf } from "../lib/tradeVoice";
 import TradeNews from "./TradeNews";
+import { askAdvisorAbout } from "../lib/advisorExtras";
 
 type L3 = Record<Lang, string>;
 const T = {
+  askAdv: { en: "Ask the advisor", ar: "اسأل المستشار", fr: "Demander au conseiller" },
+  askAdvQ: { en: "Review this trade of mine: {d}, {s} {side}, size {q}, result {v}, {sl}{extra}. Was it a good trade whatever the result? What should I repeat or change?", ar: "راجع هذه الصفقة: {d}، {s} {side}، الحجم {q}، النتيجة {v}، {sl}{extra}. هل كانت صفقة جيدة بغض النظر عن النتيجة؟ ماذا أكرّر أو أغيّر؟", fr: "Analyse ce trade : {d}, {s} {side}, taille {q}, résultat {v}, {sl}{extra}. Était-ce un bon trade quel que soit le résultat ? Que dois-je répéter ou changer ?" },
+  withSl: { en: "with a stop loss", ar: "مع وقف خسارة", fr: "avec stop loss" },
+  noSl: { en: "no stop loss", ar: "بدون وقف خسارة", fr: "sans stop loss" },
   title: { en: "Trade replay", ar: "إعادة تشغيل الصفقة", fr: "Rejouer le trade" },
   note: { en: "Note", ar: "ملاحظة", fr: "Note" },
   voice: { en: "Voice note from Telegram", ar: "ملاحظة صوتية من تيليغرام", fr: "Note vocale depuis Telegram" },
@@ -357,6 +362,15 @@ export default function TradeReplay({ lang, trade, trades, currency, onClose, on
               {Number.isFinite(s) && Number.isFinite(e) && <> · <bdi>{span(e - s, lang)}</bdi></>}
             </p>
           </div>
+          {trade.status === "closed" && trade.pnl != null && (
+            <button type="button" onClick={() => {
+              const ms = mistakesOf(trade.key), md = moodOf(trade.key), nt = noteOf(trade.key).trim();
+              const extra = [md.before ? `mood before: ${md.before}` : "", md.after ? `mood after: ${md.after}` : "", ms.length ? `mistakes: ${ms.join(", ")}` : "", nt ? `note: "${nt.slice(0, 200)}"` : ""].filter(Boolean).join(", ");
+              askAdvisorAbout(L(T.askAdvQ).replace("{d}", (trade.entryTime ?? "").replace("T", " ").slice(0, 16)).replace("{s}", trade.symbol).replace("{side}", trade.side).replace("{q}", String(trade.qty))
+                .replace("{v}", fmtMoney(trade.pnl as number, { sign: true, currency })).replace("{sl}", L(trade.sl != null && trade.sl > 0 ? T.withSl : T.noSl)).replace("{extra}", extra ? `, ${extra}` : ""));
+              onClose();
+            }} className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3 text-xs font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><MessagesSquare size={15} />{L(T.askAdv)}</button>
+          )}
           <button type="button" aria-label={L(T.close)} onClick={onClose} className="icon-btn -m-1.5"><X size={20} /></button>
         </div>
 
