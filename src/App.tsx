@@ -1,3 +1,4 @@
+import { brokenAtEntry, readAdoptedRules } from "./lib/ruleBreak";
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Session } from "@supabase/supabase-js";
@@ -197,7 +198,23 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
       w.worst ? `${t("chWorst")} ${hh(w.worst.h)} ${m(w.worst.net)}` : "", habit, w.prevNet != null ? `${t("notifWeekPrev")} ${m(w.prevNet)}` : ""].filter(Boolean).join(" · ");
     return [{ id: `w:${w.week}`, kind: "week" as const, title: `${t("notifWeek")} · ${df.format(new Date(`${w.week}T00:00Z`))} – ${df.format(new Date(w.end))}`, sub: lang === "ar" ? ltrNumbers(sub) : sub, time: w.end + new Date(w.end).getTimezoneOffset() * 60e3, soon: false }];
   }, [lab, journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
-  const trading = useMemo(() => [...edge, ...week], [edge, week]);
+  // Rules adopted in the Advisor that an open trade breaks at its entry (day, hours, market, side, the day so far):
+  // the bell says so while the trade is still open (the Telegram bot does the same from the server)
+  const ruleAlerts = useMemo(() => {
+    const rules = readAdoptedRules();
+    if (!rules.length) return [];
+    const now = Date.now() - new Date().getTimezoneOffset() * 60e3;
+    return journal.trades.filter((tr) => tr.status === "open" && tr.entryTime && now - Date.parse(`${tr.entryTime.slice(0, 16).replace(" ", "T")}Z`) < 2 * 864e5).flatMap((tr) => {
+      const acc = accounts.find((x) => x.id === tr.accountId);
+      const seen = new Set<string>();
+      return rules.flatMap((r) => brokenAtEntry(tr, journal.trades, r, lang, (v) => fmtMoney(v, { currency: acc?.currency }))).filter((b) => !seen.has(b.key) && seen.add(b.key)).map((b) => {
+        const at = Date.parse(`${(tr.entryTime as string).slice(0, 16).replace(" ", "T")}Z`);
+        const sub = `${tr.symbol} · ${tr.side === "long" ? t("long") : t("short")}${acc ? ` · ${acc.name}` : ""}`;
+        return { id: `r:${tr.key}:${b.key}`, kind: "edge" as const, title: `⚠️ ${t("notifRuleBroke")}: ${b.detail}`, sub: lang === "ar" ? ltrNumbers(sub) : sub, time: at + new Date(at).getTimezoneOffset() * 60e3, soon: false };
+      });
+    });
+  }, [journal.trades, accounts, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  const trading = useMemo(() => [...ruleAlerts, ...edge, ...week], [ruleAlerts, edge, week]);
   // the symbols of open positions: big news on them rings the bell
   const openSyms = useMemo(() => [...new Set(journal.trades.filter((tr) => tr.status === "open" && tr.symbol).map((tr) => tr.symbol.toUpperCase()))], [journal.trades]);
   const interests = useInterests(trading, openSyms);

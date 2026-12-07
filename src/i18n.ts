@@ -137,6 +137,7 @@ const dict = {
   privacyReveal: { en: "Hidden — click to reveal for a moment", ar: "مخفي — اضغط لإظهاره لحظات", fr: "Masqué — cliquez pour afficher un instant" },
   notifEdgeTitle: { en: "Trading alerts", ar: "تنبيهات التداول", fr: "Alertes de trading" },
   notifAlerts: { en: "Big news", ar: "أخبار كبيرة", fr: "Grandes nouvelles" },
+  notifRuleBroke: { en: "Rule broken", ar: "قاعدة مكسورة", fr: "Règle enfreinte" },
   notifEdge: { en: "Edge alert", ar: "تنبيه الميزة", fr: "Alerte d'avantage" },
   notifEdgeSub: { en: "Expectancy over the last 20 trades:", ar: "التوقع على آخر 20 صفقة:", fr: "Espérance sur les 20 derniers trades :" },
   chMore: { en: "More analyses", ar: "تحليلات أخرى", fr: "Autres analyses" },
