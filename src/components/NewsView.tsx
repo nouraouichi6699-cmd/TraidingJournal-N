@@ -423,6 +423,8 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rest, board, lang, syms]);
   const press = useMemo(() => pressure(items).slice(0, 8), [items]);
+  // very-high stories of the last hour run in the ticker, like a TV news crawl
+  const breaking = useMemo(() => items.filter((i) => i.impact?.level === "high" && Date.now() - +new Date(i.date) < 3_600_000).slice(0, 5), [items]);
   const upcoming = useMemo(() => {
     const now = Date.now();
     const fut = cal.filter((e) => +new Date(e.time) > now && (e.impact === "high" || e.impact === "medium"));
@@ -609,9 +611,17 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     <section className="flex w-full flex-col gap-4">
       {/* the market ticker, at the very top: the next releases and today's news pressure, running in a loop
           like a stock-exchange board (pauses under the pointer) */}
-      {(upcoming.length > 0 || press.length > 0) && (() => {
+      {(upcoming.length > 0 || press.length > 0 || breaking.length > 0) && (() => {
         const run = (copy: number) => (
           <span key={copy} aria-hidden={copy === 1 || undefined} className="flex shrink-0 items-center gap-6 pe-6">
+            {breaking.map((i) => (
+              <button key={i.id} type="button" tabIndex={copy === 1 ? -1 : undefined} onClick={() => openItem(i)} className="inline-flex items-center gap-1.5 font-semibold hover:underline">
+                <Siren size={13} className="text-[var(--impact-high)]" />
+                <span className="rounded bg-[var(--impact-high)] px-1 text-[10px] font-black uppercase text-white">{LL(TX.breaking)}</span>
+                <span dir="auto">{ttl(i)}</span>
+                <span className="font-normal text-muted">· {i.sources[0]}</span>
+              </button>
+            ))}
             {upcoming.map((e) => (
               <span key={e.time + e.currency + e.title} className="inline-flex items-center gap-1.5" title={e.title}>
                 <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
@@ -637,7 +647,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <div className="news-ticker flex min-w-0 items-center overflow-hidden rounded-xl border border-border bg-surface text-xs">
             <span className="z-10 flex shrink-0 items-center gap-1.5 border-e border-border bg-surface px-3 py-2 font-bold"><Activity size={14} className="text-[var(--impact-high)]" />{LL(TX.live)}</span>
             <div className="news-ticker-viewport min-w-0 flex-1 overflow-hidden whitespace-nowrap py-2" style={{ maskImage: "linear-gradient(90deg, transparent, #000 4%, #000 96%, transparent)" }}>
-              <div className="news-ticker-track flex w-max" style={{ ["--ticker-s" as string]: `${Math.max(25, (upcoming.length + press.length) * 6)}s` }}>{run(0)}{run(1)}</div>
+              <div className="news-ticker-track flex w-max" style={{ ["--ticker-s" as string]: `${Math.max(25, (upcoming.length + press.length) * 6 + breaking.length * 12)}s` }}>{run(0)}{run(1)}</div>
             </div>
             {onCalendar && <button type="button" onClick={onCalendar} className="z-10 shrink-0 border-s border-border bg-surface px-3 py-2 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
           </div>
