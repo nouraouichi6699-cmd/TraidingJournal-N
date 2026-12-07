@@ -69,9 +69,10 @@ const Bulb = () => (
 );
 
 export type PlanStep = { key: string; title: string; icon: LucideIcon };
-export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry, test }: {
+export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry, test, share, shareTip }: {
   lang: Lang; currency: string | null; trades: number; impact: number | null; actual: number; losing: number; steps: PlanStep[];
   /** the plan picked on the first half and replayed on the second (see advise) */ test?: { found: number; tested: number; gain: number } | null;
+  /** the plan's figure as a share of the starting balance ("+24%"), and what that means */ share?: string | null; shareTip?: string;
   curve: { a: number[]; b: number[] | null }; onTry: () => void;
 }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
@@ -112,7 +113,8 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
           </div>
           {impact != null ? (
             <>
-              <div className="mt-5"><bdi dir="ltr" className="pc-big inline-block font-heading text-5xl font-bold leading-none tnum sm:text-6xl lg:text-7xl">{money(Math.round(shown), true)}</bdi></div>
+              <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-1"><bdi dir="ltr" className="pc-big inline-block font-heading text-5xl font-bold leading-none tnum sm:text-6xl lg:text-7xl">{money(Math.round(shown), true)}</bdi>
+                {share && <bdi dir="ltr" title={shareTip} className="pc-chip-gold mb-1 rounded-full px-2.5 py-0.5 text-sm font-bold tnum">{share}</bdi>}</div>
               <p className="pc-cap mt-3 max-w-md text-[15px] leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
               {test && (
                 <p className={`mt-2.5 inline-flex max-w-md items-start gap-1.5 rounded-xl border px-3 py-2 text-xs leading-relaxed ${test.gain > 0 ? "border-[#34d399]/35 bg-[#34d399]/10 text-[#6ee7b7]" : "border-[#fb7185]/35 bg-[#fb7185]/10 text-[#fda4af]"}`}>

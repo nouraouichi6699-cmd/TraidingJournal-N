@@ -80,6 +80,9 @@ const TXT = {
   pAll: X("All time", "كل الفترة", "Depuis le début"),
   pMonth: X("This month", "هذا الشهر", "Ce mois-ci"),
   pWeek: X("This week", "هذا الأسبوع", "Cette semaine"),
+  showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
+  showLess: X("Show less", "أقل", "Moins"),
+  ofBal: X("{p} of your starting balance", "{p} من رأس مالك الأول", "{p} de votre capital de départ"),
   fewPeriod: X("Pick a longer period, or wait for more trades.", "اختر فترة أطول، أو انتظر صفقات أكثر.", "Choisissez une période plus longue, ou attendez plus de trades."),
 };
 /** Title, finding, advice per advice id. */
@@ -179,6 +182,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
   const [peek, setPeek] = useState<Mood | null>(null);
   const [active, setActive] = useState("adv-plan");
+  const [open, setOpen] = useState<Record<string, boolean>>({}); // sections showing every card
   const fx = useConverted(acc === "all", accounts, trades);
   const list = useMemo(() => (acc === "all" ? fx.trades : fx.trades.filter((t) => t.accountId === acc)), [fx.trades, acc]);
   // the advice can look at all the history, this month or this week (by the day the trade closed)
@@ -217,6 +221,9 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
 
   const loc = lang === "ar" ? "ar-u-nu-latn" : lang;
   const money = (v: number, sign = false) => fmtMoney(v, { sign, currency });
+  // amounts also as a share of the starting balance of the accounts in view (a $ figure alone says little)
+  const startBal = (acc === "all" ? fx.accounts : fx.accounts.filter((a) => a.id === acc)).reduce((n, a) => n + (a.startBalance || 0), 0);
+  const pctOf = (v: number) => (startBal > 0 ? `${v > 0 ? "+" : ""}${((v / startBal) * 100).toFixed(Math.abs(v / startBal) < 0.1 ? 1 : 0)}%` : null);
   const dateOf = (d: string) => new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
   const wd = (d: number) => new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + d)));
   const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -292,7 +299,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             {a.impact != null && (
               <div className="flex items-baseline gap-2 max-sm:basis-full sm:flex-col sm:items-end sm:gap-0">
                 <bdi dir="ltr" className="tone-emerald tone-text font-heading text-xl font-bold tnum">{money(a.impact, true)}</bdi>
-                <span className="text-[11px] text-muted">{T(TXT.onHistory)}</span>
+                <span className="text-[11px] text-muted">{pctOf(a.impact) ? <><bdi dir="ltr" className="font-semibold" title={T(TXT.ofBal).replace("{p}", pctOf(a.impact) as string)}>{pctOf(a.impact)}</bdi> · </> : null}{T(TXT.onHistory)}</span>
               </div>
             )}
           </div>
@@ -348,7 +355,14 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           <span className="tone-chip rounded-full px-2.5 py-0.5 text-xs font-bold tnum">{items.length}</span>
           <span aria-hidden="true" className="adv-rule min-w-6 flex-1" />
         </div>
-        <div className="grid gap-4 lg:grid-cols-2">{items.map(card)}</div>
+        <div className="grid gap-4 lg:grid-cols-2">{(open[kind] ? items : items.slice(0, 3)).map(card)}</div>
+        {items.length > 3 && (
+          <div className="flex justify-center">
+            <button type="button" onClick={() => setOpen((o) => ({ ...o, [kind]: !o[kind] }))} className={`tone-${K.tone} tone-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold`}>
+              {open[kind] ? T(TXT.showLess) : ltrNumbers(T(TXT.showAll).replace("{n}", String(items.length)))}
+            </button>
+          </div>
+        )}
       </section>
     );
   };
@@ -463,7 +477,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             </div>
           </nav>
 
-          <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
+          <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
             steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
           <TradeCheck lang={lang} accounts={accounts} acc={acc} trades={list} currency={currency} adopted={adopted} plan={planRules} titleOf={(r) => text(r, 0)} />
 
