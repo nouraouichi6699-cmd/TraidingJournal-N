@@ -3,10 +3,10 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
-import { askAdvisor, splitExtras, type AskError, type ChartKey, type Turn } from "../lib/advisorChat";
+import { askAdvisor, LIBRARY, splitExtras, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
 
@@ -31,6 +31,7 @@ const TXT = {
   hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
+  learn: X("To learn more", "لتتعلّم أكثر", "Pour aller plus loin"),
   tryRule: X("Try this rule in What if", "جرّب القاعدة في «ماذا لو»", "Essayer la règle dans « Et si ? »"),
   adoptRule: X("Adopt this rule", "تبنَّ هذه القاعدة", "Adopter cette règle"),
   adoptedRule: X("Rule adopted", "القاعدة متبنّاة", "Règle adoptée"),
@@ -205,7 +206,8 @@ function Typed({ text, onDone }: { text: string; onDone: () => void }) {
 type ChartRow = { k: string; n: number; net: number };
 export type ChatTurn = Turn & { followups?: string[]; persona?: Mood;
   /** the chart the answer asked for, from the trader's own numbers at the time */ chart?: { key: ChartKey; rows: ChartRow[] };
-  /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1 };
+  /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1;
+  /** books or courses from the library the answer pointed to */ learn?: LearnId[] };
 /** The breakdown an answer asked for, out of the journal summary sent with the question. */
 function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
   if (!key || !ctx || typeof ctx !== "object") return undefined;
@@ -349,7 +351,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     if ("answer" in r) {
       const ex = splitExtras(r.answer), chart = chartOf(ctx, ex.chart);
       keepSaid(ex.answer);
-      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}) }]);
+      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}) }]);
       setTyping(history.length + 1);
     }
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
@@ -437,6 +439,19 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
                   {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm />}
                   {typing !== i && m.chart && <MiniChart rows={m.chart.rows} title={T(TXT.chart[m.chart.key])} money={money} />}
+                  {typing !== i && !!m.learn?.length && (
+                    <div className="mt-4 rounded-xl border border-[#d4a017]/35 bg-[#d4a017]/5 p-3">
+                      <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#d4a017]"><BookOpen size={14} />{T(TXT.learn)}</p>
+                      <ul className="space-y-2">
+                        {m.learn.map((id) => { const b = LIBRARY.find((x) => x.id === id); if (!b) return null; return (
+                          <li key={id} className="text-sm leading-snug">
+                            {"url" in b ? <a href={b.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-text underline decoration-[#d4a017]/50 hover:text-[#d4a017]">{b.title}</a> : <span dir="ltr" className="font-semibold text-text">{b.title}</span>}
+                            <span className="text-muted"> · {b.by}</span>
+                            <span dir="auto" className="block text-xs text-muted">{b.about[k]}</span>
+                          </li>); })}
+                      </ul>
+                    </div>
+                  )}
                   {typing !== i && m.rule && (onTryRule || adoptFor) && (() => {
                     const ad = adoptFor?.(m.rule);
                     return (

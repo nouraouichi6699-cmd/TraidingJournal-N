@@ -6,6 +6,7 @@ import PlanCard from "./PlanCard";
 import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
+import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
 import { advise, behaviourOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
@@ -109,6 +110,7 @@ const TXT = {
   wWon: X("Won", "الرابحة", "Gagnants"),
   wPrevWeek: X("Last week", "الأسبوع الماضي", "Semaine dernière"),
   wKept: X("Rules kept", "القواعد المحترمة", "Règles tenues"),
+  wStreak: X("{n} trading days in a row with your rules kept", "{n} أيام تداول متتالية احترمت فيها قواعدك", "{n} jours de trading d'affilée avec vos règles tenues"),
   wNoRules: X("Adopt a rule to follow it here.", "تبنَّ قاعدة لتتابعها هنا.", "Adoptez une règle pour la suivre ici."),
   wNone: X("No trade this week yet.", "لا صفقة هذا الأسبوع بعد.", "Aucun trade cette semaine."),
   showLess: X("Show less", "أقل", "Moins"),
@@ -166,6 +168,21 @@ function keptSince(inputs: SimInput[], r: Adopted) {
   const s = simulate(since, { ...NO_RULES, ...r.rules });
   const broke = s.rows.filter((x) => x.skip || x.exit).length;
   return { n: s.rows.length, kept: s.rows.length - broke, cost: s.sim.net - s.actual.net };
+}
+
+/** Trading days in a row, newest first, on which every rule adopted by then was kept (0 without adopted rules). */
+function keptStreak(inputs: SimInput[], adopted: Adopted[]) {
+  if (!adopted.length) return 0;
+  const byDay = new Map<string, SimInput[]>();
+  for (const x of inputs) { const d = dayOf(x.trade); byDay.set(d, [...(byDay.get(d) ?? []), x]); }
+  let n = 0;
+  for (const d of [...byDay.keys()].sort().reverse()) {
+    const rules = adopted.filter((r) => r.at <= d);
+    if (!rules.length) break;
+    if (rules.some((r) => simulate(byDay.get(d) as SimInput[], { ...NO_RULES, ...r.rules }).rows.some((x) => x.skip || x.exit))) break;
+    n++;
+  }
+  return n;
 }
 
 type MoodWhy = { mood: Mood; why: "none" | "day" | "noStop" | "broke" | "plan"; day?: string; v?: number; n?: number; rule?: Adopted };
@@ -249,6 +266,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     return { a: [0, ...order.map((x) => (run += x.trade.pnl as number))], b: null };
   }, [inputs, res]);
   const mood = useMemo(() => moodOf(inputs, res.plan, adopted), [inputs, res, adopted]);
+  const streakKept = useMemo(() => keptStreak(inputs, adopted), [inputs, adopted]);
   const root = useReveal(res);
   useEffect(() => { try { localStorage.setItem(RULES, JSON.stringify(adopted)); } catch { /* storage full or blocked */ } }, [adopted]);
 
@@ -328,6 +346,23 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     if (fix?.impact) out.push({ q: ltrNumbers(T(TXT.sqFix).replace("{t}", plain(text(fix, 0))).replace("{v}", m(fix.impact))), w: fix.impact });
     return out.sort((a, b) => b.w - a.w).slice(0, 4).map((x) => plain(x.q));
   })();
+  // what the chat sends: the journal summary, with what the trader logged (moods, mistakes, notes, strategies) and how
+  // things stand right now (for the coach's first line)
+  const chatContext = () => {
+    const psych = readPsych(), closed = inPeriod.filter((t) => t.status === "closed" && t.pnl != null).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""));
+    let lossesNow = 0;
+    for (let i = closed.length - 1; i >= 0 && (closed[i].pnl as number) < 0; i--) lossesNow++;
+    const lastDay = mood.day ? closed.filter((t) => dayOf(t) === mood.day) : [];
+    const moment = {
+      today, lastTradingDay: mood.day ?? null, lastDayResult: lastDay.length ? Math.round(lastDay.reduce((n, t) => n + (t.pnl as number), 0) * 100) / 100 : null,
+      lastDayNote: mood.why === "noStop" ? `${mood.n} trade(s) without a stop loss` : mood.why === "broke" && mood.rule ? `broke the adopted rule: ${plain(fill(COPY[mood.rule.id][0][0], mood.rule))}` : mood.why === "plan" ? "the plan would have done better" : null,
+      lossesInARowNow: lossesNow, tradingDaysInARowWithRulesKept: streakKept, rulesAdopted: adopted.length,
+    };
+    return journalContext(inPeriod, res, currency, {
+      title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })),
+      info: (t) => tradeInfo(t, psych), psych: psychOf(closed, psych), moment,
+    });
+  };
   // a rule the chat proposed: the finding with the same rules, if there is one, can be adopted from the answer
   const sameRules = (a: Partial<Rules>, b: Partial<Rules>) => {
     const norm = (r: Partial<Rules>) => JSON.stringify(Object.keys(r).sort().map((k) => [k, Array.isArray(r[k as keyof Rules]) ? [...(r[k as keyof Rules] as unknown[])].sort() : r[k as keyof Rules]]));
@@ -411,6 +446,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wPrevWeek)}</span>{prev.length ? signed(net(prev)) : <span className="text-muted">—</span>}</p>
           <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wKept)}</span>
             {kept.n ? <bdi dir="ltr" className="font-semibold tnum text-[#d4a017]">{kept.k} / {kept.n}</bdi> : <span className="text-end text-muted">{adopted.length ? "—" : T(TXT.wNoRules)}</span>}</p>
+          {streakKept >= 2 && <p className="flex items-center gap-1.5 rounded-lg bg-[#d4a017]/10 px-2.5 py-1.5 font-semibold text-[#d4a017]"><Flame size={13} />{ltrNumbers(T(TXT.wStreak).replace("{n}", String(streakKept)))}</p>}
         </div>
       </section>
     );
@@ -497,7 +533,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
             <div className="flex min-w-0 flex-[999_1_480px]">
-              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency, { title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })) })} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
+              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={chatContext} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
             </div>
             <div className="w-full xl:w-[380px] xl:shrink-0">
           {/* the advice in one column: each kind with its first three, then this week, then the notes */}

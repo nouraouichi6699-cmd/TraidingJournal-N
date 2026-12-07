@@ -15,7 +15,7 @@ export function splitFollowups(raw: string): { answer: string; followups: string
   return { answer: raw.slice(0, m.index).trim(), followups };
 }
 
-export { CHART_KEYS, cleanRule, splitExtras, type ChartKey } from "./advisorExtras";
+export { CHART_KEYS, cleanRule, LIBRARY, splitExtras, type ChartKey, type LearnId } from "./advisorExtras";
 
 /** The AI's answer through the "advisor" edge function (with up to three follow-up questions), or why there is none. */
 export async function askAdvisor(question: string, lang: Lang, context: unknown, history: Turn[], persona?: string | null, said: string[] = []): Promise<{ answer: string; followups: string[] } | { error: AskError }> {

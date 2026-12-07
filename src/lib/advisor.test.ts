@@ -4,6 +4,7 @@ import type { Trade } from "../types";
 import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
 import { splitExtras, cleanRule } from "./advisorExtras";
+import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
 import type { SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
@@ -219,7 +220,25 @@ console.log("-- Risk per trade against the balance");
   is("extras: unknown chart ignored", splitExtras("a\nCHART: byMood").chart === null);
   is("extras: bad values give no rule", cleanRule({ maxDay: 0, skipDays: [9], side: "up" }) === null);
   is("extras: all seven days is no rule", cleanRule({ skipDays: [0, 1, 2, 3, 4, 5, 6] }) === null);
+  const lr = splitExtras("text\nLEARN: bestloser, mentalgame, madeup, zone");
+  is("extras: learn ids from the library only, two at most", JSON.stringify(lr.learn) === JSON.stringify(["bestloser", "mentalgame"]) && lr.answer === "text", JSON.stringify(lr));
   is("extras: broken JSON keeps the answer", splitExtras("text\nRULE: {nope}").rule === null && splitExtras("text\nRULE: {nope}").answer === "text");
+}
+{
+  // what the trader logged: results by mood, mistake, strategy, plan; details on one trade
+  const mk = (no: number, pnl: number) => ({ key: `p${no}`, accountId: "a", no, symbol: "XAUUSD", side: "long", qty: 1, entryTime: `2026-11-0${no}T09:00`, entryPrice: 1, exitTime: `2026-11-0${no}T10:00`, exitPrice: 1, pnl, returnPct: null, commission: 0, sl: 1, tp: null, status: "closed" }) as Trade;
+  const ts = [mk(1, -50), mk(2, -30), mk(3, 40), mk(4, 20)];
+  const d: PsychData = { moods: { p1: { before: "angry" }, p2: { before: "angry" }, p3: { before: "happy" } }, mistakes: { p1: ["revenge"], p2: ["revenge", "fomo"] }, notes: { p1: "chased the move" }, plan: { p3: true, p1: false }, days: { "2026-11-01": { mood: "tired" } }, strategy: (t) => (t.key === "p3" || t.key === "p4" ? "Breakout" : undefined) };
+  const ps = psychOf(ts, d) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  is("psych: angry before = 2 trades, -80", ps.byMoodBeforeTrade?.[0]?.k === "angry" ? ps.byMoodBeforeTrade[0].n === 2 && ps.byMoodBeforeTrade[0].net === -80 : ps.byMoodBeforeTrade?.some((r: { k: string; n: number; net: number }) => r.k === "angry" && r.n === 2 && r.net === -80), JSON.stringify(ps.byMoodBeforeTrade));
+  is("psych: revenge costliest", ps.byMistake?.[0]?.k === "revenge" && ps.byMistake[0].net === -80, JSON.stringify(ps.byMistake));
+  is("psych: no-mistake trades", ps.tradesWithNoMistake?.n === 2 && ps.tradesWithNoMistake?.net === 60);
+  is("psych: by strategy", ps.byStrategy?.[0]?.k === "Breakout" && ps.byStrategy[0].net === 60);
+  is("psych: in / out of plan", ps.inTheirPlan?.yes?.net === 40 && ps.inTheirPlan?.no?.net === -50);
+  is("psych: day mood with the day's result", ps.dayMoods?.[0]?.mood === "tired" && ps.dayMoods[0].net === -50);
+  const ti = tradeInfo(ts[0], d);
+  is("psych: one trade's details", ti.moodBefore === "angry" && ti.mistakes?.[0] === "revenge" && ti.note === "chased the move" && ti.inPlan === false, JSON.stringify(ti));
+  is("psych: nothing logged, nothing sent", Object.keys(psychOf(ts, { moods: {}, mistakes: {}, notes: {}, plan: {}, days: {}, strategy: () => undefined })).length === 0);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
