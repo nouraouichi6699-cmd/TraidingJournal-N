@@ -142,7 +142,7 @@ const by = (rows: { k: string; n: number; net: number }[], k: string) => rows.fi
 t("summary: trades", C.trades, 90); t("summary: net", C.totals.net, -1878);
 t("summary: XAUUSD trades", by(C.bySymbol, "XAUUSD")?.n, 72); t("summary: XAUUSD net", by(C.bySymbol, "XAUUSD")?.net, -353); t("summary: BTCUSD net", by(C.bySymbol, "BTCUSD")?.net, -1525);
 t("summary: shorts", by(C.bySide, "short")?.net, -4933); t("summary: longs", by(C.bySide, "long")?.net, 3055); t("summary: Fridays", by(C.byWeekday, "Fri")?.net, -3810);
-t("summary: findings", C.findings.length, 18); is("summary: plan rules", C.plan?.rules.join() === P.ids.join()); t("summary: recent trades", C.recent.length, 40);
+t("summary: findings", C.findings.length, 18); is("summary: plan rules", C.plan?.rules.join() === P.ids.join()); t("summary: recent trades (the last 20)", C.recent.length, 20);
 is("summary: under the function's 60,000 character limit", JSON.stringify(C).length < 60000, String(JSON.stringify(C).length));
 
 console.log("-- Two symbols, one carrying the results (worked by hand, same values from the oracle)");
