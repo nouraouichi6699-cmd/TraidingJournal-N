@@ -200,8 +200,9 @@ const readChat = (): ChatTurn[] => {
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
-export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
-  /** which candle answers (null: the advisor as a whole, with the page's mood) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void }) {
+export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
+  /** which candle answers (null: the advisor as a whole, with the page's mood) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
+  /** the floating button (off where the page has its own buttons) */ fab?: boolean }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
   const mood = persona ?? pageMood, P = persona ? PERSONA[persona] : null;
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
@@ -299,13 +300,13 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   // in <body>: the page sits in an animated (transformed) container, which would pin "fixed" to it instead of the screen
   return createPortal(
     <>
-      <button ref={fab} type="button" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+      {showFab && <button ref={fab} type="button" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
         aria-label={T(TXT.chat)} aria-expanded={open} title={T(TXT.drag)} dir="ltr" style={pos ? { left: pos.x, top: pos.y } : undefined}
         className={`adv-fab fixed z-40 flex touch-none select-none items-center gap-2 rounded-full py-1.5 pe-1.5 ps-1.5 sm:pe-5 ${pos ? "" : "bottom-5 right-5"} ${walk ? "adv-walk" : ""}`}>
         {hi && <span role="status" className="adv-hi absolute -top-12 right-2 whitespace-nowrap rounded-2xl rounded-ee-sm bg-[#d4a017] px-3 py-1.5 text-sm font-semibold text-black shadow-lg" dir="auto">{T(TXT.hi)}</span>}
         <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: "radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c-violet) 30%, transparent), transparent 72%)" }}><Mascot mood={pageMood} className="h-[54px] w-[46px]" /></span>
         <span className="text-sm font-semibold max-sm:hidden" dir="auto">{T(TXT.chat)}</span>
-      </button>
+      </button>}
       <div className="adv-scrim fixed inset-0 z-40" data-open={open || undefined} onClick={onClose} aria-hidden="true" />
       {/* the panel slides in from the edge; this frame clips it so the page never scrolls sideways */}
       <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden">

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, type LucideIcon } from "lucide-react";
-import AdvisorChat, { dly, PERSONA, STARTERS, tint } from "./AdvisorChat";
-import Mascot, { MOODS, type Mood } from "./Mascot";
+import AdvisorChat, { dly, PERSONA, tint } from "./AdvisorChat";
+import type { Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
 import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
@@ -69,12 +69,6 @@ const TXT = {
   noStop: X("Angry: on {d}, {n} without a stop loss.", "غاضبة: يوم {d}، {n} بلا وقف خسارة.", "En colère : le {d}, {n} sans stop loss."),
   broke: X("Angry: on {d}, you broke your rule “{r}”.", "غاضبة: يوم {d}، كسرت قاعدتك «{r}».", "En colère : le {d}, vous avez enfreint votre règle « {r} »."),
   jealous: X("Jealous: on {d}, your plan would have made {v} more.", "غيورة: يوم {d}، كانت خطتك ستربح {v} أكثر منك.", "Jalouse : le {d}, votre plan aurait gagné {v} de plus."),
-  hello: X("Happy to help: ask me about your trading.", "سعيدة بمساعدتك: اسألني عن تداولك.", "Ravie de vous aider : posez-moi vos questions."),
-  pvHappy: X("Happy after a winning day.", "سعيدة بعد يوم رابح.", "Contente après un jour gagnant."),
-  pvSad: X("Sad after a losing day.", "حزينة بعد يوم خاسر.", "Triste après un jour perdant."),
-  pvAngry: X("Angry at a trade without a stop loss, or a broken rule.", "غاضبة من صفقة بلا وقف خسارة أو قاعدة مكسورة.", "En colère contre un trade sans stop ou une règle enfreinte."),
-  pvJealous: X("Jealous when your plan would have done better.", "غيورة حين كانت خطتك ستفعل أفضل منك.", "Jalouse quand votre plan aurait fait mieux."),
-  tap: X("Tap the candle to see its moods", "اضغط الشمعة لترى حالاتها", "Touchez la bougie pour voir ses humeurs"),
   checkBtn: X("Check a trade", "افحص صفقة", "Vérifier un trade"),
   period: X("Period", "الفترة", "Période"),
   pAll: X("All time", "كل الفترة", "Depuis le début"),
@@ -88,7 +82,6 @@ const TXT = {
   pRow: X("{nT}, {net}, {wr} won", "{nT}، {net}، ربحت {wr}", "{nT}, {net}, {wr} gagnants"),
   showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
   askBtn: X("Ask your advisor", "اسأل مستشارك", "Demandez à votre conseiller"),
-  askBar: X("Ask anything about your trading…", "اسأل أي سؤال عن تداولك…", "Posez une question sur votre trading…"),
   askCandle: X("Tap a candle to ask it", "اضغط على شمعة لتسألها", "Touchez une bougie pour lui parler"),
   askThis: X("Ask {n}", "اسأل {n}", "Demander à {n}"),
   whyAngry: X("I'm angry: {t}", "أنا غاضب: {t}", "Je suis en colère : {t}"),
@@ -146,8 +139,6 @@ const KIND: Record<Advice["kind"], { tone: Tone; icon: LucideIcon; title: L; id:
   watch: { tone: "amber", icon: Eye, title: TXT.watch, id: "adv-watch" },
   strength: { tone: "emerald", icon: Star, title: TXT.strength, id: "adv-works" },
 };
-const MOOD_TONE: Record<Mood, Tone> = { happy: "emerald", sad: "sky", angry: "rose", jealous: "violet" };
-const PREVIEW: Record<Mood, L> = { happy: TXT.pvHappy, sad: TXT.pvSad, angry: TXT.pvAngry, jealous: TXT.pvJealous };
 
 // ---- rules the trader adopted, kept (and synced) in "mizan-advisor-rules" ----
 type Adopted = { id: string; topic: Topic; rules: Partial<Rules>; data: Advice["data"]; at: string }; // at: YYYY-MM-DD
@@ -205,13 +196,11 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
   const [chat, setChat] = useState(false);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
-  const [peek, setPeek] = useState<Mood | null>(null);
   const [tab, setTab] = useState<"fix" | "watch" | "strength" | "rules" | null>(null); // null: the first with something in it
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
   const [weak, setWeak] = useState(false); // weak evidence shown too
   const [checking, setChecking] = useState(false); // "Should I take this trade?" panel
   const [persona, setPersona] = useState<Mood | null>(null); // which candle answers in the chat
-  const [draftQ, setDraftQ] = useState("");
   const fx = useConverted(acc === "all", accounts, trades);
   const list = useMemo(() => (acc === "all" ? fx.trades : fx.trades.filter((t) => t.accountId === acc)), [fx.trades, acc]);
   // the advice can look at all the history, this month or this week (by the day the trade closed)
@@ -249,7 +238,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const mood = useMemo(() => moodOf(inputs, res.plan, adopted), [inputs, res, adopted]);
   const root = useReveal(res);
   useEffect(() => { try { localStorage.setItem(RULES, JSON.stringify(adopted)); } catch { /* storage full or blocked */ } }, [adopted]);
-  useEffect(() => { if (!peek) return; const t = setTimeout(() => setPeek(null), 5000); return () => clearTimeout(t); }, [peek]);
 
   const loc = lang === "ar" ? "ar-u-nu-latn" : lang;
   const money = (v: number, sign = false) => fmtMoney(v, { sign, currency });
@@ -309,13 +297,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const candleCard = (m: Mood) => ({ name: T(PERSONA[m].name), why: tint(RLM + ltrNumbers(plain(why[m]))), qs: [T(TXT.qWhy[m]), ...PERSONA[m].ask.slice(0, 2).map(T)] });
   const askCandleQ = (m: Mood, q: string) => { setPersona(m); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); };
 
-  const face = peek ?? mood.mood;
-  const moodText = peek ? T(PREVIEW[peek]) : ltrNumbers(
-    mood.why === "none" ? T(TXT.hello)
-      : mood.why === "noStop" ? T(TXT.noStop).replace("{d}", dateOf(mood.day!)).replace("{n}", nTrades(mood.n!))
-        : mood.why === "broke" ? T(TXT.broke).replace("{d}", dateOf(mood.day!)).replace("{r}", text(mood.rule!, 0))
-          : mood.why === "plan" ? T(TXT.jealous).replace("{d}", dateOf(mood.day!)).replace("{v}", money(mood.v!))
-            : T(mood.mood === "sad" ? TXT.sad : TXT.happy).replace("{d}", dateOf(mood.day!)).replace("{v}", money(mood.v!, true)));
+  const face = mood.mood;
 
   // one line per piece of advice: icon, title, the money, evidence as three dots; a tap opens the rest under it
   const card = (a: Advice) => {
@@ -408,19 +390,12 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   );
 
   return (
-    <div ref={root} className="mx-auto max-w-6xl space-y-6 pb-24 pt-2 sm:space-y-8 sm:p-4 sm:pb-24 md:p-6 md:pb-24">
+    <div ref={root} className="mx-auto max-w-[1440px] space-y-6 pb-24 pt-2 sm:space-y-8 sm:p-4 sm:pb-24 md:p-6 md:pb-24">
       <FxWarning codes={fx.missing} lang={lang} />
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-          <button type="button" onClick={() => setPeek(MOODS[(MOODS.indexOf(face) + 1) % MOODS.length])} title={T(TXT.tap)} aria-label={T(TXT.tap)}
-            className={`tone-${MOOD_TONE[face]} adv-mood grid h-[88px] w-[80px] shrink-0 place-items-center rounded-2xl`}>
-            <Mascot mood={face} className="h-[78px] w-[67px]" />
-          </button>
-          <div className="min-w-0">
-            <h1 className="font-heading text-2xl font-bold text-text">{T(TXT.title)}</h1>
-            <p className="text-sm text-muted">{T(TXT.sub)}</p>
-            <p aria-live="polite" className={`tone-${MOOD_TONE[face]} tone-chip mt-2 inline-block rounded-2xl px-3 py-1 text-xs font-semibold leading-relaxed`}>{tint(moodText)}</p>
-          </div>
+        <div className="min-w-0">
+          <h1 className="font-heading text-2xl font-bold text-text">{T(TXT.title)}</h1>
+          <p className="text-sm text-muted">{T(TXT.sub)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" onClick={() => { setPersona(null); setChat(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 py-2 text-sm font-semibold text-black hover:brightness-110"><MessagesSquare size={15} />{T(TXT.askBtn)}</button>
@@ -454,18 +429,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)}
             onAsk={(m) => { setPersona(m); setChat(true); }} askTitle={(m) => T(TXT.askThis).replace("{n}", T(PERSONA[m].name))} askHint={T(TXT.askCandle)} card={candleCard} onAskQ={askCandleQ} />
 
-          {/* ask anything, right under the plan: a line to type in and three questions ready */}
-          <form className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); const q = draftQ.trim(); if (!q) return; setPersona(null); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); setDraftQ(""); }}>
-            <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-[var(--bg)] px-3 py-2 focus-within:border-[#d4a017]">
-              <MessagesSquare size={16} className="shrink-0 text-[#d4a017]" />
-              <input dir="auto" value={draftQ} onChange={(e) => setDraftQ(e.target.value)} placeholder={T(TXT.askBar)} aria-label={T(TXT.askBar)} maxLength={1000} className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted" />
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {STARTERS.slice(0, 3).map(({ q }) => (
-                <button key={q[0]} type="button" onClick={() => { setPersona(null); setRequest((r) => ({ q: T(q), n: (r?.n ?? 0) + 1 })); setChat(true); }} className="rounded-full border border-border px-3 py-1.5 text-xs text-text hover:border-[#d4a017] hover:text-[#d4a017]">{T(q)}</button>
-              ))}
-            </div>
-          </form>
 
           {/* the advice in tabs: one list at a time, one line per piece */}
           {(() => {
@@ -518,7 +481,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           </div>
         </div>
       )}
-      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} />
+      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} fab={false} />
     </div>
   );
 }

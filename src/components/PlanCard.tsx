@@ -2,7 +2,7 @@
 // result against the plan's, the rules as numbered steps, both equity curves drawn in, and the four candles talking
 // your numbers over until the happy one finds the answer. Dark and gold in every theme (styles: index.css, .pc-*).
 import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
-import { CircleCheck, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
+import { CircleCheck, Info, ListChecks, Sparkles, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import { fmtMoney, ltrNumbers } from "../lib/money";
 import type { Lang } from "../types";
@@ -26,6 +26,8 @@ const TXT = {
   jealousBy: X("The plan does {d} better…", "الخطة أفضل منك بـ{d}…", "Le plan fait {d} de mieux…"),
   keepUp: X("Keep it up!", "واصل هكذا!", "Continuez comme ça !"),
   testUp: X("Honest check: rules picked on your first {f} trades added {g} to the next {n}, which they never saw.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة أضافت {g} على الـ{n} صفقة التالية التي لم ترها.", "Test honnête : des règles choisies sur vos {f} premiers trades ont ajouté {g} aux {n} suivants, qu'elles n'avaient jamais vus."),
+  testShortUp: X("On new trades the rules still helped: {g}", "على صفقات جديدة القواعد مازالت تفيد: {g}", "Sur de nouveaux trades, les règles aident encore : {g}"),
+  testShortDown: X("On new trades expect less: {g} in the honest check", "على صفقات جديدة توقّع أقل: {g} في الاختبار الصادق", "Sur de nouveaux trades, attendez moins : {g} au test honnête"),
   testDown: X("Honest check: rules picked on your first {f} trades changed the next {n} by {g}: on new trades, expect less than the figure above.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة غيّرت الـ{n} صفقة التالية بـ{g}: على الصفقات الجديدة توقّع أقل من الرقم أعلاه.", "Test honnête : des règles choisies sur vos {f} premiers trades ont changé les {n} suivants de {g} : sur de nouveaux trades, attendez moins que le chiffre ci-dessus."),
 };
 const dly = (ms: number) => ({ "--d": `${ms}ms`, animationDelay: `${ms}ms` }) as CSSProperties;
@@ -107,83 +109,97 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
   return (
     <section id="adv-plan" aria-label={T(TXT.yourPlan)} className="pc adv-pop relative scroll-mt-28 overflow-hidden rounded-[24px] p-4 sm:p-5 lg:p-6">
       <div aria-hidden="true" className="pc-grid pointer-events-none absolute inset-0" />
-      <div className="relative grid gap-7 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-8">
-        <div className="min-w-0">
-          <div className="flex flex-wrap gap-2">
-            <span className="pc-chip-gold inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"><Sparkles size={13} />{T(TXT.yourPlan)}</span>
-            <span className="pc-chip-gray inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"><ListChecks size={13} />{ltrNumbers(T(TXT.analysed).replace("{n}", String(trades)))}</span>
-          </div>
-          {impact != null ? (
-            <>
-              <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1"><bdi dir="ltr" className="pc-big inline-block font-heading text-4xl font-bold leading-none tnum sm:text-5xl">{money(Math.round(shown), true)}</bdi>
-                {share && <bdi dir="ltr" title={shareTip} className="pc-chip-gold mb-1 rounded-full px-2.5 py-0.5 text-sm font-bold tnum">{share}</bdi>}</div>
-              <p className="pc-cap mt-2 max-w-md text-sm leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
-              {test && (
-                <p className={`mt-2.5 inline-flex max-w-md items-start gap-1.5 rounded-xl border px-3 py-2 text-xs leading-relaxed ${test.gain > 0 ? "border-[#34d399]/35 bg-[#34d399]/10 text-[#6ee7b7]" : "border-[#fb7185]/35 bg-[#fb7185]/10 text-[#fda4af]"}`}>
-                  <CircleCheck size={14} className="mt-0.5 shrink-0" />
-                  {ltrNumbers(T(test.gain > 0 ? TXT.testUp : TXT.testDown).replace("{f}", String(test.found)).replace("{n}", String(test.tested)).replace("{g}", money(test.gain, true)))}
-                </p>
-              )}
-              <div className="mt-3 flex items-center gap-2 sm:gap-2.5">
-                <div className="pc-now flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
-                  <span className="pc-muted text-[11.5px]">{T(TXT.actual)}</span>
-                  <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#c7c9d1" }}>{money(actual, true)}</bdi>
-                </div>
-                <span aria-hidden="true" className="pc-chev flex text-lg font-bold rtl:-scale-x-100" style={{ color: "#f5b83d" }}><span>›</span><span>›</span><span>›</span></span>
-                <div className="pc-plan flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
-                  <span className="pc-muted text-[11.5px]">{T(TXT.withPlan)}</span>
-                  <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#ffd36b" }}>{money(withPlan, true)}</bdi>
-                </div>
+      <div className="relative flex flex-col gap-5">
+        {/* 1. the figure, and your result against the plan's */}
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap gap-2">
+              <span className="pc-chip-gold inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"><Sparkles size={13} />{T(TXT.yourPlan)}</span>
+              <span className="pc-chip-gray inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"><ListChecks size={13} />{ltrNumbers(T(TXT.analysed).replace("{n}", String(trades)))}</span>
+            </div>
+            {impact != null ? (
+              <>
+                <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1"><bdi dir="ltr" className="pc-big inline-block font-heading text-4xl font-bold leading-none tnum sm:text-5xl">{money(Math.round(shown), true)}</bdi>
+                  {share && <bdi dir="ltr" title={shareTip} className="pc-chip-gold mb-1 rounded-full px-2.5 py-0.5 text-sm font-bold tnum">{share}</bdi>}</div>
+                <p className="pc-cap mt-2 max-w-xl text-sm leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
+                {test && (
+                  <p className="pc-muted mt-1.5 inline-flex cursor-help items-center gap-1.5 text-xs" title={ltrNumbers(T(test.gain > 0 ? TXT.testUp : TXT.testDown).replace("{f}", String(test.found)).replace("{n}", String(test.tested)).replace("{g}", money(test.gain, true)))}>
+                    <Info size={13} className="shrink-0" />
+                    {ltrNumbers(T(test.gain > 0 ? TXT.testShortUp : TXT.testShortDown).replace("{g}", money(test.gain, true)))}
+                  </p>
+                )}
+              </>
+            ) : (
+              <div className="mt-4 flex items-center gap-3">
+                <span className="grid h-12 w-12 place-items-center rounded-2xl" style={{ color: "#f5b83d", background: "rgba(245, 184, 61, .14)" }}><CircleCheck size={22} /></span>
+                <p className="font-heading text-lg font-semibold">{T(TXT.clean)}</p>
               </div>
-              <ol className="mt-3 flex flex-wrap gap-2.5">
-                {steps.map((s, i) => {
-                  const Icon = s.icon;
-                  return (
-                    <li key={s.key} className="pc-step adv-pop flex items-center gap-2.5 rounded-2xl py-2 pe-3.5 ps-2 text-sm font-semibold" style={dly(250 + i * 90)}>
-                      <span className="pc-num grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold">{i + 1}</span>
-                      <span className="pc-ico grid h-6 w-6 shrink-0 place-items-center rounded-lg"><Icon size={14} /></span>
-                      {s.title}
-                    </li>
-                  );
-                })}
-              </ol>
-              <button type="button" onClick={onTry} className="pc-cta mt-4 inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"><Sparkles size={16} />{T(TXT.tryPlan)}</button>
-            </>
-          ) : (
-            <div className="mt-6 flex items-center gap-3">
-              <span className="grid h-12 w-12 place-items-center rounded-2xl" style={{ color: "#34d399", background: "rgba(52, 211, 153, .14)" }}><CircleCheck size={22} /></span>
-              <p className="font-heading text-lg font-semibold">{T(TXT.clean)}</p>
+            )}
+          </div>
+          {impact != null && (
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <div className="pc-now flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
+                <span className="pc-muted text-[11.5px]">{T(TXT.actual)}</span>
+                <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#c7c9d1" }}>{money(actual, true)}</bdi>
+              </div>
+              <span aria-hidden="true" className="pc-chev flex text-lg font-bold rtl:-scale-x-100" style={{ color: "#f5b83d" }}><span>›</span><span>›</span><span>›</span></span>
+              <div className="pc-plan flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
+                <span className="pc-muted text-[11.5px]">{T(TXT.withPlan)}</span>
+                <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#ffd36b" }}>{money(withPlan, true)}</bdi>
+              </div>
             </div>
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="pc-board relative h-[170px] rounded-2xl px-3.5 pb-2.5 pt-3 sm:h-[150px]">
-            <div className="pc-muted flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-semibold">
-              <span>{T(c.b ? TXT.board : TXT.boardSolo)}</span>
-              <span className="flex gap-3.5">
-                <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-4 rounded" style={{ background: c.b ? "#8a8f9c" : "#f5b83d" }} />{T(TXT.actual)}</span>
-                {c.b && <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-4 rounded" style={{ background: "#f5b83d" }} />{T(TXT.withPlan)}</span>}
-              </span>
-            </div>
-            <div dir="ltr" className="absolute inset-x-3.5 bottom-2.5 top-14 sm:top-10">
-              <svg viewBox="0 0 600 150" preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden="true">
-                <defs>
-                  <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f5b83d" stopOpacity=".42" /><stop offset="1" stopColor="#f5b83d" stopOpacity=".04" /></linearGradient>
-                  <filter id={`${id}g`} x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3.2" /></filter>
-                </defs>
-                <path d={`M0 ${c.zero.toFixed(1)} H600`} stroke="rgba(255,255,255,.14)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
-                {c.gap && <path className="pc-gap" d={c.gap} fill={`url(#${id}f)`} />}
-                <path className="pc-draw" pathLength={1} d={c.a} fill="none" stroke={c.b ? "#8a8f9c" : "#ffd36b"} strokeWidth={2.2} vectorEffect="non-scaling-stroke" />
-                {c.b && <path className="pc-draw" pathLength={1} d={c.b} fill="none" stroke="#f5b83d" strokeWidth={6} opacity={0.45} filter={`url(#${id}g)`} />}
-                {c.b && <path className="pc-draw" pathLength={1} d={c.b} fill="none" stroke="#ffd36b" strokeWidth={2.6} vectorEffect="non-scaling-stroke" />}
-              </svg>
-              <span className="pc-endl absolute end-0 rounded px-1 text-[12px] font-bold tnum" style={{ top: `${(ya / 150) * 100}%`, transform: at(ya), color: c.b ? "#a7abb6" : "#ffd36b", background: "rgba(10, 9, 7, .72)" }}>{money(actual, true)}</span>
-              {yb != null && <span className="pc-endl absolute end-0 rounded px-1 text-[12px] font-bold tnum" style={{ top: `${(yb / 150) * 100}%`, transform: at(yb), color: "#ffd36b", background: "rgba(10, 9, 7, .72)" }}>{money(withPlan, true)}</span>}
-            </div>
+        {/* 2. both curves, the card's full width */}
+        <div className="pc-board relative h-[180px] rounded-2xl px-3.5 pb-2.5 pt-3 sm:h-[200px]">
+          <div className="pc-muted flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-semibold">
+            <span>{T(c.b ? TXT.board : TXT.boardSolo)}</span>
+            <span className="flex gap-3.5">
+              <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-4 rounded" style={{ background: c.b ? "#8a8f9c" : "#f5b83d" }} />{T(TXT.actual)}</span>
+              {c.b && <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-4 rounded" style={{ background: "#f5b83d" }} />{T(TXT.withPlan)}</span>}
+            </span>
           </div>
-          <div className="relative grid h-[150px] grid-cols-4 items-end px-1 sm:h-[160px]">
-            {askHint && onAsk && <span className="pc-muted absolute -top-1 inset-x-0 text-center text-[11px] font-semibold">{askHint}</span>}
+          <div dir="ltr" className="absolute inset-x-3.5 bottom-2.5 top-14 sm:top-10">
+            <svg viewBox="0 0 600 150" preserveAspectRatio="none" className="h-full w-full overflow-visible" aria-hidden="true">
+              <defs>
+                <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f5b83d" stopOpacity=".42" /><stop offset="1" stopColor="#f5b83d" stopOpacity=".04" /></linearGradient>
+                <filter id={`${id}g`} x="-10%" y="-40%" width="120%" height="180%"><feGaussianBlur stdDeviation="3.2" /></filter>
+              </defs>
+              <path d={`M0 ${c.zero.toFixed(1)} H600`} stroke="rgba(255,255,255,.14)" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" />
+              {c.gap && <path className="pc-gap" d={c.gap} fill={`url(#${id}f)`} />}
+              <path className="pc-draw" pathLength={1} d={c.a} fill="none" stroke={c.b ? "#8a8f9c" : "#ffd36b"} strokeWidth={2.2} vectorEffect="non-scaling-stroke" />
+              {c.b && <path className="pc-draw" pathLength={1} d={c.b} fill="none" stroke="#f5b83d" strokeWidth={6} opacity={0.45} filter={`url(#${id}g)`} />}
+              {c.b && <path className="pc-draw" pathLength={1} d={c.b} fill="none" stroke="#ffd36b" strokeWidth={2.6} vectorEffect="non-scaling-stroke" />}
+            </svg>
+            <span className="pc-endl absolute end-0 rounded px-1 text-[12px] font-bold tnum" style={{ top: `${(ya / 150) * 100}%`, transform: at(ya), color: c.b ? "#a7abb6" : "#ffd36b", background: "rgba(10, 9, 7, .72)" }}>{money(actual, true)}</span>
+            {yb != null && <span className="pc-endl absolute end-0 rounded px-1 text-[12px] font-bold tnum" style={{ top: `${(yb / 150) * 100}%`, transform: at(yb), color: "#ffd36b", background: "rgba(10, 9, 7, .72)" }}>{money(withPlan, true)}</span>}
+          </div>
+        </div>
+
+        {/* 3. the rules and the button, and the four candles to ask */}
+        <div className="grid items-end gap-5 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            {impact != null && (
+              <>
+                <ol className="flex flex-wrap gap-2.5">
+                  {steps.map((s, i) => {
+                    const Icon = s.icon;
+                    return (
+                      <li key={s.key} className="pc-step adv-pop flex items-center gap-2.5 rounded-2xl py-2 pe-3.5 ps-2 text-sm font-semibold" style={dly(250 + i * 90)}>
+                        <span className="pc-num grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-extrabold">{i + 1}</span>
+                        <span className="pc-ico grid h-6 w-6 shrink-0 place-items-center rounded-lg"><Icon size={14} /></span>
+                        {s.title}
+                      </li>
+                    );
+                  })}
+                </ol>
+                <button type="button" onClick={onTry} className="pc-cta mt-4 inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"><Sparkles size={16} />{T(TXT.tryPlan)}</button>
+              </>
+            )}
+          </div>
+          <div className="relative grid grid-cols-4 items-end gap-1 pt-14 sm:w-[25rem]">
+            {askHint && onAsk && <span className="pc-muted absolute top-0 inset-x-0 text-center text-[11px] font-semibold">{askHint}</span>}
             {crew.map((m, i) => (
               <div key={m.mood} className={`pc-s${i + 1} flex justify-center`}>
                 <div className={`relative ${card ? "pc-hov" : ""}`}>
@@ -192,7 +208,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
                   {card && onAskQ && (() => { const c = card(m.mood); return (
                     <div className={`pc-card ${i === 0 ? "start-0" : i === 3 ? "end-0" : "pc-card-mid"}`} style={{ "--tone": m.tone } as CSSProperties}>
                       <div className="pc-card-in">
-                        <p className="text-[13px] font-bold" style={{ color: m.tone }}>{c.name}</p>
+                        <p className="text-[13px] font-bold text-[#d4a017]">{c.name}</p>
                         <p dir="auto" className="mt-1 text-[12px] leading-snug text-[#e8e2d2]">{c.why}</p>
                         <div className="mt-2 flex flex-col gap-1">
                           {c.qs.map((q) => <button key={q} type="button" dir="auto" onClick={() => onAskQ(m.mood, q)} className="pc-card-q rounded-lg px-2 py-1 text-start text-[12px]">{q}</button>)}
@@ -201,9 +217,9 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
                     </div>); })()}
                   {onAsk ? (
                     <button type="button" data-m={m.mood} onClick={() => onAsk(m.mood)} title={card ? undefined : askTitle?.(m.mood)} aria-label={askTitle?.(m.mood)} className="pc-ask block rounded-2xl transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
-                      <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />
+                      <Mascot mood={m.mood} bare className="h-[66px] w-[56px] sm:h-[78px] sm:w-[66px]" />
                     </button>
-                  ) : <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />}
+                  ) : <Mascot mood={m.mood} bare className="h-[66px] w-[56px] sm:h-[78px] sm:w-[66px]" />}
                 </div>
               </div>
             ))}
