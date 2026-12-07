@@ -91,6 +91,16 @@ const TXT = {
   askBar: X("Ask anything about your trading…", "اسأل أي سؤال عن تداولك…", "Posez une question sur votre trading…"),
   askCandle: X("Tap a candle to ask it", "اضغط على شمعة لتسألها", "Touchez une bougie pour lui parler"),
   askThis: X("Ask {n}", "اسأل {n}", "Demander à {n}"),
+  whyAngry: X("I'm angry: {t}", "أنا غاضب: {t}", "Je suis en colère : {t}"),
+  whyAngry0: X("I'm calm: no rule to fix here.", "أنا هادئ: لا قاعدة لإصلاحها هنا.", "Je suis calme : aucune règle à corriger ici."),
+  whySad: X("I'm sad: {n} losing trades cost you {m}.", "أنا حزين: {n} صفقة خاسرة كلّفتك {m}.", "Je suis triste : {n} trades perdants vous ont coûté {m}."),
+  whySad0: X("I'm fine: no losing trade here.", "أنا بخير: لا صفقة خاسرة هنا.", "Ça va : aucun trade perdant ici."),
+  whyJealous: X("I'm jealous: the plan would have added {m}.", "أنا أغار: الخطّة كانت ستضيف {m}.", "Je suis jaloux : le plan aurait ajouté {m}."),
+  whyJealous0: X("I'm watching: no plan beats you yet.", "أنا أراقب: لا خطّة تتفوّق عليك بعد.", "Je surveille : aucun plan ne vous bat encore."),
+  whyHappy: X("I'm happy: {t}", "أنا فرحان: {t}", "Je suis content : {t}"),
+  whyHappy0: X("I'm happy you keep a journal. Keep going!", "أنا فرحان لأنك تكتب سجلّك. واصل!", "Je suis content que vous teniez un journal. Continuez !"),
+  qWhy: { angry: X("Why are you angry?", "لماذا أنت غاضب؟", "Pourquoi es-tu en colère ?"), sad: X("Why are you sad?", "لماذا أنت حزين؟", "Pourquoi es-tu triste ?"),
+    jealous: X("Why are you jealous?", "لماذا تغار؟", "Pourquoi es-tu jaloux ?"), happy: X("Why are you happy?", "لماذا أنت فرحان؟", "Pourquoi es-tu content ?") } as Record<Mood, L>,
   showWeak: X("Show weak ({n})", "أظهر الضعيفة ({n})", "Voir les faibles ({n})"),
   hideWeak: X("Hide weak", "أخفِ الضعيفة", "Masquer les faibles"),
   onlyWeak: X("Only weak evidence here: tap “Show weak” to see it.", "هنا أدلة ضعيفة فقط: اضغط «أظهر الضعيفة» لرؤيتها.", "Seulement des preuves faibles ici : touchez « Voir les faibles »."),
@@ -286,6 +296,19 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const planned = res.plan ? byKind("fix").filter((a) => res.plan!.ids.includes(a.id)) : [];
   const planRules = useMemo<CheckRule[]>(() => (res.plan ? res.advice.filter((a) => a.kind === "fix" && a.rules && res.plan!.ids.includes(a.id)).map((a) => ({ id: a.id, rules: a.rules as Partial<Rules>, data: a.data, topic: a.topic })) : []), [res]);
 
+  // what each candle says when hovered: why it feels that way, from your numbers, and three questions to ask it
+  const lossSum = inputs.reduce((n, x) => n + Math.min(0, x.trade.pnl as number), 0);
+  const top = (xs: Advice[]) => xs.reduce<Advice | null>((b, a) => (b == null || (a.impact ?? 0) > (b.impact ?? 0) ? a : b), null);
+  const topFix = top(byKind("fix")), topWin = top(byKind("strength"));
+  const why: Record<Mood, string> = {
+    angry: topFix ? T(TXT.whyAngry).replace("{t}", plain(text(topFix, 0))) : T(TXT.whyAngry0),
+    sad: losing ? T(TXT.whySad).replace("{n}", String(losing)).replace("{m}", money(lossSum, true)) : T(TXT.whySad0),
+    jealous: res.plan ? T(TXT.whyJealous).replace("{m}", money(res.plan.impact, true)) : T(TXT.whyJealous0),
+    happy: topWin ? T(TXT.whyHappy).replace("{t}", plain(text(topWin, 0))) : T(TXT.whyHappy0),
+  };
+  const candleCard = (m: Mood) => ({ name: T(PERSONA[m].name), why: tint(RLM + ltrNumbers(plain(why[m]))), qs: [T(TXT.qWhy[m]), ...PERSONA[m].ask.slice(0, 2).map(T)] });
+  const askCandleQ = (m: Mood, q: string) => { setPersona(m); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); };
+
   const face = peek ?? mood.mood;
   const moodText = peek ? T(PREVIEW[peek]) : ltrNumbers(
     mood.why === "none" ? T(TXT.hello)
@@ -429,7 +452,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         <>
           <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
             steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)}
-            onAsk={(m) => { setPersona(m); setChat(true); }} askTitle={(m) => T(TXT.askThis).replace("{n}", T(PERSONA[m].name))} askHint={T(TXT.askCandle)} />
+            onAsk={(m) => { setPersona(m); setChat(true); }} askTitle={(m) => T(TXT.askThis).replace("{n}", T(PERSONA[m].name))} askHint={T(TXT.askCandle)} card={candleCard} onAskQ={askCandleQ} />
 
           {/* ask anything, right under the plan: a line to type in and three questions ready */}
           <form className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); const q = draftQ.trim(); if (!q) return; setPersona(null); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); setDraftQ(""); }}>

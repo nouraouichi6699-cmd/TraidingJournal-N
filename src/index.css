@@ -956,6 +956,27 @@ h6 {
   4%, 28% { opacity: 1; transform: translate(-50%, 0) scale(1); }
   33%, 100% { opacity: 0; transform: translate(-50%, -6px) scale(.95); }
 }
+/* hovering a candle: a card with why it feels that way and questions to ask it (mouse only; a tap opens the chat) */
+.pc-card { display: none; }
+@media (hover: hover) {
+  .pc-card { display: block; position: absolute; bottom: 100%; z-index: 5; width: 232px; padding-bottom: 10px; opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity .18s ease, transform .18s ease, visibility 0s linear .18s; }
+  .pc-card-mid { left: 50%; margin-left: -116px; }
+  .pc-hov:hover .pc-card, .pc-hov:focus-within .pc-card { opacity: 1; visibility: visible; transform: none; transition-delay: .3s, .3s, .3s; }
+  .pc-hov:hover .pc-bub, .pc-hov:hover .pc-bulb, .pc-hov:focus-within .pc-bub { visibility: hidden; }
+}
+.pc-card-in { padding: 10px 12px; border: 1.5px solid var(--tone); border-radius: 14px; background: #15130f; box-shadow: 0 14px 30px -10px rgba(0, 0, 0, .8); }
+.pc-card-q { border: 1px solid rgba(212, 160, 23, .35); color: #f1e6c8; background: rgba(212, 160, 23, .06); }
+.pc-card-q:hover, .pc-card-q:focus-visible { border-color: #d4a017; color: #d4a017; outline: none; }
+/* and the candle acts its mood */
+.pc-ask[data-m="angry"]:hover > * { animation: pc-shake .5s ease-in-out 2; }
+.pc-ask[data-m="sad"]:hover > * { animation: pc-droop 1.4s ease-in-out infinite; }
+.pc-ask[data-m="jealous"]:hover > * { animation: pc-tilt 1.2s ease-in-out infinite; }
+.pc-ask[data-m="happy"]:hover > * { animation: pc-hop .6s ease-in-out infinite; }
+@keyframes pc-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-3px) rotate(-3deg); } 40%, 80% { transform: translateX(3px) rotate(3deg); } }
+@keyframes pc-droop { 0%, 100% { transform: none; } 50% { transform: translateY(4px) scaleY(.95); } }
+@keyframes pc-tilt { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-6deg); } 70% { transform: rotate(6deg); } }
+@keyframes pc-hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@media (prefers-reduced-motion: reduce) { .pc-ask:hover > * { animation: none !important; } .pc-card { transition: none !important; } }
 .pc-bulb { position: absolute; bottom: calc(100% + 44px); left: 50%; margin-left: -15px; opacity: 0; filter: drop-shadow(0 0 12px rgba(255, 214, 90, .9)); animation: pc-bulb 8s ease-in-out 5.8s infinite; }
 @keyframes pc-bulb { 0% { opacity: 0; transform: translateY(10px) scale(.4); } 5% { opacity: 1; transform: translateY(0) scale(1.15); } 8%, 30% { opacity: 1; transform: none; } 36%, 100% { opacity: 0; } }
 @media (max-width: 639px) {
