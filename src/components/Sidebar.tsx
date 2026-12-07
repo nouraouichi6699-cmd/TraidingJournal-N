@@ -4,7 +4,7 @@ import { LayoutDashboard, PenLine, SquarePlus, LineChart, ClipboardList, ArrowUp
 import type { LucideIcon } from "lucide-react";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
-import { ScalesIcon, MathFunctionIcon } from "./Mascot";
+import { CandleIcon, MathFunctionIcon } from "./Mascot";
 import type { Key } from "../i18n";
 import type { Lang } from "../types";
 
@@ -29,7 +29,7 @@ const groups = [
   },
   {
     id: "g3", label: { en: "Growth", ar: "التطور", fr: "Progression" }, items: [
-      { id: "advisor", icon: ScalesIcon }, { id: "challenges", icon: Flag }, { id: "strategies", icon: Target }, { id: "achievements", icon: Trophy }, { id: "gloria", icon: Gamepad2 },
+      { id: "advisor", icon: CandleIcon }, { id: "challenges", icon: Flag }, { id: "strategies", icon: Target }, { id: "achievements", icon: Trophy }, { id: "gloria", icon: Gamepad2 },
     ]
   },
 ] as const;

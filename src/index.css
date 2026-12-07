@@ -862,10 +862,12 @@ h6 {
 @keyframes cs-glow { 0%, 100% { opacity: .65; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cs * { animation: none !important; } }
 
-/* The Advisor's menu icon (ScalesIcon): the scales' beam rocks gently, weighing your trades, and settles level */
-.si-beam { transform-origin: 12px 6.5px; animation: si-weigh 4.8s ease-in-out infinite; }
-@keyframes si-weigh { 0%, 100% { transform: rotate(0); } 18% { transform: rotate(-9deg); } 36% { transform: rotate(6deg); } 52% { transform: rotate(-3deg); } 64%, 92% { transform: rotate(0); } }
-@media (prefers-reduced-motion: reduce) { .si-beam { animation: none; } }
+/* The Advisor's menu icon (CandleIcon): the candle fills up like a rising price, then scatters gold */
+.ci-fill { transform-box: fill-box; transform-origin: bottom; animation: ci-fill 3.2s cubic-bezier(.45, 0, .2, 1) infinite; }
+@keyframes ci-fill { 0% { transform: scaleY(.06); opacity: .8; } 46% { transform: scaleY(1); opacity: .9; } 52% { opacity: 1; } 88% { transform: scaleY(1); opacity: .9; } 100% { transform: scaleY(.06); opacity: .8; } }
+.ci-burst circle { opacity: 0; transform-box: fill-box; transform-origin: center; animation: ci-burst 3.2s ease-out infinite; }
+@keyframes ci-burst { 0%, 46% { opacity: 0; transform: translate(0, 0) scale(.6); } 52% { opacity: 1; transform: translate(0, 0) scale(1.25); } 84%, 100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(.45); } }
+@media (prefers-reduced-motion: reduce) { .ci-fill { animation: none; } .ci-burst { display: none; } }
 
 /* The Advisor's plan card (PlanCard.tsx): dark and gold in every theme, the page's centre of attention */
 .pc {

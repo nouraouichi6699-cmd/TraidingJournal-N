@@ -1,6 +1,6 @@
 // The advisor's mascot: a trading candlestick with a face (body = the candle, top wick = a tuft, bottom wick = its leg),
 // always moving. Four moods; the drawing is here, the motion in index.css (.cs-*).
-import { useId, forwardRef } from "react";
+import { useId, forwardRef, type CSSProperties } from "react";
 
 export type Mood = "happy" | "sad" | "angry" | "jealous";
 export const MOODS: Mood[] = ["happy", "sad", "angry", "jealous"];
@@ -123,17 +123,18 @@ export default function Mascot({ mood, className = "", bare = false }: { mood: M
   return <span aria-hidden="true" className={`cs-wrap ${className}`} dangerouslySetInnerHTML={{ __html: svg(mood, g, bare) }} />;
 }
 
-/** The Advisor's icon: Mizan's scales (the logo) in lines, the beam rocking gently as if weighing your trades; drawn in
- *  currentColor, so it follows the menu's colours (motion in index.css, .si-*). Same props as the menu's other icons. */
-export function ScalesIcon({ size = 24, strokeWidth = 2, className = "" }: { size?: number; strokeWidth?: number; className?: string }) {
+// where each spark of gold flies when the candle is full
+const SPARKS: [number, number][] = [[-7, -2], [-5, -6], [0, -8], [5, -6], [7, -2], [-3, -9], [3, -9]];
+/** The Advisor's icon: a candle that fills up like a rising price, then scatters gold; drawn in currentColor, so it
+ *  follows the menu's colours (motion in index.css, .ci-*). Same props as the menu's other icons. */
+export function CandleIcon({ size = 24, strokeWidth = 2, className = "" }: { size?: number; strokeWidth?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={`si ${className}`} aria-hidden="true" style={{ overflow: "visible" }}>
-      <path d="M12 5v15M8 20h8" />
-      <circle cx="12" cy="3.6" r="1.1" />
-      <g className="si-beam">
-        <path d="M4 6.5h16" />
-        <path d="M4 6.5 2 12.5M4 6.5l2 6M2 12.5h4a2 2 0 0 1-4 0Z" />
-        <path d="M20 6.5l-2 6M20 6.5l2 6M18 12.5h4a2 2 0 0 1-4 0Z" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={`ci ${className}`} aria-hidden="true" style={{ overflow: "visible" }}>
+      <path d="M12 2.6V6.5M12 19.5V22" />
+      <rect x="8" y="6.5" width="8" height="13" rx="1.6" />
+      <rect className="ci-fill" x="8" y="6.5" width="8" height="13" rx="1.6" fill="currentColor" stroke="none" />
+      <g className="ci-burst" fill="currentColor" stroke="none">
+        {SPARKS.map(([dx, dy], i) => <circle key={i} cx="12" cy="4" r="1.15" style={{ "--dx": `${dx}px`, "--dy": `${dy}px`, animationDelay: `${(i % 3) * 40}ms` } as CSSProperties} />)}
       </g>
     </svg>
   );
