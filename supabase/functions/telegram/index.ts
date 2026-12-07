@@ -64,7 +64,7 @@ type Sync = { brokerNow?: string; last?: string };
 type Btn = { text: string; url?: string; callback_data?: string };
 type BotStrat = { id: string; name: string; rules: string[] }; // a strategy of the trader and its entry rules (from the app)
 type RuleState = { s: string; b: number[]; at: string; done?: boolean }; // the strategy of a trade, the rules broken (indexes)
-type Hist = { symbol: string; side: string; pnl: number | null; entry_time: string | null };
+type Hist = { symbol: string; side: string; pnl: number | null; entry_time: string | null; exit_time?: string | null };
 type Danger = { kind: "symHour" | "sideSym" | "sym" | "hour" | "day"; n: number; lost: number; net: number };
 type Cal = { id: string; time: string; currency: string; title: string; forecast: string; previous: string };
 type Level = { v: number; unit: "money" | "R" };
@@ -131,6 +131,7 @@ const TXT: Record<string, Record<Lang, string>> = {
   dsideSym: { en: "⚠️ Danger zone: your {d} trades on {s} lost {l} of {n} ({p}).", ar: "⚠️ منطقة خطر: صفقات {d} عندك على {s} خسرت {l} من {n} ({p}).", fr: "⚠️ Zone de danger : vos trades {d} sur {s} ont perdu {l} sur {n} ({p})." },
   dsym: { en: "⚠️ Danger zone: your trades on {s} lost {l} of {n} ({p}).", ar: "⚠️ منطقة خطر: صفقاتك على {s} خسرت {l} من {n} ({p}).", fr: "⚠️ Zone de danger : vos trades sur {s} ont perdu {l} sur {n} ({p})." },
   dhour: { en: "⚠️ Danger zone: your trades opened between {h1} and {h2} lost {l} of {n} ({p}).", ar: "⚠️ منطقة خطر: صفقاتك المفتوحة بين {h1} و{h2} خسرت {l} من {n} ({p}).", fr: "⚠️ Zone de danger : vos trades ouverts entre {h1} et {h2} ont perdu {l} sur {n} ({p})." },
+  revenge: { en: "🔥 Revenge risk: you opened this {m} min after a loss of {l}. Breathe: is it in your plan?", ar: "🔥 خطر صفقة انتقام: فتحتها بعد {m} دقيقة من خسارة {l}. تنفّس: هل هي في خطتك؟", fr: "🔥 Risque de revanche : ouvert {m} min après une perte de {l}. Respirez : est-ce dans votre plan ?" },
   dday: { en: "⚠️ Danger zone: your trades on {w} lost {l} of {n} ({p}).", ar: "⚠️ منطقة خطر: صفقاتك يوم {w} خسرت {l} من {n} ({p}).", fr: "⚠️ Zone de danger : vos trades du {w} ont perdu {l} sur {n} ({p})." },
   planLine: { en: "📋 In your plan: {i} · outside it: {o}", ar: "📋 ضمن خطتك: {i} · خارجها: {o}", fr: "📋 Dans votre plan : {i} · hors plan : {o}" },
   pInvite: { en: "🤝 {n} invites you to be their trading accountability partner. You will get a short message when they break one of their rules: a trade without a stop loss, trading on after 3 losses in a row, or a new trade after their daily loss limit. Never amounts or account details.", ar: "🤝 {n} يدعوك لتكون شريك الالتزام في تداوله. ستصلك رسالة قصيرة إذا كسر إحدى قواعده: صفقة بلا وقف خسارة، أو مواصلة التداول بعد ثلاث خسائر متتالية، أو صفقة جديدة بعد بلوغ حد خسارته اليومي. دون أي مبالغ أو تفاصيل حساب.", fr: "🤝 {n} vous invite à être son partenaire de discipline. Vous recevrez un court message quand il enfreint une de ses règles : un trade sans stop loss, continuer après 3 pertes d'affilée, ou un nouveau trade après sa limite de perte du jour. Jamais de montants ni de détails de compte." },
@@ -331,6 +332,15 @@ export function dangerOf(x: { symbol: string; side: string; entry_time: string }
     if (!best || lost / n > best.lost / best.n + 1e-9) best = { kind, n, lost, net };
   }
   return best;
+}
+/** A trade opened 30 minutes or less after the last closed trade, when that one lost: the minutes and the loss. */
+export function revengeOf(x: { entry_time: string }, hist: Hist[]): { mins: number; loss: number } | null {
+  const at = naive(x.entry_time);
+  let last: Hist | null = null;
+  for (const t of hist) if (t.exit_time && t.pnl != null && naive(t.exit_time) <= at && (!last || naive(t.exit_time) > naive(last.exit_time as string))) last = t;
+  if (!last || Number(last.pnl) >= 0) return null;
+  const mins = Math.round((at - naive(last.exit_time as string)) / 60e3);
+  return mins <= 30 ? { mins, loss: Number(last.pnl) } : null;
 }
 const WEEKDAY: Record<Lang, string[]> = {
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
@@ -1207,7 +1217,7 @@ Deno.serve(async (req) => {
       if ((prefs.entry || prefs.danger || mine.length || owns.length) && opened.length) {
         const fresh = opened.filter((x) => typeof x?.key === "string" && x.key.length <= 60 && typeof x.symbol === "string" && typeof x.entry_time === "string"
           && Date.parse(`${now}Z`) - naive(x.entry_time) <= 30 * 60e3 && !sent[`entry:${x.entry_time.slice(0, 10)}:${x.key}`]).slice(0, 3);
-        const hist = fresh.length && prefs.danger ? await rows<Hist>(`trades?select=symbol,side,pnl,entry_time&user_id=eq.${uid}&account_id=eq.${accountId}&status=eq.closed&deleted_at=is.null&order=exit_time.desc&limit=1000`) : [];
+        const hist = fresh.length && prefs.danger ? await rows<Hist>(`trades?select=symbol,side,pnl,entry_time,exit_time&user_id=eq.${uid}&account_id=eq.${accountId}&status=eq.closed&deleted_at=is.null&order=exit_time.desc&limit=1000`) : [];
         // the day so far, for the daily rules: trades opened today, and those closed today (result, losses in a row)
         const opens = fresh.length && mine.length ? await rows<{ key: string; entry_time: string | null }>(`trades?select=key,entry_time&user_id=eq.${uid}&account_id=eq.${accountId}&deleted_at=is.null&entry_time=gte.${today}`) : [];
         const shut = fresh.length && mine.length ? await rows<TradeRow>(`trades?select=key,pnl,exit_time&user_id=eq.${uid}&account_id=eq.${accountId}&status=eq.closed&deleted_at=is.null&exit_time=gte.${today}&order=exit_time.asc&limit=500`) : [];
@@ -1218,7 +1228,7 @@ Deno.serve(async (req) => {
         for (let i = shut.length - 1; i >= 0 && Number(shut[i].pnl) < 0; i--) run++;
         const strats = fresh.length && prefs.entry ? await stratsOf(uid) : [];
         for (const x of fresh) {
-          const d = prefs.danger ? dangerOf(x, hist) : null;
+          const d = prefs.danger ? dangerOf(x, hist) : null, rv = prefs.danger ? revengeOf(x, hist) : null;
           const n = opens.filter((r) => r.key !== x.key && (r.entry_time ?? "") < x.entry_time).length;
           const broke = mine.filter((r) => ruleBroken(r.rules, x, { n, net: dayNet, run })).map((r) => T("breaks", lang, { r: ruleText(r.rules, lang, acc.currency) }));
           for (const c of owns) {
@@ -1226,6 +1236,7 @@ Deno.serve(async (req) => {
             if (prefs.myRules) broke.push(...hits.map((k) => T("breaks", lang, { r: ownText(k, r, c.size, lang, acc.currency) })));
             if (hits.length && c.signed?.notify) todo.push({ rule: "own", x, k: hits[0] }); // the contract: the partner and the coach hear of it
           }
+          if (rv) broke.unshift(T("revenge", lang, { m: rv.mins, l: money(rv.loss, { cur: acc.currency, lang }) }));
           if (!prefs.entry && !d && !broke.length) continue;
           const head = T("entry", lang, { a: acc.name, s: x.symbol, d: side(x.side, lang), q: Number(x.qty).toLocaleString("en-US"), h: x.entry_time.replace(" ", "T").slice(11, 16) });
           // the question: the rules of the trader's strategy (which strategy first, when several), else "in my plan?"
