@@ -42,7 +42,7 @@ export const MAIN_SHARE = 0.5;
 
 /** Advice for the closed trades of `inputs` (with their price paths), most valuable first. `outOfSample`: also pick a
  *  plan on the first half and test it on the second (off inside that check itself). */
-export function advise(inputs: SimInput[], outOfSample = true): Plan {
+export function advise(inputs: SimInput[], outOfSample = true, newsZone?: (t: Trade) => string | null): Plan {
   const all = inputs.filter((x) => isClosed(x.trade)).sort((a, b) => (a.trade.entryTime ?? a.trade.exitTime ?? "").localeCompare(b.trade.entryTime ?? b.trade.exitTime ?? "") || a.trade.no - b.trade.no);
   const trades = all.map((x) => x.trade);
   const withPath = all.filter((x) => x.path && x.k != null && x.k > 0);
@@ -105,6 +105,19 @@ export function advise(inputs: SimInput[], outOfSample = true): Plan {
   for (const side of ["long", "short"] as const) {
     const other = side === "long" ? "short" : "long", o = stat(trades.filter((t) => t.side === other));
     if (o.n >= MIN_GROUP && o.net > 0) { const a = group("side", "direction", (t) => t.side === side, { side: other }, { side, other }); if (a && a.n >= 8) out.push(a); }
+  }
+
+  // ----- trading around high-impact releases (zones from the economic calendar, the same rules as Reports):
+  // entries just before a release, at it, or trades held through it
+  if (newsZone) {
+    const NEAR = new Set(["before", "atRelease", "held"]);
+    const near = (ts: Trade[]) => ts.filter((t) => NEAR.has(newsZone(t) ?? ""));
+    const g = stat(near(trades)), calm = stat(trades.filter((t) => newsZone(t) === "normal"));
+    if (g.n >= MIN_GROUP && g.net < 0 && -g.net >= minGain) {
+      const halves = parts.map((p) => -stat(near(p.map((x) => x.trade))).net) as [number, number];
+      out.push({ id: "news", kind: "fix", topic: "timing", n: g.n, impact: -g.net, halves, proof: proofOf(g.n, halves), rules: null,
+        data: { n: g.n, net: g.net, wr: g.wr, ...(calm.n >= MIN_GROUP ? { cwr: calm.wr, cn: calm.n } : {}) } });
+    }
   }
 
   // ----- exits, from the price paths (stops and targets can only close a trade earlier)
@@ -200,7 +213,7 @@ export function advise(inputs: SimInput[], outOfSample = true): Plan {
   // the honest check: a plan picked on the first half alone, replayed on the second half
   let test: PlanTest | null = null;
   if (outOfSample && half >= MIN_TRADES) {
-    const early = advise(parts[0], false).plan;
+    const early = advise(parts[0], false, newsZone).plan;
     if (early) test = { found: half, tested: all.length - half, gain: replay(parts[1], early.rules).gain, ids: early.ids };
   }
   return { advice: [...fixes, ...watch, ...strengths], plan, trades: all.length, exitsCovered: withPath.length, test };

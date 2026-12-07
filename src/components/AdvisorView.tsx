@@ -13,6 +13,10 @@ import { useConverted } from "../useConverted";
 import FxWarning from "./FxWarning";
 import { fmtHold } from "../lib/stats";
 import type { Account, Lang, Trade } from "../types";
+import { useEconEvents } from "../useEconEvents";
+import { useSettings } from "../useSettings";
+import { dayKey, dayList } from "../lib/dayByDay";
+import { classifyZone, type ZoneSettings } from "../lib/newsZones";
 
 type L = [string, string, string]; // en, ar, fr
 const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
@@ -97,10 +101,13 @@ const COPY: Record<string, [L, L, L]> = {
   bestSymbol: [X("{s} is your best market", "{s} أفضل سوق لك", "{s} est votre meilleur marché"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Keep it as your main market.", "اجعله سوقك الأساسي.", "Gardez-le comme marché principal.")],
   bestDay: [X("{day} works for you", "يوم {day} يناسبك", "Le {day} vous réussit"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Be fully prepared for {day}.", "كن مستعداً تماماً ليوم {day}.", "Soyez prêt pour le {day}.")],
   bestHours: [X("Your best hours: {range}", "أفضل ساعاتك: {range}", "Vos meilleures heures : {range}"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Plan your main trades in this window.", "خطّط لصفقاتك الأساسية في هذه الفترة.", "Placez vos trades principaux sur ce créneau.")],
+  news: [X("Stay out around big releases", "ابتعد عن الأخبار الكبيرة", "Restez à l'écart des grosses annonces"), X("Trades entered just before or at a high-impact release, or held through it: {nT}, {net}, {wr} won{calm}.", "صفقات دخلتها قبل خبر قوي بقليل أو وقت صدوره، أو بقيت مفتوحة خلاله: {nT}، {net}، ربحت {wr} منها{calm}.", "Trades ouverts juste avant ou pendant une annonce forte, ou gardés pendant : {nT}, {net}, {wr} gagnants{calm}."), X("Check the calendar before you enter: no new trade from {w} before a high-impact release to 15 minutes after it, and close or protect open trades before it.", "راجع التقويم قبل الدخول: لا صفقة جديدة من {w} قبل الخبر القوي حتى 15 دقيقة بعده، وأغلق أو احمِ الصفقات المفتوحة قبله.", "Regardez le calendrier avant d'entrer : pas de nouveau trade de {w} avant une annonce forte à 15 minutes après, et fermez ou protégez les trades ouverts avant.")],
   mainSymbol: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: your entries on it from {a} to {b} made {bnet} ({bnT}). Trade it mainly there.", "لا تتركه: صفقاتك عليه من {a} إلى {b} ربحت {bnet} ({bnT}). تداوله أساساً في هذه الفترة.", "Ne l'abandonnez pas : vos entrées de {a} à {b} ont fait {bnet} ({bnT}). Tradez-le surtout là.")],
   mainSymbol0: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: find what works on it (hours, direction, exits) before trading it the same way again.", "لا تتركه: ابحث عمّا ينجح فيه (الساعات، الاتجاه، الخروج) قبل أن تتداوله بالطريقة نفسها.", "Ne l'abandonnez pas : cherchez ce qui marche dessus (heures, sens, sorties) avant de le trader pareil.")],
   bestSide: [X("Your {side} work", "صفقات {side} تنجح معك", "Vos {side} marchent"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Look for {side} setups first.", "ابحث عن فرص {side} أولاً.", "Cherchez d'abord des {side}.")],
 };
+const CALM = X(" (away from releases: {c} won)", " (بعيداً عن الأخبار: ربحت {c})", " (hors annonces : {c} gagnants)");
+const WIN = X("{m} minutes", "{m} دقيقة", "{m} minutes");
 const VS = X(", against {b} with a stop", " مقابل {b} مع الوقف", ", contre {b} avec stop");
 const SIDE: Record<string, L> = { long: X("longs", "الشراء", "achats"), short: X("shorts", "البيع", "ventes") };
 const ICON: Record<Topic, LucideIcon> = { discipline: ShieldCheck, timing: Clock3, symbols: Coins, direction: ArrowUpDown, exits: Crosshair, behaviour: Flame, risk: AlertTriangle };
@@ -185,7 +192,15 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   }, [list, period]);
   const currency = commonCurrency(acc === "all" ? fx.accounts : fx.accounts.filter((a) => a.id === acc));
   const inputs = useMemo(() => inputsFor(inPeriod, trades), [inPeriod, trades]);
-  const res: Plan = useMemo(() => advise(inputs), [inputs]);
+  // where each trade sat against the economic calendar (same zones and settings as Reports and Day by day)
+  const settings = useSettings();
+  const days = useMemo(() => dayList(inPeriod), [inPeriod]);
+  const { allEventsByDay } = useEconEvents(days.length ? days[days.length - 1].day : null, days.length ? days[0].day : null);
+  const zoneSettings: ZoneSettings = useMemo(() => ({ windowMin: settings.newsWindowMin, countMedium: settings.newsCountMedium, keyEventsOnly: settings.keyEventsOnly }), [settings.newsWindowMin, settings.newsCountMedium, settings.keyEventsOnly]);
+  const newsZone = useMemo(() => (allEventsByDay.size
+    ? (t: Trade) => classifyZone(t.symbol, t.entryTime, t.exitTime, allEventsByDay.get(dayKey(t))?.events ?? [], zoneSettings).zone
+    : undefined), [allEventsByDay, zoneSettings]);
+  const res: Plan = useMemo(() => advise(inputs, true, newsZone), [inputs, newsZone]);
   const actual = useMemo(() => inputs.reduce((s, x) => s + (x.trade.pnl as number), 0), [inputs]);
   const losing = useMemo(() => inputs.filter((x) => (x.trade.pnl as number) < 0).length, [inputs]);
   // both running totals for the plan card: yours, and with the plan's rules (or yours alone when there is no plan)
@@ -217,7 +232,8 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       v: d.v != null ? lv(Number(d.v)) : "", a: a.id === "noStop" ? money(Number(d.a)) : d.a != null ? hh(Number(d.a)) : "", b: a.id === "noStop" ? (d.b != null ? money(Number(d.b)) : "") : d.b != null ? hh(Number(d.b)) : "",
       vs: a.id === "noStop" && d.b != null ? T(VS).replace("{b}", money(Number(d.b))) : "",
       day: d.d != null ? wd(Number(d.d)) : "", firstN: firstN(Number(d.n)), range: d.a != null && d.b != null && a.id !== "noStop" ? iso(`${hh(Number(d.a))}–${hh(Number(d.b))}`) : "", s: String(d.s ?? ""), side: d.side ? T(SIDE[String(d.side)]) : "", other: d.other ? T(SIDE[String(d.other)]) : "",
-      bnet: d.bnet != null ? money(Number(d.bnet), true) : "", bnT: d.bn != null ? nTrades(Number(d.bn)) : "",
+      bnet: d.bnet != null ? money(Number(d.bnet), true) : "",
+      calm: d.cwr != null ? T(CALM).replace("{c}", `${Number(d.cwr).toFixed(0)}%`) : "", w: T(WIN).replace("{m}", String(settings.newsWindowMin)), bnT: d.bn != null ? nTrades(Number(d.bn)) : "",
       x: `${Number(d.x).toFixed(1)}×`, lw: iso(fmtHold(Number(d.lw))), ll: iso(fmtHold(Number(d.ll))),
     };
     return ltrNumbers(x.replace(/\{(\w+)\}/g, (_, key: string) => map[key] ?? ""));

@@ -155,6 +155,20 @@ t("check: trades it was picked on", R.test?.found, 45); t("check: trades it was 
 is("check: picked rules are named", (R.test?.ids.length ?? 0) > 0);
 is("check: every fix kept both halves positive", R.advice.filter((a) => a.kind === "fix" && a.halves).every((a) => a.halves![0] > 0 && a.halves![1] > 0));
 
+
+console.log("-- Trading around high-impact releases");
+{
+  // 12 losing trades entered at a release, 12 winners in calm hours
+  const rows: Row[] = Array.from({ length: 24 }, (_, i): Row => {
+    const d = `2026-10-${String(5 + (i >> 1)).padStart(2, "0")}`, news = i % 2 === 0;
+    return [i + 1, `${d}T${news ? "14:30" : "10:00"}`, `${d}T${news ? "14:50" : "10:30"}`, "long", "EURUSD", 1, 1.1, 1.1, news ? -50 : 40, null, null, 1];
+  });
+  const Rn = advise(toInputs(rows), true, (t) => (t.entryTime?.includes("14:30") ? "atRelease" : "normal"));
+  const a = Rn.advice.find((x) => x.id === "news");
+  is("news: found", !!a); t("news: trades", a?.n, 12); t("news: effect of skipping them", a?.impact, 600); t("news: first half", a?.halves?.[0], 300);
+  t("news: win rate away from releases", Number(a?.data.cwr), 100);
+  is("news: none without the calendar", !advise(toInputs(rows)).advice.some((x) => x.id === "news"));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
 
