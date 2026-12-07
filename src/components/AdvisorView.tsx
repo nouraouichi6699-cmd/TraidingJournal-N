@@ -7,7 +7,7 @@ import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
 import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
-import { ASK_ADVISOR, cleanProfile, PROFILE, readProfile, readSteps, takePendingQuestion, type TraderProfile } from "../lib/advisorExtras";
+import { ASK_ADVISOR, COACHES, cleanProfile, PROFILE, readProfile, readSteps, takePendingQuestion, type TraderProfile } from "../lib/advisorExtras";
 import { advise, behaviourOf, weeksOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
@@ -115,6 +115,7 @@ const TXT = {
   pfHint: X("Tell the advisor how you trade: its advice fits you better.", "عرّف المستشار بطريقة تداولك: تصبح نصائحه على مقاسك.", "Dites au conseiller comment vous tradez : ses conseils vous iront mieux."),
   pfEdit: X("Edit", "تعديل", "Modifier"), pfDone: X("Done", "تم", "OK"),
   pfStyle: X("Style", "الأسلوب", "Style"), pfMarkets: X("Markets", "الأسواق", "Marchés"), pfRisk: X("Risk per trade (%)", "المخاطرة في الصفقة (%)", "Risque par trade (%)"),
+  pfCoaches: X("Coaches I follow", "الكوتشات الذين أتابعهم", "Les coachs que je suis"),
   pfGoal: X("Monthly goal", "هدف الشهر", "Objectif du mois"), pfMax: X("Max trades a day", "أقصى عدد صفقات في اليوم", "Trades max par jour"), pfImprove: X("What I want to improve", "ما أريد تحسينه", "Ce que je veux améliorer"),
   styles: { scalping: X("Scalping", "سكالبينغ", "Scalping"), day: X("Day trading", "تداول يومي", "Day trading"), swing: X("Swing", "سوينغ", "Swing"), position: X("Position", "طويل المدى", "Position") } as Record<NonNullable<TraderProfile["style"]>, L>,
   wMaxKept: X("Max {m} trades a day: kept {k} / {n} days", "أقصى {m} صفقات في اليوم: احترمتها {k} / {n} أيام", "Max {m} trades par jour : tenu {k} / {n} jours"),
@@ -636,6 +637,13 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                       <label className="flex flex-col gap-1 text-muted">{T(TXT.pfRisk)}<input className="field" type="number" min={0.1} max={100} step={0.1} value={profile.riskPct ?? ""} onChange={(e) => setPf({ ...profile, riskPct: e.target.value ? Number(e.target.value) : undefined })} /></label>
                       <label className="flex flex-col gap-1 text-muted">{T(TXT.pfMax)}<input className="field" type="number" min={1} max={50} step={1} value={profile.maxDay ?? ""} onChange={(e) => setPf({ ...profile, maxDay: e.target.value ? Number(e.target.value) : undefined })} /></label>
                       <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfGoal)}<input className="field" type="number" min={1} step={1} value={profile.monthGoal ?? ""} onChange={(e) => setPf({ ...profile, monthGoal: e.target.value ? Number(e.target.value) : undefined })} /></label>
+                      <div className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfCoaches)}
+                        <div className="flex flex-wrap gap-1.5">
+                          {COACHES.map((c) => { const on = !!profile.coaches?.includes(c.id); return (
+                            <button key={c.id} type="button" aria-pressed={on} onClick={() => setPf({ ...profile, coaches: on ? profile.coaches?.filter((x) => x !== c.id) : [...(profile.coaches ?? []), c.id] })}
+                              className={`min-h-[32px] rounded-full border px-2.5 text-xs font-semibold ${on ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-border text-muted hover:text-text"}`}>{c.name}</button>); })}
+                        </div>
+                      </div>
                       <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfImprove)}<textarea className="field min-h-[60px]" maxLength={200} value={profile.improve ?? ""} onChange={(e) => setPf({ ...profile, improve: e.target.value })} /></label>
                     </div>
                   ) : Object.keys(profile).length ? (
@@ -644,6 +652,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                       {profile.markets && <span dir="ltr" className="rounded-full border border-border px-2 py-0.5 text-text">{profile.markets}</span>}
                       {profile.riskPct != null && <span className="rounded-full border border-border px-2 py-0.5 text-text"><bdi dir="ltr">{profile.riskPct}%</bdi></span>}
                       {profile.maxDay != null && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.pfMax)}: <bdi dir="ltr">{profile.maxDay}</bdi></span>}
+                      {profile.coaches?.map((id) => { const c = COACHES.find((x) => x.id === id); return c ? <span key={id} className="rounded-full border border-[#d4a017]/50 px-2 py-0.5 text-[#d4a017]">🎥 {c.name}</span> : null; })}
                       {profile.improve && <p dir="auto" className="w-full text-muted">{profile.improve}</p>}
                     </div>
                   ) : <p className="mt-1.5 text-xs text-muted">{T(TXT.pfHint)}</p>}

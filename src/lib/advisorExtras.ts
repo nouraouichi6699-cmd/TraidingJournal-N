@@ -37,19 +37,37 @@ export const LIBRARY = [
 ] as const;
 export type LearnId = (typeof LIBRARY)[number]["id"];
 
+/** Trading coaches on social media the advisor may point to (by id on a "COACH:" line, so it cannot invent anyone). Only
+ *  people checked to exist and to teach what is written here; the link is a YouTube search of their name and the topic,
+ *  so it never points at a wrong channel. The same ids are in the "advisor" edge function's prompt. Not an endorsement. */
+export const COACHES = [
+  { id: "chebbi", name: "Amine Chebbi", search: "Chebbi Trading", langs: "AR · FR", about: ["Forex and gold: trades explained live, risk per trade (1% at most on low risk)", "الفوركس والذهب: صفقات مشروحة مباشرة، المخاطرة في الصفقة (1% كحد أقصى في المخاطرة المنخفضة)", "Forex et or : trades expliqués en direct, risque par trade (1 % max en risque faible)"] },
+  { id: "valentini", name: "Fabio Valentini", search: "Fabio Valentini", langs: "EN · IT", about: ["Order-flow scalping (Nasdaq futures), risk per trade", "السكالبينغ بتحليل تدفّق الأوامر (عقود ناسداك)، المخاطرة في الصفقة", "Scalping au flux d'ordres (futures Nasdaq), risque par trade"] },
+  { id: "cimi", name: "Andrea Cimi", search: "Andrea Cimi trading", langs: "EN · IT", about: ["Order flow, price action, macro", "تدفّق الأوامر، حركة السعر، الاقتصاد الكلي", "Flux d'ordres, price action, macro"] },
+  { id: "brooks", name: "Al Brooks", search: "Al Brooks price action", langs: "EN", about: ["Price action, reading bars, trade management", "حركة السعر، قراءة الشموع، إدارة الصفقة", "Price action, lecture des barres, gestion du trade"] },
+  { id: "steenbarger", name: "Brett Steenbarger", search: "Brett Steenbarger trading psychology", langs: "EN", about: ["Trading psychology, self-coaching", "نفسية التداول، تدريب النفس", "Psychologie du trading, auto-coaching"] },
+  { id: "tendler", name: "Jared Tendler", search: "Jared Tendler mental game trading", langs: "EN", about: ["Tilt, fear and greed, the mental game", "الانفعال والخوف والطمع، اللعبة الذهنية", "Tilt, peur et avidité, le jeu mental"] },
+  { id: "hougaard", name: "Tom Hougaard", search: "Tom Hougaard trading", langs: "EN", about: ["Taking losses, scaling in, discipline", "تقبّل الخسارة، التدرّج في الدخول، الانضباط", "Accepter les pertes, renforcer, discipline"] },
+] as const;
+export type CoachId = (typeof COACHES)[number]["id"];
+/** A YouTube search for the coach and, when given, the topic of the answer. */
+export const coachLink = (c: { search: string }, topic?: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${c.search}${topic ? ` ${topic}` : ""}`)}`;
+
 /** The answer without its CHART / RULE / LEARN lines, and what they asked for. */
-export function splitExtras(raw: string): { answer: string; chart: ChartKey | null; rule: Partial<Rules> | null; learn: LearnId[] } {
-  let chart: ChartKey | null = null, rule: Partial<Rules> | null = null, learn: LearnId[] = [];
+export function splitExtras(raw: string): { answer: string; chart: ChartKey | null; rule: Partial<Rules> | null; learn: LearnId[]; coach: { id: CoachId; topic: string } | null } {
+  let chart: ChartKey | null = null, rule: Partial<Rules> | null = null, learn: LearnId[] = [], coach: { id: CoachId; topic: string } | null = null;
   const answer = raw.split("\n").filter((line) => {
     const c = /^[ \t*_>-]*CHART\s*\**\s*:\s*\**\s*([A-Za-z]+)/.exec(line);
     if (c) { if ((CHART_KEYS as readonly string[]).includes(c[1])) chart = c[1] as ChartKey; return false; }
     const r = /^[ \t*_>-]*RULE\s*\**\s*:\s*\**\s*(\{.*\})/.exec(line);
     if (r) { try { rule = cleanRule(JSON.parse(r[1])); } catch { /* not JSON: no buttons */ } return false; }
+    const co = /^[ \t*_>-]*COACH\s*\**\s*:\s*\**\s*([a-z]+)\s*(?:\|\s*(.{0,60}))?/.exec(line);
+    if (co) { const c = COACHES.find((x) => x.id === co[1]); if (c) coach = { id: c.id, topic: (co[2] ?? "").replace(/[*_`]/g, "").trim() }; return false; }
     const l = /^[ \t*_>-]*LEARN\s*\**\s*:\s*\**\s*(.+)$/.exec(line);
     if (l) { learn = [...new Set(l[1].split(/[,\s]+/).map((x) => x.replace(/[^a-z]/g, "")).filter((x): x is LearnId => LIBRARY.some((b) => b.id === x)))].slice(0, 2); return false; }
     return true;
   }).join("\n").trim();
-  return { answer, chart, rule, learn };
+  return { answer, chart, rule, learn, coach };
 }
 
 
@@ -70,7 +88,7 @@ export function keepStep(said: string, on: string) {
 }
 
 /** The trader's own profile for the advisor, kept on the device ("mizan-adv-profile"). */
-export interface TraderProfile { style?: "scalping" | "day" | "swing" | "position"; markets?: string; riskPct?: number; monthGoal?: number; maxDay?: number; improve?: string }
+export interface TraderProfile { style?: "scalping" | "day" | "swing" | "position"; markets?: string; riskPct?: number; monthGoal?: number; maxDay?: number; improve?: string; /** coaches the trader follows (COACHES ids) */ coaches?: CoachId[] }
 export const PROFILE = "mizan-adv-profile";
 export function cleanProfile(v: unknown): TraderProfile {
   if (!v || typeof v !== "object") return {};
@@ -81,6 +99,7 @@ export function cleanProfile(v: unknown): TraderProfile {
   if (typeof o.monthGoal === "number" && o.monthGoal > 0) p.monthGoal = Math.round(o.monthGoal);
   if (typeof o.maxDay === "number" && Number.isInteger(o.maxDay) && o.maxDay > 0 && o.maxDay <= 50) p.maxDay = o.maxDay;
   if (typeof o.improve === "string" && o.improve.trim()) p.improve = o.improve.trim().slice(0, 200);
+  if (Array.isArray(o.coaches)) { const c = [...new Set(o.coaches.filter((x): x is CoachId => COACHES.some((y) => y.id === x)))]; if (c.length) p.coaches = c; }
   return p;
 }
 export function readProfile(): TraderProfile { try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE) ?? "null")); } catch { return {}; } }

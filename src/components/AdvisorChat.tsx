@@ -3,12 +3,12 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, BookOpen, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Youtube, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
 import { keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
 import { glossParts, type Term } from "../lib/glossary";
-import { askAdvisor, LIBRARY, splitExtras, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
+import { askAdvisor, COACHES, coachLink, LIBRARY, splitExtras, type CoachId, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
 
@@ -41,6 +41,8 @@ const TXT = {
   micStop: X("Stop listening", "أوقف الاستماع", "Arrêter l'écoute"),
   listen: X("Read aloud", "اقرأ بصوت عالٍ", "Lire à voix haute"),
   listenStop: X("Stop reading", "أوقف القراءة", "Arrêter la lecture"),
+  coach: X("A coach on this topic", "كوتش يتحدث عن هذا الموضوع", "Un coach sur ce sujet"),
+  coachNote: X("Not an endorsement: check any course or signal before paying.", "ليس توصية: تحقّق من أي دورة أو إشارات قبل الدفع.", "Pas une recommandation : vérifiez toute formation ou signal avant de payer."),
   learn: X("To learn more", "لتتعلّم أكثر", "Pour aller plus loin"),
   tryRule: X("Try this rule in What if", "جرّب القاعدة في «ماذا لو»", "Essayer la règle dans « Et si ? »"),
   adoptRule: X("Adopt this rule", "تبنَّ هذه القاعدة", "Adopter cette règle"),
@@ -244,6 +246,7 @@ export type ChatTurn = Turn & { followups?: string[]; persona?: Mood;
   /** the chart the answer asked for, from the trader's own numbers at the time */ chart?: { key: ChartKey; rows: ChartRow[] };
   /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1;
   /** books or courses from the library the answer pointed to */ learn?: LearnId[];
+  /** a social-media coach who teaches on the answer's topic */ coach?: { id: CoachId; topic: string };
   /** the data the answer was written from: closed trades, first and last close day */ basis?: { n: number; from: string | null; to: string | null } };
 /** The breakdown an answer asked for, out of the journal summary sent with the question. */
 function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
@@ -436,7 +439,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
       keepSaid(ex.answer);
       const step = nextStepOf(ex.answer);
       if (step) keepStep(step, new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10));
-      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}), ...basisOf(ctx) }]);
+      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}), ...(ex.coach ? { coach: ex.coach } : {}), ...basisOf(ctx) }]);
       setTyping(history.length + 1);
     }
     else { setErr(r.error); setErrDetail("detail" in r ? r.detail : undefined); setTurns((t) => t.slice(0, -1)); setDraft(question); }
@@ -541,6 +544,14 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
                   {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm lang={k} />}
                   {typing !== i && m.chart && <MiniChart rows={m.chart.rows} title={T(TXT.chart[m.chart.key])} money={money} />}
+                  {typing !== i && m.coach && (() => { const c = COACHES.find((x) => x.id === m.coach?.id); return c ? (
+                    <div className="mt-4 rounded-xl border border-border bg-[var(--bg)] p-3">
+                      <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#d4a017]"><Youtube size={14} />{T(TXT.coach)}</p>
+                      <a dir="ltr" href={coachLink(c, m.coach.topic)} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-text underline decoration-[#d4a017]/50 hover:text-[#d4a017]">{c.name}{m.coach.topic ? <span className="font-normal text-muted"> · {m.coach.topic}</span> : null}</a>
+                      <span className="block text-xs text-muted">{c.about[k]} · <span dir="ltr">{c.langs}</span></span>
+                      <span className="mt-1 block text-[10.5px] text-muted">{T(TXT.coachNote)}</span>
+                    </div>
+                  ) : null; })()}
                   {typing !== i && !!m.learn?.length && (
                     <div className="mt-4 rounded-xl border border-[#d4a017]/35 bg-[#d4a017]/5 p-3">
                       <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#d4a017]"><BookOpen size={14} />{T(TXT.learn)}</p>
