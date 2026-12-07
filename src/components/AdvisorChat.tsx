@@ -32,6 +32,7 @@ const TXT = {
   hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
+  basis: X("Written from your {n} closed trades, {a} → {b}. The AI can make mistakes: check the key figures in your reports.", "مكتوب من صفقاتك المغلقة الـ{n}، {a} ← {b}. قد يخطئ الذكاء الاصطناعي: تحقّق من الأرقام المهمة في تقاريرك.", "Écrit à partir de vos {n} trades clôturés, {a} → {b}. L'IA peut se tromper : vérifiez les chiffres clés dans vos rapports."),
   learn: X("To learn more", "لتتعلّم أكثر", "Pour aller plus loin"),
   tryRule: X("Try this rule in What if", "جرّب القاعدة في «ماذا لو»", "Essayer la règle dans « Et si ? »"),
   adoptRule: X("Adopt this rule", "تبنَّ هذه القاعدة", "Adopter cette règle"),
@@ -216,7 +217,8 @@ type ChartRow = { k: string; n: number; net: number };
 export type ChatTurn = Turn & { followups?: string[]; persona?: Mood;
   /** the chart the answer asked for, from the trader's own numbers at the time */ chart?: { key: ChartKey; rows: ChartRow[] };
   /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1;
-  /** books or courses from the library the answer pointed to */ learn?: LearnId[] };
+  /** books or courses from the library the answer pointed to */ learn?: LearnId[];
+  /** the data the answer was written from: closed trades, first and last close day */ basis?: { n: number; from: string | null; to: string | null } };
 /** The breakdown an answer asked for, out of the journal summary sent with the question. */
 function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
   if (!key || !ctx || typeof ctx !== "object") return undefined;
@@ -224,6 +226,11 @@ function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
   if (!Array.isArray(src)) return undefined;
   const rows = src.filter((x) => x && typeof x.k === "string" && Number.isFinite(x.net) && Number.isFinite(x.n)).slice(0, 24).map((x) => ({ k: x.k as string, n: x.n as number, net: x.net as number }));
   return rows.length > 1 ? { key, rows } : undefined;
+}
+/** What an answer was written from, out of the journal summary sent with the question. */
+function basisOf(ctx: unknown): { basis?: ChatTurn["basis"] } {
+  const c = ctx as { trades?: unknown; from?: unknown; to?: unknown } | null;
+  return c && typeof c.trades === "number" ? { basis: { n: c.trades, from: typeof c.from === "string" ? c.from : null, to: typeof c.to === "string" ? c.to : null } } : {};
 }
 /** A small bar chart of the trader's own results: one bar per group, gains up in green, losses down in red. */
 function MiniChart({ rows, title, money }: { rows: ChartRow[]; title: string; money: (v: number) => string }) {
@@ -364,7 +371,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
       keepSaid(ex.answer);
       const step = nextStepOf(ex.answer);
       if (step) keepStep(step, new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10));
-      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}) }]);
+      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}), ...basisOf(ctx) }]);
       setTyping(history.length + 1);
     }
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
@@ -491,6 +498,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                     );
                   })()}
                 </div>
+                {typing !== i && m.basis && <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted"><bdi>{T(TXT.basis).replace("{n}", String(m.basis.n)).replace("{a}", m.basis.from ?? "—").replace("{b}", m.basis.to ?? "—")}</bdi></p>}
                 {typing !== i && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {i === turns.length - 1 && !busy && <>
