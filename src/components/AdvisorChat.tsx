@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowRight, BookOpen, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
-import { keepStep, nextStepOf } from "../lib/advisorExtras";
+import { keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
 import { glossParts, type Term } from "../lib/glossary";
 import { askAdvisor, LIBRARY, splitExtras, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
@@ -383,7 +383,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     const history = rate == null ? turns : turns.map((x, j): ChatTurn => (j === rate ? { ...x, rating: -1 } : x));
     setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
     const ctx = context();
-    const r = await askAdvisor(question, lang, ctx, history, persona, readSaid());
+    const r = await askAdvisor(question, lang, ctx, history, persona, readSaid(), readTaste());
     setBusy(false);
     if ("answer" in r) {
       const ex = splitExtras(r.answer), chart = chartOf(ctx, ex.chart);
@@ -525,8 +525,8 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                       <button type="button" onClick={() => void ask(T(TXT.simplerQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Sparkles size={13} />{T(TXT.simpler)}</button>
                     </>}
                     <span className="ms-auto flex gap-0.5">
-                      <button type="button" aria-pressed={m.rating === 1} title={T(TXT.good)} aria-label={T(TXT.good)} onClick={() => setTurns((t) => t.map((x, j) => (j === i ? { ...x, rating: x.rating === 1 ? undefined : 1 } : x)))} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === 1 ? "text-[#d4a017]" : "text-muted hover:text-text"}`}><ThumbsUp size={14} /></button>
-                      <button type="button" aria-pressed={m.rating === -1} title={T(TXT.bad)} aria-label={T(TXT.bad)} disabled={busy} onClick={() => { if (m.rating !== -1 && i === turns.length - 1) { void ask(T(TXT.retryQ), i); return; } setTurns((t) => t.map((x, j): ChatTurn => (j === i ? { ...x, rating: x.rating === -1 ? undefined : -1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === -1 ? "text-[var(--loss)]" : "text-muted hover:text-text"}`}><ThumbsDown size={14} /></button>
+                      <button type="button" aria-pressed={m.rating === 1} title={T(TXT.good)} aria-label={T(TXT.good)} onClick={() => { keepTaste(m.content, m.rating === 1 ? null : 1); setTurns((t) => t.map((x, j) => (j === i ? { ...x, rating: x.rating === 1 ? undefined : 1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === 1 ? "text-[#d4a017]" : "text-muted hover:text-text"}`}><ThumbsUp size={14} /></button>
+                      <button type="button" aria-pressed={m.rating === -1} title={T(TXT.bad)} aria-label={T(TXT.bad)} disabled={busy} onClick={() => { keepTaste(m.content, m.rating === -1 ? null : -1); if (m.rating !== -1 && i === turns.length - 1) { void ask(T(TXT.retryQ), i); return; } setTurns((t) => t.map((x, j): ChatTurn => (j === i ? { ...x, rating: x.rating === -1 ? undefined : -1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === -1 ? "text-[var(--loss)]" : "text-muted hover:text-text"}`}><ThumbsDown size={14} /></button>
                     </span>
                   </div>
                 )}

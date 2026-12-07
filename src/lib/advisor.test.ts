@@ -3,7 +3,7 @@
 import type { Trade } from "../types";
 import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
-import { splitExtras, cleanRule, nextStepOf, cleanProfile } from "./advisorExtras";
+import { splitExtras, cleanRule, nextStepOf, cleanProfile, keepTaste, readTaste } from "./advisorExtras";
 import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
 import { glossParts } from "./glossary";
 import type { SimInput } from "./whatif";
@@ -250,6 +250,17 @@ console.log("-- Risk per trade against the balance");
   is("glossary: first use of each word only", mark("Your win rate fell; win rate matters. Revenge trading after a stop loss.") === "Your [win rate] fell; win rate matters. [Revenge trading] after a [stop loss].", mark("Your win rate fell; win rate matters. Revenge trading after a stop loss."));
   is("glossary: Arabic", mark("نسبة الربح ضعيفة بسبب صفقات الانتقام") === "[نسبة الربح] ضعيفة بسبب [صفقات الانتقام]");
   is("glossary: 'lots of' is not a lot", mark("lots of trades, 0.5 lots") === "lots of trades, [0.5 lots]", mark("lots of trades, 0.5 lots"));
+}
+{
+  // 👍 / 👎 kept with the gist and length of the answer; a second tap takes it back
+  const mem: Record<string, string> = {};
+  (globalThis as unknown as { localStorage: Pick<Storage, "getItem" | "setItem"> }).localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
+  keepTaste("## Short\nDo **this** now.", 1); keepTaste("A very long answer that went on and on", -1);
+  let t = readTaste();
+  is("taste: liked kept", t.liked.length === 1 && t.liked[0].gist === "Short Do this now." && t.liked[0].words === 5, JSON.stringify(t));
+  is("taste: disliked kept", t.disliked.length === 1);
+  keepTaste("## Short\nDo **this** now.", null); t = readTaste();
+  is("taste: taken back", t.liked.length === 0);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -96,3 +96,22 @@ export function askAdvisorAbout(q: string) {
 export function takePendingQuestion(): string | null {
   try { const q = sessionStorage.getItem(PENDING); sessionStorage.removeItem(PENDING); return q; } catch { return null; }
 }
+
+/** What the trader thought of past answers (👍 / 👎): the gist and the length of each, last six of each kind, so the
+ *  advisor keeps to the style they like. */
+export const TASTE = "mizan-adv-taste";
+export type Taste = { liked: { gist: string; words: number }[]; disliked: { gist: string; words: number }[] };
+export function readTaste(): Taste {
+  try {
+    const v = JSON.parse(localStorage.getItem(TASTE) ?? "null"), ok = (x: unknown) => Array.isArray(x) ? x.filter((y) => y && typeof y.gist === "string" && typeof y.words === "number").slice(-6) : [];
+    return { liked: ok(v?.liked), disliked: ok(v?.disliked) };
+  } catch { return { liked: [], disliked: [] }; }
+}
+export function keepTaste(answer: string, rating: 1 | -1 | null) {
+  const gist = answer.replace(/\*\*|##|`/g, "").replace(/\s+/g, " ").trim().slice(0, 160), words = answer.split(/\s+/).filter(Boolean).length;
+  const t = readTaste(), drop = (l: Taste["liked"]) => l.filter((x) => x.gist !== gist);
+  const next: Taste = { liked: drop(t.liked), disliked: drop(t.disliked) };
+  if (rating === 1) next.liked = [...next.liked, { gist, words }].slice(-6);
+  if (rating === -1) next.disliked = [...next.disliked, { gist, words }].slice(-6);
+  try { localStorage.setItem(TASTE, JSON.stringify(next)); } catch { /* storage full or blocked */ }
+}
