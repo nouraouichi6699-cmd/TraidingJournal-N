@@ -201,12 +201,12 @@ const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSO
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
 export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
-  /** which candle answers (null: the advisor as a whole, with the page's mood) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
+  /** which candle answers (null: the advisor as a whole, shown as the logo) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
   /** the floating button (off where the page has its own buttons) */ fab?: boolean;
   /** in the page instead of a side panel (no button, no overlay, always open) */ inline?: boolean;
   /** each candle's own line (why it feels so, from your numbers) and questions, for the empty chat */ card?: (m: Mood) => { why: ReactNode; qs: string[] } }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
-  const mood = persona ?? pageMood, P = persona ? PERSONA[persona] : null;
+  const P = persona ? PERSONA[persona] : null;
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { const v = JSON.parse(localStorage.getItem("mizan-adv-fab") ?? "null"); return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : null; } catch { return null; } });
   const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
@@ -299,7 +299,9 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const errText = err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : TXT.failed);
   const last = turns[turns.length - 1];
   const follow = !busy && typing === null && last?.role === "assistant" ? last.followups ?? [] : [];
-  const avatar = <span className="tone-tile mt-0.5 h-9 w-9 overflow-visible rounded-xl max-sm:hidden"><Mascot mood={mood} className="h-8 w-7" /></span>;
+  // the advisor as a whole is Mizan's logo (the scales); each candle is itself
+  const Logo = ({ className }: { className: string }) => <img src="/logo.png" alt="" aria-hidden="true" className={`rounded-xl bg-white object-contain p-0.5 ${className}`} />;
+  const avatar = (p: Mood | null | undefined) => <span className="tone-tile mt-0.5 h-9 w-9 overflow-visible rounded-xl max-sm:hidden">{p ? <Mascot mood={p} className="h-8 w-7" /> : <Logo className="h-8 w-8" />}</span>;
 
   const panel = (
     <>
@@ -311,7 +313,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             return (
               <button key={m ?? "all"} type="button" role="radio" aria-checked={on} onClick={() => onPersona?.(m)} title={m ? T(PERSONA[m].name) : T(TXT.me)}
                 className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-[11px] font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
-                <Mascot mood={m ?? pageMood} bare className="h-11 w-10" /><span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
+                {m ? <Mascot mood={m} bare className="h-11 w-10" /> : <Logo className="h-11 w-11" />}<span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
               </button>
             );
           })}
@@ -320,7 +322,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
         </div>
 </>) : (<>
         <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: "color-mix(in srgb, var(--tone) 22%, var(--border))" }}>
-          <span className="tone-tile h-11 w-11 overflow-visible rounded-xl"><Mascot mood={mood} className="h-10 w-9" /></span>
+          <span className="tone-tile h-11 w-11 overflow-visible rounded-xl">{persona ? <Mascot mood={persona} className="h-10 w-9" /> : <Logo className="h-10 w-10" />}</span>
           <div className="min-w-0 flex-1">
             <h2 className="font-heading text-base font-semibold text-text">{P ? T(P.name) : T(TXT.me)}</h2>
             <p className="truncate text-xs text-muted">{P ? T(P.sub) : T(TXT.chatSub)}</p>
@@ -344,7 +346,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           {turns.length === 0 && !busy && (
             <div className="space-y-5">
               <div className="adv-pop flex flex-col items-center text-center">
-                <Mascot mood={mood} className="h-28 w-24" />
+                {persona ? <Mascot mood={persona} className="h-28 w-24" /> : <Logo className="h-24 w-24" />}
                 <p className="mt-3 max-w-xs font-heading text-base font-semibold text-text">{P ? `${T(P.name)}: ${T(P.sub)}` : T(TXT.hello)}</p>
                 {persona && card && <p dir="auto" className="mt-2 max-w-sm text-sm leading-relaxed text-muted">{card(persona).why}</p>}
               </div>
@@ -366,7 +368,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             </div>
           ) : (
             <div key={i} data-turn className="adv-msg flex items-start gap-3">
-              {avatar}
+              {avatar(m.persona)}
               <div className="min-w-0 flex-1">
                 <p className="tone-text mb-1.5 text-xs font-semibold">{m.persona ? T(PERSONA[m.persona].name) : T(TXT.me)}</p>
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
@@ -377,7 +379,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           ))}
           {busy && (
             <div className="adv-msg flex items-start gap-3">
-              {avatar}
+              {avatar(persona)}
               <div className="adv-answer flex items-center gap-3 rounded-2xl rounded-ss-md px-4 py-3" role="status">
                 <span className="flex gap-1" aria-hidden="true">{[0, 1, 2].map((j) => <span key={j} className="adv-dot h-1.5 w-1.5 rounded-full" style={{ background: "var(--tone)", animationDelay: `${j * 160}ms` }} />)}</span>
                 <span className="adv-shimmer text-sm font-medium">{T(TXT.thinking)}</span>
