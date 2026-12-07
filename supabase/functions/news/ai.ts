@@ -12,9 +12,9 @@ Rules:
 - Only list an asset when the story has a clear, direct effect on it. Most stories move nothing: return an empty list for them.
 - "dir" is "up" or "down". "k" is the strength: 1 small, 2 clear, 3 big market-wide.
 - Judge from the story only. Do not invent facts.
-Also translate each headline: an English headline into Modern Standard Arabic, an Arabic headline into English ("t").
-Keep names, tickers and numbers exact; translate faithfully, add nothing.
-Answer with JSON only: {"items":[{"i":0,"a":[{"s":"XAU","d":"up","k":2}],"t":"..."}]} with one entry per story, in order.`;
+Also translate each headline into Modern Standard Arabic ("ar"), English ("en") and French ("fr"); leave out the
+headline's own language. Keep names, tickers and numbers exact; translate faithfully, add nothing.
+Answer with JSON only: {"items":[{"i":0,"a":[{"s":"XAU","d":"up","k":2}],"t":{"ar":"...","fr":"..."}}]} with one entry per story, in order.`;
 
 export function aiPrompt(stories: { title: string; summary: string }[]): string {
   return stories.map((s, i) => `${i}. ${s.title}${s.summary ? ` — ${s.summary.slice(0, 280)}` : ""}`).join("\n");
@@ -41,16 +41,21 @@ export function parseAi(text: string, count: number): AiAsset[][] {
   return out;
 }
 
-/** The translated headline per story index ("" when missing). */
-export function parseAiTr(text: string, count: number): string[] {
-  const out = Array.from({ length: count }, () => "");
+export type Trs = { ar?: string; en?: string; fr?: string };
+/** The translated headlines per story index ({ ar, en, fr }, only those given). */
+export function parseAiTr(text: string, count: number): Trs[] {
+  const out: Trs[] = Array.from({ length: count }, () => ({}));
   let json: unknown;
   try { json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { return out; }
   const items = (json as { items?: unknown })?.items;
   if (!Array.isArray(items)) return out;
   for (const it of items as { i?: unknown; t?: unknown }[]) {
     const i = Number(it?.i);
-    if (Number.isInteger(i) && i >= 0 && i < count && typeof it.t === "string") out[i] = it.t.trim().slice(0, 300);
+    if (!Number.isInteger(i) || i < 0 || i >= count || !it.t || typeof it.t !== "object") continue;
+    for (const k of ["ar", "en", "fr"] as const) {
+      const v = (it.t as Record<string, unknown>)[k];
+      if (typeof v === "string" && v.trim()) out[i][k] = v.trim().slice(0, 300);
+    }
   }
   return out;
 }

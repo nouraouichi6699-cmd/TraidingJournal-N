@@ -24,7 +24,7 @@ type Dir = "up" | "down" | "flat";
 interface Asset { sym: string; dir: Dir }
 interface Item {
   id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string;
-  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean }; ai?: { sym: string; dir: "up" | "down"; k: number }[]; move?: { sym: string; pct: number }; tr?: string;
+  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean }; ai?: { sym: string; dir: "up" | "down"; k: number }[]; move?: { sym: string; pct: number }; trs?: { ar?: string; en?: string; fr?: string };
 }
 interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[]; covers?: Record<string, [number, number]> }
 
@@ -232,6 +232,7 @@ const TX = {
   trOff: ["Original", "الأصل", "Original"],
   trAr: ["Arabic", "العربية", "Arabe"],
   trEn: ["English", "الإنجليزية", "Anglais"],
+  trFr: ["French", "الفرنسية", "Français"],
   original: ["Original", "الأصل", "Original"],
   isNew: ["New", "جديد", "Nouveau"],
   newStories: ["{n} new stories", "{n} أخبار جديدة", "{n} nouvelles actualités"],
@@ -296,11 +297,12 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
   // AI translation of headlines into the page's language (English titles in Arabic, Arabic titles in English)
   // the headlines' language, chosen apart from the site's: original, all in Arabic, or all in English
-  const [trTo, setTrToState] = useState<"off" | "ar" | "en">(() => { try { const v = localStorage.getItem("mizan-news-tr-to"); return v === "ar" || v === "en" ? v : "off"; } catch { return "off"; } });
-  const setTrTo = (v: "off" | "ar" | "en") => { setTrToState(v); setTrMenu(false); try { localStorage.setItem("mizan-news-tr-to", v); } catch {} };
+  const [trTo, setTrToState] = useState<"off" | "ar" | "en" | "fr">(() => { try { const v = localStorage.getItem("mizan-news-tr-to"); return v === "ar" || v === "en" || v === "fr" ? v : "off"; } catch { return "off"; } });
+  const setTrTo = (v: "off" | "ar" | "en" | "fr") => { setTrToState(v); setTrMenu(false); try { localStorage.setItem("mizan-news-tr-to", v); } catch {} };
   const [trMenu, setTrMenu] = useState(false);
-  const translated = (i: Item) => trTo !== "off" && !!i.tr && (trTo === "ar" ? !isArabic(i) : isArabic(i));
-  const ttl = (i: Item) => (translated(i) ? i.tr! : i.title);
+  // the feeds are English and Arabic: an Arabic title is never "translated" into Arabic, nor an English one into English
+  const translated = (i: Item) => trTo !== "off" && !!i.trs?.[trTo] && (trTo === "ar" ? !isArabic(i) : trTo === "en" ? isArabic(i) : true);
+  const ttl = (i: Item) => (translated(i) ? i.trs![trTo as "ar" | "en" | "fr"]! : i.title);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
   const [board, setBoardState] = useState<"time" | "cat">(() => { try { return localStorage.getItem("mizan-news-board") === "cat" ? "cat" : "time"; } catch { return "time"; } });
@@ -392,7 +394,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         (!multi || i.sources.length > 1) &&
         (langF === "all" || (langF === "ar") === isArabic(i)) &&
         (!mine || forMe(i)) &&
-        (!n || (i.title + " " + (i.tr ?? "") + " " + i.summary).toLowerCase().includes(n)),
+        (!n || (i.title + " " + Object.values(i.trs ?? {}).join(" ") + " " + i.summary).toLowerCase().includes(n)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, cats, q, hidden, sev, multi, langF, mine, syms]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -641,16 +643,16 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <div className="relative">
           <button type="button" aria-haspopup="menu" aria-expanded={trMenu} onClick={() => setTrMenu(!trMenu)} title={LL(TX.trTip)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${trTo !== "off" ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>
-            <Languages size={15} />{LL(TX.translate)}{trTo !== "off" && <>: {LL(trTo === "ar" ? TX.trAr : TX.trEn)}</>}<ChevronDown size={13} />
+            <Languages size={15} />{LL(TX.translate)}{trTo !== "off" && <>: {LL(trTo === "ar" ? TX.trAr : trTo === "en" ? TX.trEn : TX.trFr)}</>}<ChevronDown size={13} />
           </button>
           {trMenu && (
             <>
               <button type="button" aria-label="close" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setTrMenu(false)} />
               <div role="menu" className="absolute end-0 top-full z-40 mt-2 flex w-44 flex-col rounded-xl border border-border bg-bg p-1 shadow-2xl">
-                {(["off", "ar", "en"] as const).map((v) => (
+                {(["off", "ar", "en", "fr"] as const).map((v) => (
                   <button key={v} type="button" role="menuitemradio" aria-checked={trTo === v} onClick={() => setTrTo(v)}
                     className={`rounded-lg px-3 py-2 text-start text-sm ${trTo === v ? "bg-primary-tint font-semibold text-icon" : "hover:bg-primary-tint/50"}`}>
-                    {LL(v === "off" ? TX.trOff : v === "ar" ? TX.trAr : TX.trEn)}
+                    {LL(v === "off" ? TX.trOff : v === "ar" ? TX.trAr : v === "en" ? TX.trEn : TX.trFr)}
                   </button>
                 ))}
               </div>
@@ -791,39 +793,37 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         </div>
       )}
 
-      {/* the calendar as one thin line */}
-      <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface px-3 py-2 text-xs">
-        <span className="flex shrink-0 items-center gap-1.5 font-bold"><CalendarDays size={14} className="text-icon" />{LL(TX.next)}</span>
+      {/* one thin line: the next releases (start) and today's news pressure per asset (end) */}
+      <div className="flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border border-border bg-surface px-3 py-1.5 text-xs">
+        <span className="flex shrink-0 items-center gap-1.5 font-bold"><CalendarDays size={14} className="text-icon" /><span className="hidden xl:inline">{LL(TX.next)}</span></span>
         <span className="flex min-w-0 flex-1 items-center gap-4 overflow-hidden whitespace-nowrap">
           {upcoming.length === 0 ? <span className="text-muted">{LL(TX.nextNone)}</span> : upcoming.map((e) => (
             <span key={e.time + e.currency + e.title} className="inline-flex items-center gap-1.5" title={e.title}>
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: e.impact === "high" ? "var(--impact-high)" : "#f59e0b" }} />
               <span className="tnum text-icon">{new Date(e.time).toLocaleTimeString(lang === "ar" ? "ar-u-nu-latn" : lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}</span>
-              <b className="tnum">{e.currency}</b><span className="max-w-[180px] truncate">{e.title}</span>
+              <b className="tnum">{e.currency}</b><span className="max-w-[160px] truncate">{e.title}</span>
             </span>
           ))}
         </span>
-        {data && data.failed.length > 0 && <span className="shrink-0 text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
         {onCalendar && <button type="button" onClick={onCalendar} className="shrink-0 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
+        {press.length > 0 && (
+          <span className="flex shrink-0 items-center gap-2 border-s border-border ps-3">
+            <span title={LL(TX.pressure)} className="flex items-center gap-1 font-bold"><Gauge size={14} className="text-icon" /><span className="hidden 2xl:inline">{LL(TX.pressure)}</span></span>
+            {press.slice(0, 4).map((p) => {
+              const tot = p.up + p.down, upW = Math.round((p.up / tot) * 100);
+              return (
+                <span key={p.sym} title={fill(LL(TX.pressTip), { s: symLabel(p.sym), u: p.up, d: p.down })} className="inline-flex items-center gap-1 rounded-lg border border-border px-1.5 py-0.5">
+                  <b className="tnum">{p.sym}</b>
+                  <span className="tnum font-bold text-[var(--profit)]">▲{p.up}</span>
+                  <span aria-hidden className="flex h-1.5 w-8 overflow-hidden rounded-full bg-[var(--loss)]"><span className="h-full bg-[var(--profit)]" style={{ width: `${upW}%` }} /></span>
+                  <span className="tnum font-bold text-[var(--loss)]">▼{p.down}</span>
+                </span>
+              );
+            })}
+          </span>
+        )}
+        {data && data.failed.length > 0 && <span className="shrink-0 text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
       </div>
-
-      {/* today's news pressure per asset: up calls against down calls */}
-      {press.length > 0 && (
-        <div className="flex min-w-0 items-center gap-3 overflow-x-auto rounded-xl border border-border bg-surface px-3 py-2 text-xs [scrollbar-width:none]">
-          <span className="flex shrink-0 items-center gap-1.5 font-bold"><Gauge size={14} className="text-icon" />{LL(TX.pressure)}</span>
-          {press.map((p) => {
-            const tot = p.up + p.down, upW = Math.round((p.up / tot) * 100);
-            return (
-              <span key={p.sym} title={fill(LL(TX.pressTip), { s: symLabel(p.sym), u: p.up, d: p.down })} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1">
-                {symIcon(p.sym)}<b className="tnum">{p.sym}</b>
-                <span className="tnum font-bold text-[var(--profit)]">▲{p.up}</span>
-                <span aria-hidden className="flex h-1.5 w-12 overflow-hidden rounded-full bg-[var(--loss)]"><span className="h-full bg-[var(--profit)]" style={{ width: `${upW}%` }} /></span>
-                <span className="tnum font-bold text-[var(--loss)]">▼{p.down}</span>
-              </span>
-            );
-          })}
-        </div>
-      )}
 
       {/* the board: five columns that fill the screen, each scrolling on its own */}
       {rest.length > 0 && (

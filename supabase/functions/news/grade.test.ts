@@ -40,6 +40,6 @@ test("parseAi keeps only known assets and directions", () => {
   assert.match(aiPrompt([{ title: "A", summary: "" }, { title: "B", summary: "c" }]), /^0\. A\n1\. B — c$/);
 });
 
-test("parseAiTr reads translations by index", () => {
-  assert.deepEqual(parseAiTr('{"items":[{"i":1,"t":" الذهب يرتفع "},{"i":0,"a":[]},{"i":9,"t":"x"}]}', 2), ["", "الذهب يرتفع"]);
+test("parseAiTr reads translations by index and language", () => {
+  assert.deepEqual(parseAiTr('{"items":[{"i":1,"t":{"ar":" الذهب يرتفع ","fr":"L\'or monte","de":"x"}},{"i":0,"t":"plain"},{"i":9,"t":{"en":"x"}}]}', 2), [{}, { ar: "الذهب يرتفع", fr: "L'or monte" }]);
 });

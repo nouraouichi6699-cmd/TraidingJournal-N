@@ -1,5 +1,5 @@
 import { tickerOf, barsOf, priceAt, grade, tally, type Res } from "./grade.ts";
-import { AI_SYSTEM, aiPrompt, parseAi, parseAiTr, type AiAsset } from "./ai.ts";
+import { AI_SYSTEM, aiPrompt, parseAi, parseAiTr, type AiAsset, type Trs } from "./ai.ts";
 // Supabase Edge Function "news": aggregates public RSS feeds from several outlets.
 // Returns headline + short snippet + link to the original (never full articles).
 
@@ -9,7 +9,7 @@ interface Feed { source: string; urls: string[]; cat: Cat; bank?: string }
 type Dir = "up" | "down" | "flat";
 export interface Asset { sym: string; dir: Dir }
 export interface Impact { level: "high" | "medium" | "low"; assets: Asset[]; shock?: boolean }
-export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact; ai?: AiAsset[]; tr?: string; move?: { sym: string; pct: number } }
+export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact; ai?: AiAsset[]; trs?: Trs; move?: { sym: string; pct: number } }
 
 const FEEDS: Feed[] = [
   // fast market news
@@ -299,20 +299,20 @@ async function aiRead(items: Item[]): Promise<void> {
   const KEY = Deno.env.get("GROQ_API_KEY") ?? "";
   aiStats = { on: !!KEY, read: 0 };
   const since = new Date(Date.now() - 6 * 864e5).toISOString();
-  const r = await rest(`news_ai?select=item_id,assets,tr&created_at=gt.${since}&limit=5000`);
-  const known = new Map<string, { assets: AiAsset[]; tr: string | null }>();
+  const r = await rest(`news_ai?select=item_id,assets,trs&created_at=gt.${since}&limit=5000`);
+  const known = new Map<string, { assets: AiAsset[]; trs: Trs | null }>();
   // without the remembered readings every refresh would read everything again and burn the free quota: stop
   if (!r || !r.ok) { aiStats.error = `news_ai read failed${r ? ` (${r.status})` : ""}`; return; }
-  for (const x of (await r.json()) as { item_id: string; assets: AiAsset[]; tr: string | null }[]) known.set(x.item_id, x);
-  for (const i of items) { const k = known.get(i.id); if (k) { i.ai = k.assets; if (k.tr) i.tr = k.tr; } }
+  for (const x of (await r.json()) as { item_id: string; assets: AiAsset[]; trs: Trs | null }[]) known.set(x.item_id, x);
+  for (const i of items) { const k = known.get(i.id); if (k) { i.ai = k.assets; if (k.trs) i.trs = k.trs; } }
   if (!KEY) return;
   // the strongest stories first (they lead the page), then the newest; the rest are read on the next refreshes
   const rank = { high: 0, medium: 1, low: 2 } as const;
   const fresh = items
-    // not read yet, or read before translations existed
-    .filter((i) => !known.get(i.id)?.tr && Date.now() - +new Date(i.date) < 2 * 864e5)
+    // not read yet, or read before the three-language translations existed
+    .filter((i) => !known.get(i.id)?.trs && Date.now() - +new Date(i.date) < 2 * 864e5)
     .sort((a, b) => rank[a.impact.level] - rank[b.impact.level] || +new Date(b.date) - +new Date(a.date))
-    .slice(0, 75);
+    .slice(0, 60);
   // Groq retires models often (llama-3.3-70b-versatile was shut down in 2026): GROQ_MODEL overrides, else the
   // first of these that answers.
   const models = [Deno.env.get("GROQ_MODEL"), "openai/gpt-oss-120b", "openai/gpt-oss-20b"].filter(Boolean) as string[];
@@ -327,8 +327,9 @@ async function aiRead(items: Item[]): Promise<void> {
     }),
     signal: AbortSignal.timeout(25000),
   });
-  for (let k = 0; k < fresh.length; k += 25) {
-    const batch = fresh.slice(k, k + 25);
+  // 15 a call: three translations per headline make long answers
+  for (let k = 0; k < fresh.length; k += 15) {
+    const batch = fresh.slice(k, k + 15);
     try {
       let res = await ask(model, batch);
       // a retired or unknown model: try the next one
@@ -342,8 +343,8 @@ async function aiRead(items: Item[]): Promise<void> {
       const content = ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "";
       const out = parseAi(content, batch.length);
       const tr = parseAiTr(content, batch.length);
-      batch.forEach((i, n) => { i.ai = out[n]; if (tr[n]) i.tr = tr[n]; });
-      const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], tr: tr[n] || null, model }))) });
+      batch.forEach((i, n) => { i.ai = out[n]; if (Object.keys(tr[n]).length) i.trs = tr[n]; });
+      const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], trs: Object.keys(tr[n]).length ? tr[n] : null, model }))) });
       if (w && !w.ok) console.error(`news_ai write: ${w.status}`);
       aiStats.read += batch.length;
       aiStats.model = model;
@@ -375,7 +376,10 @@ async function addMoves(items: Item[]): Promise<void> {
   for (const i of recent) {
     const a = pick(i); if (!a) continue;
     const tk = tickerOf(a.sym)!, b = got.get(tk.t); if (!b) continue;
-    const p0 = priceAt(b, +new Date(i.date)), p1 = b[b.length - 1]?.c;
+    const t0 = +new Date(i.date), last = b[b.length - 1];
+    // no trading since the story (market closed: weekend, night): no move to show yet
+    if (!last || last.t <= t0 + 15 * 60_000) continue;
+    const p0 = priceAt(b, t0), p1 = last.c;
     if (!p0 || !p1) continue;
     const pct = ((p1 - p0) / p0) * 100 * (tk.inv ? -1 : 1);
     i.move = { sym: a.sym, pct: Math.round(pct * 100) / 100 };
