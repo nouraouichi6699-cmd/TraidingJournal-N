@@ -3,7 +3,7 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, BookOpen, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, BookOpen, Check, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
 import { keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
@@ -34,6 +34,10 @@ const TXT = {
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
   basis: X("Written from your {n} closed trades, {a} → {b}. The AI can make mistakes: check the key figures in your reports.", "مكتوب من صفقاتك المغلقة الـ{n}، {a} ← {b}. قد يخطئ الذكاء الاصطناعي: تحقّق من الأرقام المهمة في تقاريرك.", "Écrit à partir de vos {n} trades clôturés, {a} → {b}. L'IA peut se tromper : vérifiez les chiffres clés dans vos rapports."),
+  mic: X("Speak your question", "قل سؤالك بصوتك", "Dites votre question"),
+  micStop: X("Stop listening", "أوقف الاستماع", "Arrêter l'écoute"),
+  listen: X("Read aloud", "اقرأ بصوت عالٍ", "Lire à voix haute"),
+  listenStop: X("Stop reading", "أوقف القراءة", "Arrêter la lecture"),
   learn: X("To learn more", "لتتعلّم أكثر", "Pour aller plus loin"),
   tryRule: X("Try this rule in What if", "جرّب القاعدة في «ماذا لو»", "Essayer la règle dans « Et si ? »"),
   adoptRule: X("Adopt this rule", "تبنَّ هذه القاعدة", "Adopter cette règle"),
@@ -351,6 +355,39 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const [turns, setTurns] = useState<ChatTurn[]>(readChat);
   const [typing, setTyping] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
+  // voice: the browser's own speech recognition (question by voice) and speech synthesis (answer read aloud)
+  const speechLang = lang === "ar" ? "ar-TN" : lang === "fr" ? "fr-FR" : "en-US";
+  type Rec = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: (() => void) | null };
+  const RecCtor = typeof window !== "undefined" ? ((window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition) : undefined;
+  const rec = useRef<Rec | null>(null);
+  const [hearing, setHearing] = useState(false);
+  const hear = () => {
+    if (!RecCtor) return;
+    if (hearing) { rec.current?.stop(); return; }
+    const r = new RecCtor();
+    r.lang = speechLang; r.interimResults = true; r.continuous = false;
+    const before = draft.trim();
+    r.onresult = (e) => { const said = Array.from(e.results).map((x) => x[0].transcript).join(" "); setDraft(`${before ? `${before} ` : ""}${said}`.slice(0, 1000)); };
+    r.onend = () => { setHearing(false); rec.current = null; };
+    r.onerror = () => { setHearing(false); rec.current = null; };
+    rec.current = r; setHearing(true);
+    try { r.start(); } catch { setHearing(false); }
+  };
+  useEffect(() => () => rec.current?.stop(), []);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const [speaking, setSpeaking] = useState<number | null>(null);
+  const speak = (i: number, text: string) => {
+    if (!canSpeak) return;
+    window.speechSynthesis.cancel();
+    if (speaking === i) { setSpeaking(null); return; }
+    const u = new SpeechSynthesisUtterance(text.replace(/\*\*|##|`|[_>]/g, "").replace(/\n+/g, ". ").slice(0, 3000));
+    u.lang = speechLang;
+    const v = window.speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(speechLang.slice(0, 2)));
+    if (v) u.voice = v;
+    u.onend = () => setSpeaking(null); u.onerror = () => setSpeaking(null);
+    setSpeaking(i); window.speechSynthesis.speak(u);
+  };
+  useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, [canSpeak]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<AskError | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -525,6 +562,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                       <button type="button" onClick={() => void ask(T(TXT.simplerQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Sparkles size={13} />{T(TXT.simpler)}</button>
                     </>}
                     <span className="ms-auto flex gap-0.5">
+                      {canSpeak && <button type="button" aria-pressed={speaking === i} title={T(speaking === i ? TXT.listenStop : TXT.listen)} aria-label={T(speaking === i ? TXT.listenStop : TXT.listen)} onClick={() => speak(i, m.content)} className={`grid h-9 w-9 place-items-center rounded-lg ${speaking === i ? "text-[#d4a017]" : "text-muted hover:text-text"}`}>{speaking === i ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>}
                       <button type="button" aria-pressed={m.rating === 1} title={T(TXT.good)} aria-label={T(TXT.good)} onClick={() => { keepTaste(m.content, m.rating === 1 ? null : 1); setTurns((t) => t.map((x, j) => (j === i ? { ...x, rating: x.rating === 1 ? undefined : 1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === 1 ? "text-[#d4a017]" : "text-muted hover:text-text"}`}><ThumbsUp size={14} /></button>
                       <button type="button" aria-pressed={m.rating === -1} title={T(TXT.bad)} aria-label={T(TXT.bad)} disabled={busy} onClick={() => { keepTaste(m.content, m.rating === -1 ? null : -1); if (m.rating !== -1 && i === turns.length - 1) { void ask(T(TXT.retryQ), i); return; } setTurns((t) => t.map((x, j): ChatTurn => (j === i ? { ...x, rating: x.rating === -1 ? undefined : -1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === -1 ? "text-[var(--loss)]" : "text-muted hover:text-text"}`}><ThumbsDown size={14} /></button>
                     </span>
@@ -565,6 +603,8 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             <textarea ref={area} dir="auto" rows={1} value={draft} maxLength={1000} placeholder={T(TXT.placeholder)} aria-label={T(TXT.placeholder)} onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void ask(draft); } }}
               className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-text outline-none placeholder:text-muted" />
+            {RecCtor && <button type="button" onClick={hear} aria-pressed={hearing} title={T(hearing ? TXT.micStop : TXT.mic)} aria-label={T(hearing ? TXT.micStop : TXT.mic)}
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${hearing ? "animate-pulse bg-[var(--loss)] text-white" : "text-muted hover:text-[#d4a017]"}`}>{hearing ? <MicOff size={17} /> : <Mic size={17} />}</button>}
             <button type="submit" disabled={busy || !draft.trim()} aria-label={T(TXT.send)} className="tone-solid adv-send grid h-11 w-11 shrink-0 place-items-center rounded-xl disabled:opacity-40"><SendHorizontal size={17} className="rtl:-scale-x-100" /></button>
           </form>
           <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-muted"><Lock size={11} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
