@@ -251,3 +251,26 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     recent: closed.slice(-40).map((t) => ({ closed: t.exitTime, symbol: t.symbol, side: t.side, qty: t.qty, pnl: r2(t.pnl as number), minutes: minutes(t), stopLoss: t.sl != null && t.sl > 0 })),
   };
 }
+
+// ---------- progress: the trades a piece of advice is about, this month against last month ----------
+
+export interface Progress { cur: { n: number; net: number; wr: number }; prev: { n: number; net: number; wr: number } }
+/** For advice about a group of trades (a weekday, entry hours, a market, a side, news releases): the group's result
+ *  this calendar month and last month, by close day. `today`: "YYYY-MM-DD" (the trader's day). Null when the advice
+ *  is not about a group, or neither month has a trade in it. */
+export function progressOf(a: Pick<Advice, "id" | "data">, trades: Trade[], today: string, newsZone?: (t: Trade) => string | null): Progress | null {
+  const d = a.data, inside = (t: Trade, h: number, end: number) => { const x = hourOf(t); return h < end ? x >= h && x < end : x >= h || x < end; };
+  const pick: ((t: Trade) => boolean) | null =
+    a.id === "weekday" ? (t) => weekday(t.entryTime ?? t.exitTime ?? "") === Number(d.d)
+      : a.id === "hours" ? (t) => inside(t, Number(d.a), Number(d.b))
+        : a.id === "symbol" || a.id === "mainSymbol" || a.id === "mainSymbol0" ? (t) => t.symbol === d.s
+          : a.id === "side" ? (t) => t.side === d.side
+            : a.id === "news" && newsZone ? (t) => ["before", "atRelease", "held"].includes(newsZone(t) ?? "")
+              : null;
+  if (!pick) return null;
+  const m = today.slice(0, 7), y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7));
+  const prevM = mo === 1 ? `${y - 1}-12` : `${y}-${String(mo - 1).padStart(2, "0")}`;
+  const of = (month: string) => stat(trades.filter((t) => isClosed(t) && (t.exitTime ?? "").slice(0, 7) === month && pick(t)));
+  const cur = of(m), prev = of(prevM);
+  return cur.n || prev.n ? { cur, prev } : null;
+}

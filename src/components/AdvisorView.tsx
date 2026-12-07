@@ -6,7 +6,7 @@ import PlanCard from "./PlanCard";
 import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
-import { advise, journalContext, MIN_TRADES, type Advice, type Plan, type Topic } from "../lib/advisor";
+import { advise, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
 import { useConverted } from "../useConverted";
@@ -80,6 +80,12 @@ const TXT = {
   pAll: X("All time", "كل الفترة", "Depuis le début"),
   pMonth: X("This month", "هذا الشهر", "Ce mois-ci"),
   pWeek: X("This week", "هذا الأسبوع", "Cette semaine"),
+  progress: X("Progress", "التقدّم", "Progrès"),
+  thisMonth: X("This month", "هذا الشهر", "Ce mois-ci"),
+  lastMonth: X("Last month", "الشهر الماضي", "Le mois dernier"),
+  better: X("better", "أحسن", "mieux"),
+  worse: X("worse", "أسوأ", "pire"),
+  pRow: X("{nT}, {net}, {wr} won", "{nT}، {net}، ربحت {wr}", "{nT}, {net}, {wr} gagnants"),
   showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
   showLess: X("Show less", "أقل", "Moins"),
   ofBal: X("{p} of your starting balance", "{p} من رأس مالك الأول", "{p} de votre capital de départ"),
@@ -205,6 +211,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     ? (t: Trade) => classifyZone(t.symbol, t.entryTime, t.exitTime, allEventsByDay.get(dayKey(t))?.events ?? [], zoneSettings).zone
     : undefined), [allEventsByDay, zoneSettings]);
   const res: Plan = useMemo(() => advise(inputs, true, newsZone), [inputs, newsZone]);
+  const today = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; })();
   const actual = useMemo(() => inputs.reduce((s, x) => s + (x.trade.pnl as number), 0), [inputs]);
   const losing = useMemo(() => inputs.filter((x) => (x.trade.pnl as number) < 0).length, [inputs]);
   // both running totals for the plan card: yours, and with the plan's rules (or yours alone when there is no plan)
@@ -308,6 +315,27 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             <ArrowRight size={15} className="tone-text mt-0.5 shrink-0 rtl:-scale-x-100" />
             <p className="text-sm font-medium leading-relaxed text-text">{tint(text(a, 2))}</p>
           </div>
+          {(() => {
+            // the same group of trades this month against last month (all the history, whatever the period shown)
+            const pg = progressOf(a, list, today, newsZone);
+            if (!pg) return null;
+            const up = pg.cur.n && pg.prev.n ? Math.sign(pg.cur.net - pg.prev.net) : 0; // a higher result is better, for a weakness or a strength
+            const row = (lbl: L, x: { n: number; net: number; wr: number }) => (
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <span className="text-muted">{T(lbl)}</span>
+                <span className="text-text">{x.n ? tint(ltrNumbers(T(TXT.pRow).replace("{nT}", nTrades(x.n)).replace("{net}", money(x.net, true)).replace("{wr}", `${x.wr.toFixed(0)}%`))) : "—"}</span>
+              </div>
+            );
+            return (
+              <div className="mt-3 space-y-1 rounded-xl border border-border px-3 py-2 text-[11px]">
+                <p className="flex items-center gap-1.5 font-semibold text-text">{T(TXT.progress)}
+                  {up !== 0 && <span className={`rounded-full px-1.5 ${up > 0 ? "adv-up" : "adv-down"}`}>{up > 0 ? "▲" : "▼"} {T(up > 0 ? TXT.better : TXT.worse)}</span>}
+                </p>
+                {row(TXT.lastMonth, pg.prev)}
+                {row(TXT.thisMonth, pg.cur)}
+              </div>
+            );
+          })()}
           {a.halves && (
             <div className="mt-3.5 space-y-1.5 text-[11px]">
               <p className="flex items-center gap-1.5 text-muted">{both ? <CircleCheck size={12} className="tone-emerald tone-text" /> : <Info size={12} />}{T(both ? TXT.both : TXT.oneHalf)}</p>

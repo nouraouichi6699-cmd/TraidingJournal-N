@@ -2,7 +2,7 @@
 // replays) on the same synthetic journal (scratch adv2/gen.py: 90 trades with built-in habits). Run: npx tsx src/lib/advisor.test.ts
 import type { Trade } from "../types";
 import type { Path } from "./path";
-import { advise, journalContext, nice } from "./advisor";
+import { progressOf, advise, journalContext, nice } from "./advisor";
 import type { SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
@@ -168,6 +168,17 @@ console.log("-- Trading around high-impact releases");
   is("news: found", !!a); t("news: trades", a?.n, 12); t("news: effect of skipping them", a?.impact, 600); t("news: first half", a?.halves?.[0], 300);
   t("news: win rate away from releases", Number(a?.data.cwr), 100);
   is("news: none without the calendar", !advise(toInputs(rows)).advice.some((x) => x.id === "news"));
+}
+
+console.log("-- Progress: this month against last month");
+{
+  const mk = (no: number, day: string, pnl: number): Trade => ({ key: `p${no}`, accountId: "a", no, symbol: "EURUSD", side: "long", qty: 1, entryTime: `${day} 10:00`, entryPrice: 1, exitTime: `${day} 10:30`, exitPrice: 1, pnl, returnPct: null, commission: 0, status: "closed" });
+  // Tuesdays: 2026-11-03 and 11-10 (last month), 2026-12-01 (this month); a Monday that does not count
+  const ts = [mk(1, "2026-11-03", -20), mk(2, "2026-11-10", -10), mk(3, "2026-12-01", 15), mk(4, "2026-11-02", -99)];
+  const p = progressOf({ id: "weekday", data: { d: 1 } }, ts, "2026-12-07");
+  t("progress: this month trades", p?.cur.n, 1); t("progress: this month net", p?.cur.net, 15); t("progress: last month net", p?.prev.net, -30); t("progress: last month win rate", p?.prev.wr, 0);
+  is("progress: none for advice not about a group", progressOf({ id: "streak", data: { n: 2 } }, ts, "2026-12-07") === null);
+  is("progress: January looks back at December", progressOf({ id: "weekday", data: { d: 1 } }, [mk(5, "2026-12-29", 5)], "2027-01-04")?.prev.n === 1);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
