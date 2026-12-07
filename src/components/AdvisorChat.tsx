@@ -3,10 +3,11 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, Clock3, Coins, CornerDownRight, Flame, Footprints, Lock, RotateCcw, SendHorizontal, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
-import { askAdvisor, type AskError, type Turn } from "../lib/advisorChat";
+import { askAdvisor, splitExtras, type AskError, type ChartKey, type Turn } from "../lib/advisorChat";
+import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
 
 type L = [string, string, string]; // en, ar, fr
@@ -30,6 +31,18 @@ const TXT = {
   hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
+  tryRule: X("Try this rule in What if", "جرّب القاعدة في «ماذا لو»", "Essayer la règle dans « Et si ? »"),
+  adoptRule: X("Adopt this rule", "تبنَّ هذه القاعدة", "Adopter cette règle"),
+  adoptedRule: X("Rule adopted", "القاعدة متبنّاة", "Règle adoptée"),
+  deeper: X("Go deeper", "تعمّق أكثر", "Approfondir"),
+  simpler: X("Simpler", "بسّطها", "Plus simple"),
+  deeperQ: X("Go deeper on your last answer: more evidence from my journal and the next level of the problem.", "تعمّق أكثر في جوابك الأخير: أدلّة أكثر من سجلي والمستوى التالي من المشكلة.", "Approfondis ta dernière réponse : plus de preuves tirées de mon journal et le niveau suivant du problème."),
+  simplerQ: X("Explain your last answer more simply, in three short lines.", "اشرح جوابك الأخير ببساطة، في ثلاثة أسطر قصيرة.", "Explique ta dernière réponse plus simplement, en trois lignes courtes."),
+  retryQ: X("That answer did not help me. Look at my journal from another angle.", "هذا الجواب لم يفدني. انظر إلى سجلي من زاوية أخرى.", "Cette réponse ne m'a pas aidé. Regarde mon journal sous un autre angle."),
+  good: X("Helpful", "مفيد", "Utile"),
+  bad: X("Not helpful: try another angle", "غير مفيد: جرّب زاوية أخرى", "Pas utile : un autre angle"),
+  chart: { bySession: X("By session (UTC)", "حسب الجلسة (UTC)", "Par session (UTC)"), byEntryHour: X("By entry hour", "حسب ساعة الدخول", "Par heure d'entrée"), byWeekday: X("By weekday", "حسب اليوم", "Par jour"),
+    bySymbol: X("By market", "حسب السوق", "Par marché"), bySide: X("By side", "حسب الاتجاه", "Par sens"), byMonth: X("By month", "حسب الشهر", "Par mois") } as Record<ChartKey, L>,
   failed: X("The advisor could not answer right now. Try again in a moment.", "تعذّر على المستشار الإجابة الآن. حاول بعد قليل.", "Le conseiller n'a pas pu répondre. Réessayez dans un instant."),
 };
 /** Starter questions, each with its own colour. */
@@ -189,7 +202,37 @@ function Typed({ text, onDone }: { text: string; onDone: () => void }) {
   return <div aria-busy={n < text.length}><Answer text={text.slice(0, n)} calm />{n < text.length && <span aria-hidden="true" className="adv-caret" />}</div>;
 }
 
-export type ChatTurn = Turn & { followups?: string[]; persona?: Mood };
+type ChartRow = { k: string; n: number; net: number };
+export type ChatTurn = Turn & { followups?: string[]; persona?: Mood;
+  /** the chart the answer asked for, from the trader's own numbers at the time */ chart?: { key: ChartKey; rows: ChartRow[] };
+  /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1 };
+/** The breakdown an answer asked for, out of the journal summary sent with the question. */
+function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
+  if (!key || !ctx || typeof ctx !== "object") return undefined;
+  const c = ctx as Record<string, unknown>, src = key === "bySession" ? (c.behaviour as Record<string, unknown> | undefined)?.bySessionUtc : c[key];
+  if (!Array.isArray(src)) return undefined;
+  const rows = src.filter((x) => x && typeof x.k === "string" && Number.isFinite(x.net) && Number.isFinite(x.n)).slice(0, 24).map((x) => ({ k: x.k as string, n: x.n as number, net: x.net as number }));
+  return rows.length > 1 ? { key, rows } : undefined;
+}
+/** A small bar chart of the trader's own results: one bar per group, gains up in green, losses down in red. */
+function MiniChart({ rows, title, money }: { rows: ChartRow[]; title: string; money: (v: number) => string }) {
+  const max = Math.max(1, ...rows.map((r) => Math.abs(r.net)));
+  return (
+    <figure className="mt-4 rounded-xl border border-border bg-[var(--bg)] p-3">
+      <figcaption className="mb-2 text-xs font-semibold text-muted">{title}</figcaption>
+      <div dir="ltr" className="flex h-28 items-stretch gap-1" role="img" aria-label={rows.map((r) => `${r.k}: ${money(r.net)}`).join(", ")}>
+        {rows.map((r) => (
+          <div key={r.k} className="flex min-w-0 flex-1 flex-col items-center" title={`${r.k}: ${money(r.net)} (${r.n})`}>
+            <div className="flex w-full flex-1 flex-col justify-end">{r.net > 0 && <div className="mx-auto w-full max-w-[22px] rounded-t" style={{ height: `${(r.net / max) * 100}%`, background: "var(--profit)" }} />}</div>
+            <div className="h-px w-full bg-[var(--border)]" />
+            <div className="flex w-full flex-1 flex-col">{r.net < 0 && <div className="mx-auto w-full max-w-[22px] rounded-b" style={{ height: `${(-r.net / max) * 100}%`, background: "var(--loss)" }} />}</div>
+            <span className="mt-1 w-full truncate text-center text-[9.5px] text-muted">{r.k}</span>
+          </div>
+        ))}
+      </div>
+    </figure>
+  );
+}
 const STORE = "mizan-advisor-chat"; // { v: 1, turns }: the conversation, synced like the other settings
 const readChat = (): ChatTurn[] => {
   try {
@@ -207,11 +250,14 @@ const keepSaid = (answer: string) => {
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
-export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
+export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card, starters, onTryRule, adoptFor, money = (v: number) => `${v > 0 ? "+" : ""}${v}` }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
   /** which candle answers (null: the advisor as a whole, shown as the logo) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
   /** the floating button (off where the page has its own buttons) */ fab?: boolean;
   /** in the page instead of a side panel (no button, no overlay, always open) */ inline?: boolean;
-  /** each candle's own line (why it feels so, from your numbers) and questions, for the empty chat */ card?: (m: Mood) => { why: ReactNode; qs: string[] } }) {
+  /** each candle's own line (why it feels so, from your numbers) and questions, for the empty chat */ card?: (m: Mood) => { why: ReactNode; qs: string[] };
+  /** questions written from the trader's own numbers (with what each costs), for the empty chat */ starters?: string[];
+  /** a proposed rule: replay it in What if; and, when it is one of the advisor's findings, adopt it */ onTryRule?: (r: Partial<Rules>) => void;
+  adoptFor?: (r: Partial<Rules>) => { on: boolean; toggle: () => void } | null; money?: (v: number) => string }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
   const P = persona ? PERSONA[persona] : null;
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
@@ -291,14 +337,21 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     window.addEventListener("keydown", key);
     return () => { clearTimeout(t); window.removeEventListener("keydown", key); };
   }, [open, inline]);
-  const ask = async (q: string) => {
+  /** `rate`: an answer marked unhelpful on the way (its index), kept with the new question */
+  const ask = async (q: string, rate?: number) => {
     const question = q.trim();
     if (!question || busy) return;
-    const history = turns;
+    const history = rate == null ? turns : turns.map((x, j): ChatTurn => (j === rate ? { ...x, rating: -1 } : x));
     setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
-    const r = await askAdvisor(question, lang, context(), history, persona, readSaid());
+    const ctx = context();
+    const r = await askAdvisor(question, lang, ctx, history, persona, readSaid());
     setBusy(false);
-    if ("answer" in r) { keepSaid(r.answer); setTurns((t) => [...t, { role: "assistant", content: r.answer, followups: r.followups, ...(persona ? { persona } : {}) }]); setTyping(history.length + 1); }
+    if ("answer" in r) {
+      const ex = splitExtras(r.answer), chart = chartOf(ctx, ex.chart);
+      keepSaid(ex.answer);
+      setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}) }]);
+      setTyping(history.length + 1);
+    }
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
   };
   const asked = useRef(0);
@@ -361,7 +414,8 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
               </div>
               <div className="grid gap-2.5">
                 {(persona && card ? card(persona).qs.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
-                  : P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
+                  : P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
+                  : starters?.length ? starters.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
                   <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${inline ? "gold" : tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
                     <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>
                     <span className="min-w-0 flex-1 text-sm font-medium text-text">{T(q)}</span>
@@ -382,7 +436,29 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                 <p className="tone-text mb-1.5 text-xs font-semibold">{m.persona ? T(PERSONA[m.persona].name) : T(TXT.me)}</p>
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
                   {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm />}
+                  {typing !== i && m.chart && <MiniChart rows={m.chart.rows} title={T(TXT.chart[m.chart.key])} money={money} />}
+                  {typing !== i && m.rule && (onTryRule || adoptFor) && (() => {
+                    const ad = adoptFor?.(m.rule);
+                    return (
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {onTryRule && <button type="button" onClick={() => onTryRule(m.rule as Partial<Rules>)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 text-xs font-bold text-black hover:brightness-110"><Sparkles size={14} />{T(TXT.tryRule)}</button>}
+                        {ad && <button type="button" aria-pressed={ad.on} onClick={ad.toggle} className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold ${ad.on ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-[#d4a017]/60 text-[#d4a017] hover:bg-[#d4a017]/10"}`}>{ad.on ? <Check size={14} /> : <Flag size={14} />}{T(ad.on ? TXT.adoptedRule : TXT.adoptRule)}</button>}
+                      </div>
+                    );
+                  })()}
                 </div>
+                {typing !== i && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                    {i === turns.length - 1 && !busy && <>
+                      <button type="button" onClick={() => void ask(T(TXT.deeperQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Layers size={13} />{T(TXT.deeper)}</button>
+                      <button type="button" onClick={() => void ask(T(TXT.simplerQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Sparkles size={13} />{T(TXT.simpler)}</button>
+                    </>}
+                    <span className="ms-auto flex gap-0.5">
+                      <button type="button" aria-pressed={m.rating === 1} title={T(TXT.good)} aria-label={T(TXT.good)} onClick={() => setTurns((t) => t.map((x, j) => (j === i ? { ...x, rating: x.rating === 1 ? undefined : 1 } : x)))} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === 1 ? "text-[#d4a017]" : "text-muted hover:text-text"}`}><ThumbsUp size={14} /></button>
+                      <button type="button" aria-pressed={m.rating === -1} title={T(TXT.bad)} aria-label={T(TXT.bad)} disabled={busy} onClick={() => { if (m.rating !== -1 && i === turns.length - 1) { void ask(T(TXT.retryQ), i); return; } setTurns((t) => t.map((x, j): ChatTurn => (j === i ? { ...x, rating: x.rating === -1 ? undefined : -1 } : x))); }} className={`grid h-9 w-9 place-items-center rounded-lg ${m.rating === -1 ? "text-[var(--loss)]" : "text-muted hover:text-text"}`}><ThumbsDown size={14} /></button>
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           ))}

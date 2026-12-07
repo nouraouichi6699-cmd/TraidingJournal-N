@@ -6,7 +6,7 @@ import PlanCard from "./PlanCard";
 import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
-import { advise, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
+import { advise, behaviourOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
 import { useConverted } from "../useConverted";
@@ -94,6 +94,15 @@ const TXT = {
   showWeak: X("Show weak ({n})", "أظهر الضعيفة ({n})", "Voir les faibles ({n})"),
   hideWeak: X("Hide weak", "أخفِ الضعيفة", "Masquer les faibles"),
   onlyWeak: X("Only weak evidence here: tap “Show weak” to see it.", "هنا أدلة ضعيفة فقط: اضغط «أظهر الضعيفة» لرؤيتها.", "Seulement des preuves faibles ici : touchez « Voir les faibles »."),
+  sqAfterLoss: X("Why do I lose right after a loss? ({v} on {n} trades)", "لماذا أخسر مباشرة بعد خسارة؟ ({v} على {n} صفقة)", "Pourquoi je perds juste après une perte ? ({v} sur {n} trades)"),
+  sqSizeUp: X("Why do I size up after a loss? ({v} on {n} trades)", "لماذا أكبّر الحجم بعد خسارة؟ ({v} على {n} صفقة)", "Pourquoi j'augmente la taille après une perte ? ({v} sur {n} trades)"),
+  sqTwo: X("What should I do after two losses in a row? ({v})", "ماذا أفعل بعد خسارتين متتاليتين؟ ({v})", "Que faire après deux pertes d'affilée ? ({v})"),
+  sqNoStop: X("What do my trades without a stop cost me? ({v} on {n} trades)", "كم تكلّفني صفقاتي بلا وقف خسارة؟ ({v} على {n} صفقة)", "Combien me coûtent mes trades sans stop ? ({v} sur {n} trades)"),
+  sqOver: X("Am I overtrading? (days with 4+ trades: {v})", "هل أتداول أكثر من اللازم؟ (أيام فيها 4 صفقات أو أكثر: {v})", "Est-ce que je surtrade ? (jours à 4+ trades : {v})"),
+  sqLater: X("Should I stop after my first trade of the day? (later trades: {v})", "هل أتوقف بعد أول صفقة في اليوم؟ (الصفقات بعدها: {v})", "Dois-je m'arrêter après le premier trade du jour ? (les suivants : {v})"),
+  sqBadDay: X("How do I trade the day after a losing day? ({v})", "كيف أتداول في اليوم الذي يلي يوماً خاسراً؟ ({v})", "Comment trader le lendemain d'un jour perdant ? ({v})"),
+  sqHold: X("Do I hold my losers too long? ({l} min against {w} min)", "هل أُبقي صفقاتي الخاسرة مفتوحة طويلاً؟ ({l} دقيقة مقابل {w})", "Est-ce que je garde mes pertes trop longtemps ? ({l} min contre {w} min)"),
+  sqFix: X("Explain “{t}”: why would it add {v}?", "اشرح «{t}»: لماذا سيضيف {v}؟", "Explique « {t} » : pourquoi ajouterait-elle {v} ?"),
   week: X("This week", "هذا الأسبوع", "Cette semaine"),
   wTrades: X("Trades", "الصفقات", "Trades"),
   wNet: X("Result", "النتيجة", "Résultat"),
@@ -301,6 +310,30 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const candleCard = (m: Mood) => ({ why: tint(RLM + ltrNumbers(plain(why[m]))), qs: [T(TXT.qWhy[m]), ...PERSONA[m].ask.slice(0, 2).map(T)] });
 
   const face = mood.mood;
+  // starter questions written from the trader's own numbers: the costliest habits first
+  const beh = useMemo(() => behaviourOf(inputs.map((x) => x.trade).filter((t) => t.status === "closed" && t.pnl != null).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""))), [inputs]);
+  const starters = (() => {
+    const out: { q: string; w: number }[] = [], m = (v: number) => money(v, true);
+    const add = (x: L, v: number, n: number, min = 5) => { if (n >= min && v < 0) out.push({ q: ltrNumbers(T(x).replace("{v}", m(v)).replace("{n}", String(n))), w: -v }); };
+    add(TXT.sqAfterLoss, beh.tradeWithin30MinAfterLoss.net, beh.tradeWithin30MinAfterLoss.n);
+    add(TXT.sqSizeUp, beh.biggerSizeRightAfterLoss.net, beh.biggerSizeRightAfterLoss.n, 3);
+    add(TXT.sqTwo, beh.afterTwoLossesInARow.net, beh.afterTwoLossesInARow.n);
+    add(TXT.sqNoStop, beh.withoutStopLoss.net, beh.withoutStopLoss.n);
+    add(TXT.sqOver, beh.tradesPerDay.fourOrMore.net, beh.tradesPerDay.fourOrMore.days, 3);
+    if (beh.firstTradeOfDay.net > 0) add(TXT.sqLater, beh.laterTradesOfDay.net, beh.laterTradesOfDay.n);
+    add(TXT.sqBadDay, beh.dayAfterALosingDay.net, beh.dayAfterALosingDay.n);
+    const { winners: w, losers: l } = beh.medianMinutesHeld;
+    if (w != null && l != null && l >= w * 1.5 && l - w >= 10) out.push({ q: ltrNumbers(T(TXT.sqHold).replace("{l}", String(l)).replace("{w}", String(w))), w: 1 });
+    const fix = byKind("fix")[0];
+    if (fix?.impact) out.push({ q: ltrNumbers(T(TXT.sqFix).replace("{t}", plain(text(fix, 0))).replace("{v}", m(fix.impact))), w: fix.impact });
+    return out.sort((a, b) => b.w - a.w).slice(0, 4).map((x) => plain(x.q));
+  })();
+  // a rule the chat proposed: the finding with the same rules, if there is one, can be adopted from the answer
+  const sameRules = (a: Partial<Rules>, b: Partial<Rules>) => {
+    const norm = (r: Partial<Rules>) => JSON.stringify(Object.keys(r).sort().map((k) => [k, Array.isArray(r[k as keyof Rules]) ? [...(r[k as keyof Rules] as unknown[])].sort() : r[k as keyof Rules]]));
+    return norm(a) === norm(b);
+  };
+  const adoptFor = (r: Partial<Rules>) => { const a = res.advice.find((x) => x.rules && x.kind !== "strength" && sameRules(x.rules, r)); return a ? { on: isAdopted(a), toggle: () => toggleAdopt(a) } : null; };
 
   // one line per piece of advice: icon, title, the money, evidence as three dots; a tap opens the rest under it
   const card = (a: Advice) => {
@@ -464,7 +497,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
             <div className="flex min-w-0 flex-[999_1_480px]">
-              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency, { title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })) })} persona={persona} onPersona={setPersona} card={candleCard} fab={false} />
+              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency, { title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })) })} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
             </div>
             <div className="w-full xl:w-[380px] xl:shrink-0">
           {/* the advice in one column: each kind with its first three, then this week, then the notes */}

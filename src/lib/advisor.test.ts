@@ -3,6 +3,7 @@
 import type { Trade } from "../types";
 import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
+import { splitExtras, cleanRule } from "./advisorExtras";
 import type { SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
@@ -209,6 +210,16 @@ console.log("-- Risk per trade against the balance");
   t("behaviour: losers held (median minutes)", b.medianMinutesHeld.losers, 45); t("behaviour: winners held", b.medianMinutesHeld.winners, 20);
   t("behaviour: without a stop", b.withoutStopLoss.net, -80); t("behaviour: first trade of the day", b.firstTradeOfDay.net, -20);
   t("behaviour: the day after a losing day", b.dayAfterALosingDay.net, 50); t("behaviour: this week (from Monday 2 Nov)", b.thisWeek.n, 5);
+}
+{
+  // the chat's CHART / RULE lines: taken out of the answer, the rule kept only with fields the app can replay
+  const x = splitExtras("## Diagnosis\nYou lose after 16:00.\nCHART: byEntryHour\n**RULE:** {\"hours\": [9, 16], \"streak\": 2, \"sl\": 5}\n**Next step:** try it.");
+  is("extras: chart key", x.chart === "byEntryHour"); is("extras: lines removed", !/CHART|RULE/.test(x.answer) && x.answer.includes("Next step"));
+  is("extras: rule kept, unknown field dropped", JSON.stringify(x.rule) === JSON.stringify({ streak: 2, hours: [9, 16] }), JSON.stringify(x.rule));
+  is("extras: unknown chart ignored", splitExtras("a\nCHART: byMood").chart === null);
+  is("extras: bad values give no rule", cleanRule({ maxDay: 0, skipDays: [9], side: "up" }) === null);
+  is("extras: all seven days is no rule", cleanRule({ skipDays: [0, 1, 2, 3, 4, 5, 6] }) === null);
+  is("extras: broken JSON keeps the answer", splitExtras("text\nRULE: {nope}").rule === null && splitExtras("text\nRULE: {nope}").answer === "text");
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
