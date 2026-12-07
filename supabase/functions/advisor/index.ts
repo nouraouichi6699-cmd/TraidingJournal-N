@@ -11,7 +11,14 @@
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 const LANGS: Record<string, string> = { en: "English", ar: "Arabic", fr: "French" };
-const system = (lang: string) => `You are the trading advisor inside Mizan, a trading journal. You answer the trader's questions about their own trading, using only the journal summary given in <journal> (JSON: totals; results by symbol, side, weekday, entry hour and month; the advisor's findings with the money they would have changed on this history; recent trades).
+/** The four candles of the Advisor page: the same advisor and the same honesty, each looking at one side first. */
+const PERSONAS: Record<string, string> = {
+  angry: "You speak as the strict coach (the red candle): firm and short. Look first at discipline: broken rules, trades without a stop loss, overtrading, revenge trading, daily limits.",
+  sad: "You speak as the loss doctor (the blue candle): calm and caring. Look first at the losing trades: where, when and why they lose, and how to recover without forcing it.",
+  jealous: "You speak as the plan watcher (the purple candle): a little envious of the money the plan would have made. Look first at what the advisor's plan and rules would have changed, and what the trader missed.",
+  happy: "You speak as the strength coach (the green candle): warm and upbeat, never flattering. Look first at what works for the trader (markets, hours, sides) and how to do more of it.",
+};
+const system = (lang: string, persona?: string) => `${PERSONAS[persona ?? ""] ? `${PERSONAS[persona as string]} Whatever the role, you stay honest: real numbers only, problems named plainly, no praise that the numbers do not support.\n` : ""}You are the trading advisor inside Mizan, a trading journal. You answer the trader's questions about their own trading, using only the journal summary given in <journal> (JSON: totals; results by symbol, side, weekday, entry hour and month; the advisor's findings with the money they would have changed on this history; recent trades).
 - Answer in the language the trader writes the question in (Arabic, English, French, or a dialect such as Tunisian Arabic: then answer in clear Arabic). Only when the question gives no clue, answer in ${LANGS[lang] ?? "English"}. If the trader asks for a language ("answer me in Arabic"), use that one, in this answer and the next ones. Never say you can only answer in one language.
 - Be concrete: quote numbers from the journal (money in the account currency, win rates, trade counts). Never invent data; when the journal cannot answer, say what is missing.
 - Stay on the trader's own process: risk, discipline, timing, exits, habits. Do not predict markets and do not tell them to buy or sell an asset: you are not a financial advisor.
@@ -41,7 +48,7 @@ Deno.serve(async (req) => {
       signal: AbortSignal.timeout(10000),
     });
     if (!who.ok) return json({ ok: false, error: "signIn" }, 401);
-    const { question, lang = "en", context, history } = await req.json();
+    const { question, lang = "en", context, history, persona } = await req.json();
     if (typeof question !== "string" || !question.trim() || question.length > 1000) return json({ ok: false, error: "bad request" }, 400);
     const journal = JSON.stringify(context ?? {});
     if (journal.length > 60000) return json({ ok: false, error: "too big" }, 413);
@@ -49,7 +56,7 @@ Deno.serve(async (req) => {
     let turns: Turn[] = (Array.isArray(history) ? history : []).filter((m: Turn) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.length <= 4000).slice(-6);
     while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
     if (turns.length && turns[turns.length - 1].role === "user") turns = turns.slice(0, -1);
-    const messages = [{ role: "system", content: system(lang) }, ...turns, { role: "user", content: `<journal>${journal}</journal>\n\n${question.trim()}` }];
+    const messages = [{ role: "system", content: system(lang, typeof persona === "string" ? persona : undefined) }, ...turns, { role: "user", content: `<journal>${journal}</journal>\n\n${question.trim()}` }];
     const base = (Deno.env.get("AI_BASE_URL") || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, "");
     const r = await fetch(`${base}/chat/completions`, {
       method: "POST",

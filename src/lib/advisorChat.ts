@@ -16,9 +16,9 @@ export function splitFollowups(raw: string): { answer: string; followups: string
 }
 
 /** The AI's answer through the "advisor" edge function (with up to three follow-up questions), or why there is none. */
-export async function askAdvisor(question: string, lang: Lang, context: unknown, history: Turn[]): Promise<{ answer: string; followups: string[] } | { error: AskError }> {
+export async function askAdvisor(question: string, lang: Lang, context: unknown, history: Turn[], persona?: string | null): Promise<{ answer: string; followups: string[] } | { error: AskError }> {
   try {
-    const { data, error } = await supabase.functions.invoke("advisor", { body: { question, lang, context, history: history.map(({ role, content }) => ({ role, content })) } });
+    const { data, error } = await supabase.functions.invoke("advisor", { body: { question, lang, context, history: history.map(({ role, content }) => ({ role, content })), ...(persona ? { persona } : {}) } });
     if (error) {
       const status = error instanceof FunctionsHttpError ? (error.context as Response | undefined)?.status : undefined;
       return { error: status === 404 ? "notDeployed" : status === 401 ? "signIn" : status === 503 ? "noKey" : status === 429 ? "busy" : status ? "failed" : "unreachable" };

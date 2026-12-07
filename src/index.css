@@ -765,6 +765,20 @@ h6 {
   transition: transform .2s;
 }
 .adv-fab:hover { transform: translateY(-3px); }
+/* now and then the candle takes a stroll along the bottom edge and comes back (only where it was never dragged) */
+.adv-walk { animation: adv-walk 4.2s ease-in-out, adv-ping 2.8s ease-out infinite; }
+@keyframes adv-walk {
+  0%, 100% { transform: none; }
+  20% { transform: translate(-60px, -4px) rotate(-3deg); }
+  30% { transform: translate(-90px, 0) rotate(3deg); }
+  45% { transform: translate(-150px, -4px) rotate(-3deg); }
+  55% { transform: translate(-150px, 0); }
+  75% { transform: translate(-70px, -4px) rotate(3deg); }
+  90% { transform: translate(-10px, 0); }
+}
+.adv-hi { animation: adv-hi .35s cubic-bezier(.34, 1.56, .64, 1); }
+.adv-hi::after { content: ""; position: absolute; bottom: -6px; right: 22px; border: 6px solid transparent; border-top-color: #d4a017; border-bottom: 0; }
+@keyframes adv-hi { from { opacity: 0; transform: translateY(6px) scale(.9); } }
 @keyframes adv-ping {
   0% { box-shadow: 0 16px 36px -16px color-mix(in srgb, var(--c-violet) 70%, transparent), 0 0 0 0 color-mix(in srgb, var(--c-violet) 45%, transparent); }
   70%, 100% { box-shadow: 0 16px 36px -16px color-mix(in srgb, var(--c-violet) 70%, transparent), 0 0 0 14px transparent; }
@@ -784,7 +798,7 @@ h6 {
 .adv-caret { display: inline-block; width: .55em; height: 1.05em; margin-top: .4rem; border-radius: 2px; background: var(--tone); animation: adv-caret 1s steps(2) infinite; }
 @keyframes adv-caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .adv-fab, .adv-caret { animation: none; }
+  .adv-fab, .adv-caret, .adv-walk, .adv-hi { animation: none; }
   .adv-drawer, .adv-drawer[data-open], .adv-scrim, .adv-scrim[data-open] { transition: none; }
   .adv-reveal .adv-hbar { transform: none; transition: none; }
   .adv-tile:hover:not(:disabled), .adv-fab:hover, .adv-mood:hover { transform: none; }

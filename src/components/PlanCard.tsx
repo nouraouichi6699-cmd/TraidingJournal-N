@@ -69,10 +69,11 @@ const Bulb = () => (
 );
 
 export type PlanStep = { key: string; title: string; icon: LucideIcon };
-export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry, test, share, shareTip }: {
+export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry, test, share, shareTip, onAsk, askTitle, askHint }: {
   lang: Lang; currency: string | null; trades: number; impact: number | null; actual: number; losing: number; steps: PlanStep[];
   /** the plan picked on the first half and replayed on the second (see advise) */ test?: { found: number; tested: number; gain: number } | null;
   /** the plan's figure as a share of the starting balance ("+24%"), and what that means */ share?: string | null; shareTip?: string;
+  /** each candle can be asked a question (opens the chat as that candle) */ onAsk?: (m: Mood) => void; askTitle?: (m: Mood) => string; askHint?: string;
   curve: { a: number[]; b: number[] | null }; onTry: () => void;
 }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
@@ -181,12 +182,17 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
             </div>
           </div>
           <div className="relative grid h-[150px] grid-cols-4 items-end px-1 sm:h-[160px]">
+            {askHint && onAsk && <span className="pc-muted absolute -top-1 inset-x-0 text-center text-[11px] font-semibold">{askHint}</span>}
             {crew.map((m, i) => (
               <div key={m.mood} className={`pc-s${i + 1} flex justify-center`}>
                 <div className="relative">
                   {m.mood === "happy" && impact != null && <Bulb />}
                   {m.say && <div dir="auto" className="pc-bub" style={{ "--tone": m.tone } as CSSProperties}>{m.say}</div>}
-                  <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />
+                  {onAsk ? (
+                    <button type="button" onClick={() => onAsk(m.mood)} title={askTitle?.(m.mood)} aria-label={askTitle?.(m.mood)} className="pc-ask block rounded-2xl transition-transform hover:-translate-y-1 focus-visible:-translate-y-1">
+                      <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />
+                    </button>
+                  ) : <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />}
                 </div>
               </div>
             ))}

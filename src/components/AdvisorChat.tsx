@@ -27,6 +27,9 @@ const TXT = {
   noKey: X("Add your free Gemini API key in Supabase › Edge Functions › Secrets, named GEMINI_API_KEY.", "أضف مفتاح Gemini API المجاني في Supabase › Edge Functions › Secrets باسم GEMINI_API_KEY.", "Ajoutez votre clé API Gemini gratuite dans Supabase › Edge Functions › Secrets, nommée GEMINI_API_KEY."),
   busy: X("Today's free AI quota is used up. Try again tomorrow.", "انتهت حصة الذكاء الاصطناعي المجانية لهذا اليوم. حاول غداً.", "Le quota gratuit du jour est épuisé. Réessayez demain."),
   signIn: X("Sign in to use the chat.", "سجّل الدخول لاستخدام المحادثة.", "Connectez-vous pour utiliser le chat."),
+  hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
+  drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
+  everyone: X("All four", "الأربعة معاً", "Les quatre"),
   failed: X("The advisor could not answer right now. Try again in a moment.", "تعذّر على المستشار الإجابة الآن. حاول بعد قليل.", "Le conseiller n'a pas pu répondre. Réessayez dans un instant."),
 };
 /** Starter questions, each with its own colour. */
@@ -36,6 +39,18 @@ const ASK: { q: L; tone: Tone; icon: LucideIcon }[] = [
   { q: X("Which market should I focus on?", "على أي سوق يجب أن أركّز؟", "Sur quel marché me concentrer ?"), tone: "amber", icon: Coins },
   { q: X("What changed in my last month?", "ما الذي تغيّر في شهري الأخير؟", "Qu'est-ce qui a changé le mois dernier ?"), tone: "emerald", icon: TrendingUp },
 ];
+/** The four candles as advisors: a name, what they look at, and their own starter questions. */
+export const PERSONA: Record<Mood, { name: L; sub: L; ask: L[] }> = {
+  angry: { name: X("The strict coach", "المدرّب الصارم", "Le coach strict"), sub: X("Discipline and rules", "الانضباط والقواعد", "Discipline et règles"),
+    ask: [X("Which rule do I break the most?", "ما القاعدة التي أكسرها أكثر؟", "Quelle règle j'enfreins le plus ?"), X("Am I overtrading?", "هل أتداول أكثر من اللازم؟", "Est-ce que je surtrade ?"), X("What does trading without a stop cost me?", "كم يكلّفني التداول بلا وقف خسارة؟", "Combien me coûte trader sans stop ?")] },
+  sad: { name: X("The loss doctor", "طبيب الخسائر", "Le médecin des pertes"), sub: X("Where and why you lose", "أين ولماذا تخسر", "Où et pourquoi vous perdez"),
+    ask: [X("Where do most of my losses come from?", "من أين تأتي أغلب خسائري؟", "D'où viennent la plupart de mes pertes ?"), X("Why are my long trades losing?", "لماذا تخسر صفقات الشراء عندي؟", "Pourquoi mes achats perdent-ils ?"), X("How do I recover after a bad day?", "كيف أتعافى بعد يوم سيّئ؟", "Comment me remettre d'une mauvaise journée ?")] },
+  jealous: { name: X("The plan watcher", "حارس الخطّة", "Le gardien du plan"), sub: X("What the plan would have changed", "ما كانت الخطّة ستغيّره", "Ce que le plan aurait changé"),
+    ask: [X("How much did ignoring my plan cost me?", "كم كلّفني تجاهل خطّتي؟", "Combien m'a coûté d'ignorer mon plan ?"), X("Which rule would help me most?", "أي قاعدة ستفيدني أكثر؟", "Quelle règle m'aiderait le plus ?"), X("What did I miss last month?", "ماذا فاتني الشهر الماضي؟", "Qu'ai-je manqué le mois dernier ?")] },
+  happy: { name: X("The strength coach", "مدرّب نقاط القوّة", "Le coach des forces"), sub: X("What works for you", "ما ينجح معك", "Ce qui marche pour vous"),
+    ask: [X("What am I doing well?", "ما الذي أفعله جيّداً؟", "Qu'est-ce que je fais bien ?"), X("What are my best trading hours?", "ما أفضل ساعات تداولي؟", "Quelles sont mes meilleures heures ?"), X("How can I do more of what works?", "كيف أكرّر ما ينجح معي أكثر؟", "Comment faire plus de ce qui marche ?")] },
+};
+export const STARTERS = ASK;
 export const dly = (ms: number) => ({ "--d": `${ms}ms` }) as CSSProperties;
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -174,7 +189,7 @@ function Typed({ text, onDone }: { text: string; onDone: () => void }) {
   return <div aria-busy={n < text.length}><Answer text={text.slice(0, n)} calm />{n < text.length && <span aria-hidden="true" className="adv-caret" />}</div>;
 }
 
-export type ChatTurn = Turn & { followups?: string[] };
+export type ChatTurn = Turn & { followups?: string[]; persona?: Mood };
 const STORE = "mizan-advisor-chat"; // { v: 1, turns }: the conversation, synced like the other settings
 const readChat = (): ChatTurn[] => {
   try {
@@ -185,8 +200,59 @@ const readChat = (): ChatTurn[] => {
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
-export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request, context }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown }) {
+export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
+  /** which candle answers (null: the advisor as a whole, with the page's mood) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
+  const mood = persona ?? pageMood, P = persona ? PERSONA[persona] : null;
+  // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { const v = JSON.parse(localStorage.getItem("mizan-adv-fab") ?? "null"); return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : null; } catch { return null; } });
+  const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
+  const fab = useRef<HTMLButtonElement>(null);
+  const [hi, setHi] = useState(false);
+  const [walk, setWalk] = useState(false);
+  useEffect(() => {
+    let seen = true;
+    try { seen = !!localStorage.getItem("mizan-adv-hi"); } catch { /* blocked */ }
+    if (seen) return;
+    const a = setTimeout(() => setHi(true), 1200), b = setTimeout(() => { setHi(false); try { localStorage.setItem("mizan-adv-hi", "1"); } catch { /* blocked */ } }, 7200);
+    return () => { clearTimeout(a); clearTimeout(b); };
+  }, []);
+  useEffect(() => {
+    if (pos || still()) return;
+    const id = setInterval(() => { setWalk(true); setTimeout(() => setWalk(false), 4200); }, 35000);
+    return () => clearInterval(id);
+  }, [pos]);
+  const clamp = (x: number, y: number) => {
+    const w = fab.current?.offsetWidth ?? 64, h = fab.current?.offsetHeight ?? 64;
+    return { x: Math.min(Math.max(8, x), window.innerWidth - w - 8), y: Math.min(Math.max(8, y), window.innerHeight - h - 8) };
+  };
+  // a smaller window keeps the dragged button on screen
+  useEffect(() => {
+    if (!pos) return;
+    const fit = () => setPos((p) => (p ? clamp(p.x, p.y) : p));
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [!!pos]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    if (!d.moved && Math.hypot(e.clientX - (r.left + d.dx), e.clientY - (r.top + d.dy)) < 6) return;
+    d.moved = true;
+    setPos(clamp(e.clientX - d.dx, e.clientY - d.dy));
+  };
+  const onUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved) { try { localStorage.setItem("mizan-adv-fab", JSON.stringify(pos)); } catch { /* blocked */ } return; }
+    setHi(false); try { localStorage.setItem("mizan-adv-hi", "1"); } catch { /* blocked */ }
+    onOpen();
+  };
   const [turns, setTurns] = useState<ChatTurn[]>(readChat);
   const [typing, setTyping] = useState<number | null>(null);
   const [draft, setDraft] = useState("");
@@ -218,9 +284,9 @@ export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request
     if (!question || busy) return;
     const history = turns;
     setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
-    const r = await askAdvisor(question, lang, context(), history);
+    const r = await askAdvisor(question, lang, context(), history, persona);
     setBusy(false);
-    if ("answer" in r) { setTurns((t) => [...t, { role: "assistant", content: r.answer, followups: r.followups }]); setTyping(history.length + 1); }
+    if ("answer" in r) { setTurns((t) => [...t, { role: "assistant", content: r.answer, followups: r.followups, ...(persona ? { persona } : {}) }]); setTyping(history.length + 1); }
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
   };
   const asked = useRef(0);
@@ -233,8 +299,11 @@ export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request
   // in <body>: the page sits in an animated (transformed) container, which would pin "fixed" to it instead of the screen
   return createPortal(
     <>
-      <button type="button" onClick={onOpen} aria-label={T(TXT.chat)} aria-expanded={open} className="adv-fab fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full py-1.5 pe-1.5 ps-1.5 sm:pe-5" dir="ltr">
-        <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: "radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c-violet) 30%, transparent), transparent 72%)" }}><Mascot mood={mood} className="h-[54px] w-[46px]" /></span>
+      <button ref={fab} type="button" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(); } }}
+        aria-label={T(TXT.chat)} aria-expanded={open} title={T(TXT.drag)} dir="ltr" style={pos ? { left: pos.x, top: pos.y } : undefined}
+        className={`adv-fab fixed z-40 flex touch-none select-none items-center gap-2 rounded-full py-1.5 pe-1.5 ps-1.5 sm:pe-5 ${pos ? "" : "bottom-5 right-5"} ${walk ? "adv-walk" : ""}`}>
+        {hi && <span role="status" className="adv-hi absolute -top-12 right-2 whitespace-nowrap rounded-2xl rounded-ee-sm bg-[#d4a017] px-3 py-1.5 text-sm font-semibold text-black shadow-lg" dir="auto">{T(TXT.hi)}</span>}
+        <span className="grid h-14 w-14 place-items-center rounded-full" style={{ background: "radial-gradient(circle at 50% 60%, color-mix(in srgb, var(--c-violet) 30%, transparent), transparent 72%)" }}><Mascot mood={pageMood} className="h-[54px] w-[46px]" /></span>
         <span className="text-sm font-semibold max-sm:hidden" dir="auto">{T(TXT.chat)}</span>
       </button>
       <div className="adv-scrim fixed inset-0 z-40" data-open={open || undefined} onClick={onClose} aria-hidden="true" />
@@ -244,9 +313,19 @@ export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request
         <div className="flex items-center gap-3 border-b px-4 py-3" style={{ borderColor: "color-mix(in srgb, var(--tone) 22%, var(--border))" }}>
           <span className="tone-tile h-11 w-11 overflow-visible rounded-xl"><Mascot mood={mood} className="h-10 w-9" /></span>
           <div className="min-w-0 flex-1">
-            <h2 className="font-heading text-base font-semibold text-text">{T(TXT.me)}</h2>
-            <p className="truncate text-xs text-muted">{T(TXT.chatSub)}</p>
+            <h2 className="font-heading text-base font-semibold text-text">{P ? T(P.name) : T(TXT.me)}</h2>
+            <p className="truncate text-xs text-muted">{P ? T(P.sub) : T(TXT.chatSub)}</p>
           </div>
+          {onPersona && (
+            <div className="flex items-center gap-0.5" role="radiogroup" aria-label={T(TXT.me)}>
+              {(["angry", "sad", "jealous", "happy"] as const).map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={persona === m} onClick={() => onPersona(persona === m ? null : m)} title={T(PERSONA[m].name)}
+                  className={`grid h-8 w-7 place-items-center rounded-lg transition ${persona === m ? "bg-[var(--bg)] ring-1 ring-[var(--tone)]" : "opacity-50 hover:opacity-100"}`}>
+                  <Mascot mood={m} bare className="h-7 w-6" />
+                </button>
+              ))}
+            </div>
+          )}
           {turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setErr(null); setTyping(null); }} title={T(TXT.restart)} aria-label={T(TXT.restart)} className="tone-btn grid h-9 w-9 place-items-center rounded-lg"><RotateCcw size={15} /></button>}
           <button type="button" onClick={onClose} title={T(TXT.close)} aria-label={T(TXT.close)} className="grid h-9 w-9 place-items-center rounded-lg text-muted transition-colors hover:bg-[var(--bg)] hover:text-text"><Close size={18} /></button>
         </div>
@@ -256,10 +335,10 @@ export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request
             <div className="space-y-5">
               <div className="adv-pop flex flex-col items-center text-center">
                 <Mascot mood={mood} className="h-28 w-24" />
-                <p className="mt-3 max-w-xs font-heading text-base font-semibold text-text">{T(TXT.hello)}</p>
+                <p className="mt-3 max-w-xs font-heading text-base font-semibold text-text">{P ? `${T(P.name)}: ${T(P.sub)}` : T(TXT.hello)}</p>
               </div>
               <div className="grid gap-2.5">
-                {ASK.map(({ q, tone, icon: Icon }, i) => (
+                {(P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
                   <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
                     <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>
                     <span className="min-w-0 flex-1 text-sm font-medium text-text">{T(q)}</span>
@@ -277,7 +356,7 @@ export default function AdvisorChat({ lang, mood, open, onOpen, onClose, request
             <div key={i} data-turn className="adv-msg flex items-start gap-3">
               {avatar}
               <div className="min-w-0 flex-1">
-                <p className="tone-text mb-1.5 text-xs font-semibold">{T(TXT.me)}</p>
+                <p className="tone-text mb-1.5 text-xs font-semibold">{m.persona ? T(PERSONA[m.persona].name) : T(TXT.me)}</p>
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
                   {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm />}
                 </div>

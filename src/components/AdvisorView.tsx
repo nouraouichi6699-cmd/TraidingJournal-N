@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, type LucideIcon } from "lucide-react";
-import AdvisorChat, { dly, tint } from "./AdvisorChat";
+import AdvisorChat, { dly, PERSONA, STARTERS, tint } from "./AdvisorChat";
 import Mascot, { MOODS, type Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
 import TradeCheck, { type CheckRule } from "./TradeCheck";
@@ -87,6 +87,10 @@ const TXT = {
   worse: X("worse", "أسوأ", "pire"),
   pRow: X("{nT}, {net}, {wr} won", "{nT}، {net}، ربحت {wr}", "{nT}, {net}, {wr} gagnants"),
   showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
+  askBtn: X("Ask your advisor", "اسأل مستشارك", "Demandez à votre conseiller"),
+  askBar: X("Ask anything about your trading…", "اسأل أي سؤال عن تداولك…", "Posez une question sur votre trading…"),
+  askCandle: X("Tap a candle to ask it", "اضغط على شمعة لتسألها", "Touchez une bougie pour lui parler"),
+  askThis: X("Ask {n}", "اسأل {n}", "Demander à {n}"),
   showWeak: X("Show weak ({n})", "أظهر الضعيفة ({n})", "Voir les faibles ({n})"),
   hideWeak: X("Hide weak", "أخفِ الضعيفة", "Masquer les faibles"),
   onlyWeak: X("Only weak evidence here: tap “Show weak” to see it.", "هنا أدلة ضعيفة فقط: اضغط «أظهر الضعيفة» لرؤيتها.", "Seulement des preuves faibles ici : touchez « Voir les faibles »."),
@@ -196,6 +200,8 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
   const [weak, setWeak] = useState(false); // weak evidence shown too
   const [checking, setChecking] = useState(false); // "Should I take this trade?" panel
+  const [persona, setPersona] = useState<Mood | null>(null); // which candle answers in the chat
+  const [draftQ, setDraftQ] = useState("");
   const fx = useConverted(acc === "all", accounts, trades);
   const list = useMemo(() => (acc === "all" ? fx.trades : fx.trades.filter((t) => t.accountId === acc)), [fx.trades, acc]);
   // the advice can look at all the history, this month or this week (by the day the trade closed)
@@ -394,9 +400,8 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {res.trades >= MIN_TRADES && (
-            <button type="button" onClick={() => setChecking(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3.5 py-2 text-sm font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>
-          )}
+          <button type="button" onClick={() => { setPersona(null); setChat(true); }} className="inline-flex items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 py-2 text-sm font-semibold text-black hover:brightness-110"><MessagesSquare size={15} />{T(TXT.askBtn)}</button>
+          {res.trades >= MIN_TRADES && <button type="button" onClick={() => setChecking(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3.5 py-2 text-sm font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>}
           <select className="field !w-auto" value={period} onChange={(e) => setPeriod(e.target.value as "all" | "month" | "week")} aria-label={T(TXT.period)}>
             <option value="all">{T(TXT.pAll)}</option>
             <option value="month">{T(TXT.pMonth)}</option>
@@ -423,7 +428,21 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       ) : (
         <>
           <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
-            steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
+            steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)}
+            onAsk={(m) => { setPersona(m); setChat(true); }} askTitle={(m) => T(TXT.askThis).replace("{n}", T(PERSONA[m].name))} askHint={T(TXT.askCandle)} />
+
+          {/* ask anything, right under the plan: a line to type in and three questions ready */}
+          <form className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface p-3 sm:flex-row sm:items-center" onSubmit={(e) => { e.preventDefault(); const q = draftQ.trim(); if (!q) return; setPersona(null); setRequest((r) => ({ q, n: (r?.n ?? 0) + 1 })); setChat(true); setDraftQ(""); }}>
+            <label className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl border border-border bg-[var(--bg)] px-3 py-2 focus-within:border-[#d4a017]">
+              <MessagesSquare size={16} className="shrink-0 text-[#d4a017]" />
+              <input dir="auto" value={draftQ} onChange={(e) => setDraftQ(e.target.value)} placeholder={T(TXT.askBar)} aria-label={T(TXT.askBar)} maxLength={1000} className="min-w-0 flex-1 bg-transparent text-sm text-text outline-none placeholder:text-muted" />
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {STARTERS.slice(0, 3).map(({ q }) => (
+                <button key={q[0]} type="button" onClick={() => { setPersona(null); setRequest((r) => ({ q: T(q), n: (r?.n ?? 0) + 1 })); setChat(true); }} className="rounded-full border border-border px-3 py-1.5 text-xs text-text hover:border-[#d4a017] hover:text-[#d4a017]">{T(q)}</button>
+              ))}
+            </div>
+          </form>
 
           {/* the advice in tabs: one list at a time, one line per piece */}
           {(() => {
@@ -476,7 +495,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           </div>
         </div>
       )}
-      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} />
+      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} />
     </div>
   );
 }
