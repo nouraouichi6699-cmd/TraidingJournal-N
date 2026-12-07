@@ -487,7 +487,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const affects = (i: Item, overlay?: boolean) => {
     const sym = openHit(i);
     return sym ? (
-      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold text-[#fcd34d] ${overlay ? "bg-black/75" : "border border-[#fcd34d]/30 bg-[#fcd34d]/10"}`}>
+      <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${overlay ? "bg-black/75 text-[#fcd34d]" : "border border-[#f59e0b]/40 bg-[#f59e0b]/10 text-[color-mix(in_srgb,#f59e0b_65%,var(--text))]"}`}>
         <TriangleAlert size={13} />{fill(LL(TX.affects), { s: sym })}
       </span>
     ) : null;
@@ -670,7 +670,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("newsInterests")}>
           <button type="button" className={chip(cats.length === 0 && !mine)} onClick={() => { setCats([]); setMine(false); }}>{t("catAll")}</button>
           <button type="button" aria-pressed={mine} title={LL(TX.forYouTip)} onClick={() => setMine(!mine)}
-            className={`${chip(mine)} inline-flex items-center gap-1.5 ${mine ? "" : "!border-[#fcd34d]/40 !text-[#fcd34d]"}`}>
+            className={`${chip(mine)} inline-flex items-center gap-1.5 ${mine ? "" : "!border-[#f59e0b]/45 !text-[color-mix(in_srgb,#f59e0b_65%,var(--text))]"}`}>
             {LL(TX.forYou)}{mineCount > 0 && <span className="tnum rounded-full bg-[#f5b731] px-1.5 text-[11px] font-bold text-black">{mineCount}</span>}
           </button>
           {CATS.map((c) => (
@@ -808,7 +808,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                 </span>
                 <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-5 text-white [&_.text-muted]:text-white/70">
                   {meta(hero)}
-                  <h3 dir="auto" className="font-heading text-2xl font-bold leading-snug drop-shadow sm:text-3xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(hero)}</h3>
+                  <h3 dir="auto" className="font-heading text-2xl font-bold leading-snug text-white drop-shadow sm:text-3xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(hero)}</h3>
                   {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-white/75">{hero.summary}</p>}
                   {reasons(hero)}
                   <span className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
@@ -828,7 +828,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     {rank(k + 2, k === 0 ? "gold" : "plain")}
                     <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 text-white [&_.text-muted]:text-white/70">
                       {meta(i)}
-                      <h3 dir="auto" className="line-clamp-2 font-heading text-lg font-semibold leading-snug drop-shadow" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(i)}</h3>
+                      <h3 dir="auto" className="line-clamp-2 font-heading text-lg font-semibold leading-snug text-white drop-shadow" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(i)}</h3>
                       {reasons(i, 2)}
                       <span className="flex flex-wrap items-center justify-between gap-2"><span className="flex flex-wrap items-center gap-2">{meter(i, 2)}{since(i, true)}</span>{calNext(i)}</span>
                     </span>
