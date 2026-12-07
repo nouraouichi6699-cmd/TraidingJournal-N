@@ -19,7 +19,10 @@ export interface Advice {
   rules: Partial<Rules> | null; // What-if preset that replays it
   data: Record<string, number | string>; // numbers for the text
 }
-export interface Plan { advice: Advice[]; plan: { rules: Partial<Rules>; impact: number; ids: string[] } | null; trades: number; exitsCovered: number }
+/** The honest check of the plan: rules picked on the first half of the history only, replayed on the second half they
+ *  never saw (what following them would really have done next). */
+export interface PlanTest { found: number; tested: number; gain: number; ids: string[] }
+export interface Plan { advice: Advice[]; plan: { rules: Partial<Rules>; impact: number; ids: string[] } | null; trades: number; exitsCovered: number; test: PlanTest | null }
 
 export const MIN_TRADES = 10; // below this the advisor says nothing
 const MIN_GROUP = 5; // trades in a weekday / hours / symbol group
@@ -34,12 +37,16 @@ const hourOf = (t: Trade) => Number((t.entryTime ?? t.exitTime ?? "").slice(11, 
 const proofOf = (n: number, h: [number, number] | null): Proof => { const both = !!h && h[0] > 0 && h[1] > 0; return both && n >= 20 ? "strong" : both || n >= 20 ? "medium" : "weak"; };
 const stat = (ts: Trade[]) => { const p = ts.map((t) => t.pnl as number); return { n: ts.length, net: sum(p), wr: ts.length ? (p.filter((x) => x > 0).length / ts.length) * 100 : 0 }; };
 
-/** Advice for the closed trades of `inputs` (with their price paths), most valuable first. */
-export function advise(inputs: SimInput[]): Plan {
+/** A market with more than this share of the trades is the trader's main one: never advised away, looked into instead. */
+export const MAIN_SHARE = 0.5;
+
+/** Advice for the closed trades of `inputs` (with their price paths), most valuable first. `outOfSample`: also pick a
+ *  plan on the first half and test it on the second (off inside that check itself). */
+export function advise(inputs: SimInput[], outOfSample = true): Plan {
   const all = inputs.filter((x) => isClosed(x.trade)).sort((a, b) => (a.trade.entryTime ?? a.trade.exitTime ?? "").localeCompare(b.trade.entryTime ?? b.trade.exitTime ?? "") || a.trade.no - b.trade.no);
   const trades = all.map((x) => x.trade);
   const withPath = all.filter((x) => x.path && x.k != null && x.k > 0);
-  if (all.length < MIN_TRADES) return { advice: [], plan: null, trades: all.length, exitsCovered: withPath.length };
+  if (all.length < MIN_TRADES) return { advice: [], plan: null, trades: all.length, exitsCovered: withPath.length, test: null };
   const half = all.length >> 1, parts: [SimInput[], SimInput[]] = [all.slice(0, half), all.slice(half)];
   const wins = trades.filter((t) => tradeOutcomeOf(t) === "win"), losses = trades.filter((t) => tradeOutcomeOf(t) === "loss");
   const avgWin = wins.length ? sum(wins.map((t) => t.pnl as number)) / wins.length : 0, avgLoss = losses.length ? -sum(losses.map((t) => t.pnl as number)) / losses.length : 0;
@@ -78,7 +85,23 @@ export function advise(inputs: SimInput[]): Plan {
   const win = best(windows); // the costliest window; then its own replay and halves
   if (win) { const r = ruleAdvice("hours", "timing", win.rules as Partial<Rules>, win.data, MIN_GROUP); if (r) out.push({ ...r, n: win.n }); }
   const symbols = [...new Set(trades.map((t) => t.symbol))];
-  if (symbols.length > 1) out.push(best(symbols.map((s) => group("symbol", "symbols", (t) => t.symbol === s, { skipSymbols: [s] }, { s }))) as Advice);
+  // leaving a market aside is advice only for a side market: the main one (over half the trades) is looked into
+  const share = (s: string) => trades.filter((t) => t.symbol === s).length / trades.length;
+  if (symbols.length > 1) out.push(best(symbols.filter((s) => share(s) <= MAIN_SHARE).map((s) => group("symbol", "symbols", (t) => t.symbol === s, { skipSymbols: [s] }, { s }))) as Advice);
+  const main = symbols.find((s) => share(s) > MAIN_SHARE);
+  if (main) {
+    const g = stat(trades.filter((t) => t.symbol === main));
+    if (g.n >= MIN_GROUP && g.net < 0) {
+      // where it does work: its best 2–4 hour entry window
+      let bw: { h: number; end: number; net: number; n: number } | null = null;
+      for (let w = 2; w <= 4; w++) for (let h = 0; h < 24; h++) {
+        const end = (h + w) % 24, x = stat(trades.filter((t) => { if (t.symbol !== main) return false; const q = hourOf(t); return h < end ? q >= h && q < end : q >= h || q < end; }));
+        if (x.n >= MIN_GROUP && x.net > 0 && (!bw || x.net > bw.net)) bw = { h, end, net: x.net, n: x.n };
+      }
+      out.push({ id: bw ? "mainSymbol" : "mainSymbol0", kind: "watch", topic: "symbols", n: g.n, impact: null, halves: null, proof: proofOf(g.n, null), rules: null,
+        data: { s: main, p: share(main) * 100, n: g.n, net: g.net, wr: g.wr, ...(bw ? { a: bw.h, b: bw.end, bnet: bw.net, bn: bw.n } : {}) } });
+    }
+  }
   for (const side of ["long", "short"] as const) {
     const other = side === "long" ? "short" : "long", o = stat(trades.filter((t) => t.side === other));
     if (o.n >= MIN_GROUP && o.net > 0) { const a = group("side", "direction", (t) => t.side === side, { side: other }, { side, other }); if (a && a.n >= 8) out.push(a); }
@@ -159,8 +182,10 @@ export function advise(inputs: SimInput[]): Plan {
   const sides = (["long", "short"] as const).map((s) => ({ s, g: stat(trades.filter((t) => t.side === s)) }));
   if (sides.every((x) => x.g.n >= MIN_GROUP)) { const s = top(sides, (x) => x.g.net).s; strength("bestSide", "direction", (t) => t.side === s, { side: s }); }
 
-  const fixes = out.filter((x): x is Advice => !!x && x.kind === "fix").sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
-  const watch = out.filter((x): x is Advice => !!x && x.kind === "watch");
+  // a fix that helped in one half of the history only is not proven: it goes to "to watch", out of the plan
+  const found = out.filter((x): x is Advice => !!x).map((x) => (x.kind === "fix" && x.halves && !(x.halves[0] > 0 && x.halves[1] > 0) ? { ...x, kind: "watch" as const } : x));
+  const fixes = found.filter((x) => x.kind === "fix").sort((a, b) => (b.impact ?? 0) - (a.impact ?? 0));
+  const watch = found.filter((x) => x.kind === "watch").sort((a, b) => (b.impact ?? -Infinity) - (a.impact ?? -Infinity));
   const strengths = strong.sort((a, b) => Number(b.data.net) - Number(a.data.net)).slice(0, 3);
 
   // ----- the plan: replayable fixes that are not weak, added one by one (best first) while each still adds at least
@@ -172,7 +197,13 @@ export function advise(inputs: SimInput[]): Plan {
     const rules = merge(plan?.rules ?? {}, a.rules), gain = replay(all, rules).gain;
     if (gain >= (plan?.impact ?? 0) + minGain - 1e-9) plan = { rules, impact: gain, ids: [...(plan?.ids ?? []), a.id] };
   }
-  return { advice: [...fixes, ...watch, ...strengths], plan, trades: all.length, exitsCovered: withPath.length };
+  // the honest check: a plan picked on the first half alone, replayed on the second half
+  let test: PlanTest | null = null;
+  if (outOfSample && half >= MIN_TRADES) {
+    const early = advise(parts[0], false).plan;
+    if (early) test = { found: half, tested: all.length - half, gain: replay(parts[1], early.rules).gain, ids: early.ids };
+  }
+  return { advice: [...fixes, ...watch, ...strengths], plan, trades: all.length, exitsCovered: withPath.length, test };
 }
 
 function byKeyGroups(trades: Trade[]): Map<string, Trade[]> {

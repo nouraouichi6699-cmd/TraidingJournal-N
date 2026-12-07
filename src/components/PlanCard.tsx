@@ -25,6 +25,8 @@ const TXT = {
   jealousUp: X("The plan made {p}…", "الخطة ربحت {p}…", "Le plan a fait {p}…"),
   jealousBy: X("The plan does {d} better…", "الخطة أفضل منك بـ{d}…", "Le plan fait {d} de mieux…"),
   keepUp: X("Keep it up!", "واصل هكذا!", "Continuez comme ça !"),
+  testUp: X("Honest check: rules picked on your first {f} trades added {g} to the next {n}, which they never saw.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة أضافت {g} على الـ{n} صفقة التالية التي لم ترها.", "Test honnête : des règles choisies sur vos {f} premiers trades ont ajouté {g} aux {n} suivants, qu'elles n'avaient jamais vus."),
+  testDown: X("Honest check: rules picked on your first {f} trades changed the next {n} by {g}: on new trades, expect less than the figure above.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة غيّرت الـ{n} صفقة التالية بـ{g}: على الصفقات الجديدة توقّع أقل من الرقم أعلاه.", "Test honnête : des règles choisies sur vos {f} premiers trades ont changé les {n} suivants de {g} : sur de nouveaux trades, attendez moins que le chiffre ci-dessus."),
 };
 const dly = (ms: number) => ({ "--d": `${ms}ms`, animationDelay: `${ms}ms` }) as CSSProperties;
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -67,8 +69,9 @@ const Bulb = () => (
 );
 
 export type PlanStep = { key: string; title: string; icon: LucideIcon };
-export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry }: {
+export default function PlanCard({ lang, currency, trades, impact, actual, losing, steps, curve, onTry, test }: {
   lang: Lang; currency: string | null; trades: number; impact: number | null; actual: number; losing: number; steps: PlanStep[];
+  /** the plan picked on the first half and replayed on the second (see advise) */ test?: { found: number; tested: number; gain: number } | null;
   curve: { a: number[]; b: number[] | null }; onTry: () => void;
 }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
@@ -111,6 +114,12 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
             <>
               <div className="mt-5"><bdi dir="ltr" className="pc-big inline-block font-heading text-5xl font-bold leading-none tnum sm:text-6xl lg:text-7xl">{money(Math.round(shown), true)}</bdi></div>
               <p className="pc-cap mt-3 max-w-md text-[15px] leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
+              {test && (
+                <p className={`mt-2.5 inline-flex max-w-md items-start gap-1.5 rounded-xl border px-3 py-2 text-xs leading-relaxed ${test.gain > 0 ? "border-[#34d399]/35 bg-[#34d399]/10 text-[#6ee7b7]" : "border-[#fb7185]/35 bg-[#fb7185]/10 text-[#fda4af]"}`}>
+                  <CircleCheck size={14} className="mt-0.5 shrink-0" />
+                  {ltrNumbers(T(test.gain > 0 ? TXT.testUp : TXT.testDown).replace("{f}", String(test.found)).replace("{n}", String(test.tested)).replace("{g}", money(test.gain, true)))}
+                </p>
+              )}
               <div className="mt-5 flex items-center gap-2 sm:gap-2.5">
                 <div className="pc-now flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
                   <span className="pc-muted text-[11.5px]">{T(TXT.actual)}</span>

@@ -72,6 +72,11 @@ const TXT = {
   pvJealous: X("Jealous when your plan would have done better.", "غيورة حين كانت خطتك ستفعل أفضل منك.", "Jalouse quand votre plan aurait fait mieux."),
   tap: X("Tap the candle to see its moods", "اضغط الشمعة لترى حالاتها", "Touchez la bougie pour voir ses humeurs"),
   checkBtn: X("Check a trade", "افحص صفقة", "Vérifier un trade"),
+  period: X("Period", "الفترة", "Période"),
+  pAll: X("All time", "كل الفترة", "Depuis le début"),
+  pMonth: X("This month", "هذا الشهر", "Ce mois-ci"),
+  pWeek: X("This week", "هذا الأسبوع", "Cette semaine"),
+  fewPeriod: X("Pick a longer period, or wait for more trades.", "اختر فترة أطول، أو انتظر صفقات أكثر.", "Choisissez une période plus longue, ou attendez plus de trades."),
 };
 /** Title, finding, advice per advice id. */
 const COPY: Record<string, [L, L, L]> = {
@@ -92,6 +97,8 @@ const COPY: Record<string, [L, L, L]> = {
   bestSymbol: [X("{s} is your best market", "{s} أفضل سوق لك", "{s} est votre meilleur marché"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Keep it as your main market.", "اجعله سوقك الأساسي.", "Gardez-le comme marché principal.")],
   bestDay: [X("{day} works for you", "يوم {day} يناسبك", "Le {day} vous réussit"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Be fully prepared for {day}.", "كن مستعداً تماماً ليوم {day}.", "Soyez prêt pour le {day}.")],
   bestHours: [X("Your best hours: {range}", "أفضل ساعاتك: {range}", "Vos meilleures heures : {range}"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Plan your main trades in this window.", "خطّط لصفقاتك الأساسية في هذه الفترة.", "Placez vos trades principaux sur ce créneau.")],
+  mainSymbol: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: your entries on it from {a} to {b} made {bnet} ({bnT}). Trade it mainly there.", "لا تتركه: صفقاتك عليه من {a} إلى {b} ربحت {bnet} ({bnT}). تداوله أساساً في هذه الفترة.", "Ne l'abandonnez pas : vos entrées de {a} à {b} ont fait {bnet} ({bnT}). Tradez-le surtout là.")],
+  mainSymbol0: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: find what works on it (hours, direction, exits) before trading it the same way again.", "لا تتركه: ابحث عمّا ينجح فيه (الساعات، الاتجاه، الخروج) قبل أن تتداوله بالطريقة نفسها.", "Ne l'abandonnez pas : cherchez ce qui marche dessus (heures, sens, sorties) avant de le trader pareil.")],
   bestSide: [X("Your {side} work", "صفقات {side} تنجح معك", "Vos {side} marchent"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Look for {side} setups first.", "ابحث عن فرص {side} أولاً.", "Cherchez d'abord des {side}.")],
 };
 const VS = X(", against {b} with a stop", " مقابل {b} مع الوقف", ", contre {b} avec stop");
@@ -167,8 +174,17 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [active, setActive] = useState("adv-plan");
   const fx = useConverted(acc === "all", accounts, trades);
   const list = useMemo(() => (acc === "all" ? fx.trades : fx.trades.filter((t) => t.accountId === acc)), [fx.trades, acc]);
+  // the advice can look at all the history, this month or this week (by the day the trade closed)
+  const [period, setPeriodState] = useState<"all" | "month" | "week">(() => { try { const v = localStorage.getItem("mizan-adv-period"); return v === "month" || v === "week" ? v : "all"; } catch { return "all"; } });
+  const setPeriod = (v: "all" | "month" | "week") => { setPeriodState(v); try { localStorage.setItem("mizan-adv-period", v); } catch { /* blocked */ } };
+  const inPeriod = useMemo(() => {
+    if (period === "all") return list;
+    const now = new Date(), d = new Date(now.getFullYear(), now.getMonth(), period === "month" ? 1 : now.getDate() - ((now.getDay() + 6) % 7));
+    const from = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return list.filter((t) => (t.exitTime ?? t.entryTime ?? "").slice(0, 10) >= from);
+  }, [list, period]);
   const currency = commonCurrency(acc === "all" ? fx.accounts : fx.accounts.filter((a) => a.id === acc));
-  const inputs = useMemo(() => inputsFor(list, trades), [list, trades]);
+  const inputs = useMemo(() => inputsFor(inPeriod, trades), [inPeriod, trades]);
   const res: Plan = useMemo(() => advise(inputs), [inputs]);
   const actual = useMemo(() => inputs.reduce((s, x) => s + (x.trade.pnl as number), 0), [inputs]);
   const losing = useMemo(() => inputs.filter((x) => (x.trade.pnl as number) < 0).length, [inputs]);
@@ -201,6 +217,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       v: d.v != null ? lv(Number(d.v)) : "", a: a.id === "noStop" ? money(Number(d.a)) : d.a != null ? hh(Number(d.a)) : "", b: a.id === "noStop" ? (d.b != null ? money(Number(d.b)) : "") : d.b != null ? hh(Number(d.b)) : "",
       vs: a.id === "noStop" && d.b != null ? T(VS).replace("{b}", money(Number(d.b))) : "",
       day: d.d != null ? wd(Number(d.d)) : "", firstN: firstN(Number(d.n)), range: d.a != null && d.b != null && a.id !== "noStop" ? iso(`${hh(Number(d.a))}–${hh(Number(d.b))}`) : "", s: String(d.s ?? ""), side: d.side ? T(SIDE[String(d.side)]) : "", other: d.other ? T(SIDE[String(d.other)]) : "",
+      bnet: d.bnet != null ? money(Number(d.bnet), true) : "", bnT: d.bn != null ? nTrades(Number(d.bn)) : "",
       x: `${Number(d.x).toFixed(1)}×`, lw: iso(fmtHold(Number(d.lw))), ll: iso(fmtHold(Number(d.ll))),
     };
     return ltrNumbers(x.replace(/\{(\w+)\}/g, (_, key: string) => map[key] ?? ""));
@@ -390,6 +407,11 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           {res.trades >= MIN_TRADES && (
             <button type="button" onClick={() => go("adv-check")} className="tone-emerald tone-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>
           )}
+          <select className="field !w-auto" value={period} onChange={(e) => setPeriod(e.target.value as "all" | "month" | "week")} aria-label={T(TXT.period)}>
+            <option value="all">{T(TXT.pAll)}</option>
+            <option value="month">{T(TXT.pMonth)}</option>
+            <option value="week">{T(TXT.pWeek)}</option>
+          </select>
           {accounts.length > 1 && (
             <select className="field !w-auto" value={acc} onChange={(e) => setAcc(e.target.value)}>
               {[{ value: "all", label: T(TXT.all) }, ...accounts.map((a) => ({ value: a.id, label: a.name }))].map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -406,6 +428,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             <div className="adv-grow h-full rounded-full" style={{ width: `${Math.min(100, (res.trades / MIN_TRADES) * 100)}%`, background: "var(--tone)" }} />
           </div>
           <p dir="ltr" className="tone-text mt-2 text-xs font-semibold tnum">{res.trades} / {MIN_TRADES}</p>
+          {period !== "all" && <p className="mt-3 text-sm text-muted">{T(TXT.fewPeriod)}</p>}
         </div>
       ) : (
         <>
@@ -424,7 +447,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             </div>
           </nav>
 
-          <PlanCard lang={lang} currency={currency} trades={res.trades} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
+          <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
             steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
           <TradeCheck lang={lang} accounts={accounts} acc={acc} trades={list} currency={currency} adopted={adopted} plan={planRules} titleOf={(r) => text(r, 0)} />
 
@@ -446,7 +469,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           </div>
         </>
       )}
-      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(list, res, currency)} />
+      <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} />
     </div>
   );
 }
