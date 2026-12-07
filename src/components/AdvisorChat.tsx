@@ -37,6 +37,7 @@ const TXT = {
   basis: X("Written from your {n} closed trades, {a} → {b}. The AI can make mistakes: check the key figures in your reports.", "مكتوب من صفقاتك المغلقة الـ{n}، {a} ← {b}. قد يخطئ الذكاء الاصطناعي: تحقّق من الأرقام المهمة في تقاريرك.", "Écrit à partir de vos {n} trades clôturés, {a} → {b}. L'IA peut se tromper : vérifiez les chiffres clés dans vos rapports."),
   full: X("Chat full screen", "المحادثة بملء الشاشة", "Chat en plein écran"),
   fullOff: X("Exit full screen", "الخروج من ملء الشاشة", "Quitter le plein écran"),
+  notUnderstood: X("Sorry, I did not understand. I can only help with your trading: ask me a question about it.", "عذراً، لم أفهم. أستطيع مساعدتك في تداولك فقط: اسألني سؤالاً عنه.", "Désolé, je n'ai pas compris. Je ne peux vous aider que sur votre trading : posez-moi une question à ce sujet."),
   mic: X("Speak your question", "قل سؤالك بصوتك", "Dites votre question"),
   micStop: X("Stop listening", "أوقف الاستماع", "Arrêter l'écoute"),
   listen: X("Read aloud", "اقرأ بصوت عالٍ", "Lire à voix haute"),
@@ -247,6 +248,7 @@ export type ChatTurn = Turn & { followups?: string[]; persona?: Mood;
   /** the rule the answer proposed, in What-if terms */ rule?: Partial<Rules>; rating?: 1 | -1;
   /** books or courses from the library the answer pointed to */ learn?: LearnId[];
   /** a social-media coach who teaches on the answer's topic */ coach?: { id: CoachId; topic: string };
+  /** written by the app itself (no AI): no actions under it */ local?: true;
   /** the data the answer was written from: closed trades, first and last close day */ basis?: { n: number; from: string | null; to: string | null } };
 /** The breakdown an answer asked for, out of the journal summary sent with the question. */
 function chartOf(ctx: unknown, key: ChartKey | null): ChatTurn["chart"] {
@@ -429,6 +431,11 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const ask = async (q: string, rate?: number) => {
     const question = q.trim();
     if (!question || busy) return;
+    // nothing to read (no word at all: only symbols, digits or one letter): answered here, without asking the AI
+    if (!/\p{L}{2,}/u.test(question)) {
+      setTurns((t) => [...t, { role: "user", content: question }, { role: "assistant", content: T(TXT.notUnderstood), local: true }]); setDraft(""); setErr(null);
+      return;
+    }
     const history = rate == null ? turns : turns.map((x, j): ChatTurn => (j === rate ? { ...x, rating: -1 } : x));
     setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
     const ctx = context();
@@ -576,7 +583,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                   })()}
                 </div>
                 {typing !== i && m.basis && <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted"><bdi>{T(TXT.basis).replace("{n}", String(m.basis.n)).replace("{a}", m.basis.from ?? "—").replace("{b}", m.basis.to ?? "—")}</bdi></p>}
-                {typing !== i && (
+                {typing !== i && !m.local && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {i === turns.length - 1 && !busy && <>
                       <button type="button" onClick={() => void ask(T(TXT.deeperQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Layers size={13} />{T(TXT.deeper)}</button>

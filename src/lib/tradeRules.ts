@@ -9,16 +9,18 @@ import { STRATEGIES, type Id, type StrategyText } from "./strategies";
 import { readCustom, type CustomStrategy } from "./customStrategies";
 import { readMine, type AnyId } from "./myStrategies";
 import { tradeOutcomeOf } from "./outcome";
+import { COACHES, coachLink } from "./advisorExtras";
 
 export const BOT_KEY = "mizan-rules-bot", ANSWERS_KEY = "mizan-trade-rules";
-export interface BotRules { lang: Lang; list: { id: string; name: string; rules: string[] }[] }
+export interface BotRules { lang: Lang; list: { id: string; name: string; rules: string[]; coach?: { name: string; link: string } }[] }
 export interface RuleAnswer { s: string; b: number[]; at?: string; done?: boolean }
 
 /** What the bot gets: each of the trader's strategies that has rules, in their order (8 at most). */
 export function botRulesOf(lang: Lang, mine: AnyId[], custom: CustomStrategy[], text: Record<Id, StrategyText> | null): BotRules {
   const list = mine.map((id): BotRules["list"][number] | null => {
     const c = custom.find((x) => x.id === id);
-    if (c) return { id: c.id, name: c.name, rules: c.check };
+    const co = c?.coach ? COACHES.find((x) => x.id === c.coach) : undefined;
+    if (c) return { id: c.id, name: c.name, rules: c.check, ...(co ? { coach: { name: co.name, link: coachLink(co, c.name) } } : {}) };
     const s = STRATEGIES.find((x) => x.id === id);
     return s && text ? { id: s.id, name: s.short, rules: text[s.id].check } : null;
   }).filter((x): x is BotRules["list"][number] => !!x && x.rules.length > 0).slice(0, 8);

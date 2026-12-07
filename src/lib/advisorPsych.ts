@@ -10,15 +10,19 @@ import { readLinks, shownOf, type AnyId } from "./myStrategies";
 import { readCustom } from "./customStrategies";
 import { readPlan } from "./tradePlan";
 import { moodStats, mistakeStats } from "./psychStats";
+import { BOT_KEY, readAnswers, ruleResults, type BotRules, type RuleAnswer } from "./tradeRules";
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
-export interface PsychData { moods: TradeMoods; mistakes: TradeMistakes; notes: Record<string, string>; strategy: (t: Trade) => string | undefined; plan: Record<string, boolean>; days: DayNotes }
+export interface PsychData { moods: TradeMoods; mistakes: TradeMistakes; notes: Record<string, string>; strategy: (t: Trade) => string | undefined; plan: Record<string, boolean>; days: DayNotes;
+  /** the trader's strategies with their entry rules (and coach), and which rules each trade broke (answered on Telegram) */ rules?: { list: BotRules["list"]; answers: Record<string, RuleAnswer> } }
 
 export function readPsych(): PsychData {
   const links = readLinks(), custom = readCustom();
   let days: DayNotes = {};
   try { days = parseDayNotes(localStorage.getItem(DAY_NOTES_KEY)); } catch { /* blocked */ }
-  return { moods: readMoods(), mistakes: readMistakes(), notes: readNotes(), plan: readPlan(), days, strategy: (t) => { const id = links[t.key] as AnyId | undefined; return id ? shownOf(id, custom)?.name : undefined; } };
+  let list: BotRules["list"] = [];
+  try { const v = JSON.parse(localStorage.getItem(BOT_KEY) ?? "null"); if (Array.isArray(v?.list)) list = v.list; } catch { /* blocked */ }
+  return { rules: { list, answers: readAnswers() }, moods: readMoods(), mistakes: readMistakes(), notes: readNotes(), plan: readPlan(), days, strategy: (t) => { const id = links[t.key] as AnyId | undefined; return id ? shownOf(id, custom)?.name : undefined; } };
 }
 
 const sumUp = (ts: Trade[]) => { const p = ts.map((t) => t.pnl as number); return { n: ts.length, net: r2(p.reduce((a, b) => a + b, 0)), wr: ts.length ? r2((p.filter((x) => x > 0).length / ts.length) * 100) : null }; };
@@ -41,6 +45,15 @@ export function psychOf(closed: Trade[], d: PsychData) {
   if (byStrat.size) out.byStrategy = [...byStrat].map(([k, ts]) => ({ k, ...sumUp(ts) }));
   if (inPlan.length || outPlan.length) out.inTheirPlan = { yes: sumUp(inPlan), no: sumUp(outPlan) };
   if (dayMoods.length) out.dayMoods = dayMoods;
+  // each strategy's entry rules: trades that kept them all against trades that broke one, and the costliest rule
+  const rules = (d.rules?.list ?? []).map((x) => {
+    const r = ruleResults(x.id, closed, d.rules?.answers ?? {}, x.rules.length);
+    if (!r.answered) return null;
+    const worst = r.each[0];
+    return { strategy: x.name, ...(x.coach ? { fromCoach: x.coach.name } : {}), answered: r.answered, allKept: { n: r.kept.n, net: r2(r.kept.net) }, ruleBroken: { n: r.broke.n, net: r2(r.broke.net) },
+      ...(worst ? { mostCostlyRule: { rule: x.rules[worst.i], n: worst.n, net: r2(worst.net) } } : {}) };
+  }).filter(Boolean);
+  if (rules.length) out.strategyRules = rules;
   return out;
 }
 
@@ -51,5 +64,6 @@ export function tradeInfo(t: Trade, d: PsychData) {
     ...(m?.before ? { moodBefore: m.before } : {}), ...(m?.after ? { moodAfter: m.after } : {}),
     ...(tags?.length ? { mistakes: tags } : {}), ...(s ? { strategy: s } : {}),
     ...(d.plan[t.key] != null ? { inPlan: d.plan[t.key] } : {}), ...(note ? { note: note.slice(0, 100) } : {}),
+    ...(() => { const a = d.rules?.answers[t.key], x = a && d.rules?.list.find((y) => y.id === a.s); return a?.b.length && x ? { brokeRules: a.b.map((i) => x.rules[i]).filter(Boolean).map((r) => r.slice(0, 80)) } : {}; })(),
   };
 }

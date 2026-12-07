@@ -246,6 +246,10 @@ console.log("-- Risk per trade against the balance");
   is("psych: day mood with the day's result", ps.dayMoods?.[0]?.mood === "tired" && ps.dayMoods[0].net === -50);
   const ti = tradeInfo(ts[0], d);
   is("psych: one trade's details", ti.moodBefore === "angry" && ti.mistakes?.[0] === "revenge" && ti.note === "chased the move" && ti.inPlan === false, JSON.stringify(ti));
+  const dr: PsychData = { ...d, rules: { list: [{ id: "c-abcd1", name: "Chebbi gold", rules: ["Wait for the close", "1% risk"], coach: { name: "Amine Chebbi", link: "https://www.youtube.com/@ChebbiTrading" } }], answers: { p1: { s: "c-abcd1", b: [1], done: true }, p2: { s: "c-abcd1", b: [1], done: true }, p3: { s: "c-abcd1", b: [], done: true } } } };
+  const sr = (psychOf(ts, dr) as Record<string, any>).strategyRules?.[0]; // eslint-disable-line @typescript-eslint/no-explicit-any
+  is("strategy rules: coach, kept vs broken, costliest rule", sr?.fromCoach === "Amine Chebbi" && sr.allKept.net === 40 && sr.ruleBroken.n === 2 && sr.ruleBroken.net === -80 && sr.mostCostlyRule.rule === "1% risk", JSON.stringify(sr));
+  is("strategy rules: the trade's broken rule", JSON.stringify(tradeInfo(ts[0], dr).brokeRules) === JSON.stringify(["1% risk"]));
   is("psych: nothing logged, nothing sent", Object.keys(psychOf(ts, { moods: {}, mistakes: {}, notes: {}, plan: {}, days: {}, strategy: () => undefined })).length === 0);
 }
 {

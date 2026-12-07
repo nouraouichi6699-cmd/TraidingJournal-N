@@ -62,7 +62,7 @@ type Grp = { title?: string; lang?: Lang; members: string[]; day?: string; week?
 type DayTrade = TradeRow & { key: string; account_id: string };
 type Sync = { brokerNow?: string; last?: string };
 type Btn = { text: string; url?: string; callback_data?: string };
-type BotStrat = { id: string; name: string; rules: string[] }; // a strategy of the trader and its entry rules (from the app)
+type BotStrat = { id: string; name: string; rules: string[]; coach?: { name: string; link: string } }; // a strategy of the trader, its entry rules and the coach it comes from (from the app)
 type RuleState = { s: string; b: number[]; at: string; done?: boolean }; // the strategy of a trade, the rules broken (indexes)
 type Hist = { symbol: string; side: string; pnl: number | null; entry_time: string | null; exit_time?: string | null };
 type Danger = { kind: "symHour" | "sideSym" | "sym" | "hour" | "day"; n: number; lost: number; net: number };
@@ -105,6 +105,7 @@ const TXT: Record<string, Record<Lang, string>> = {
   askRules: { en: "❓ Did you break any of your rules ({s})? Tap the ones you broke:", ar: "❓ هل كسرت أيّاً من قواعدك ({s})؟ اضغط على ما كسرته:", fr: "❓ Avez-vous enfreint une de vos règles ({s}) ? Touchez celles que vous avez enfreintes :" },
   askStrat: { en: "❓ Which strategy is this trade?", ar: "❓ ما استراتيجية هذه الصفقة؟", fr: "❓ Quelle stratégie pour ce trade ?" },
   rNone: { en: "✅ None broken", ar: "✅ لم أكسر أي قاعدة", fr: "✅ Aucune enfreinte" },
+  coachBack: { en: "📘 You broke a rule of «{s}», your strategy from {c}:\n{r}\nGo back to {c}'s videos on it before the next trade: {l}", ar: "📘 كسرت قاعدة من «{s}»، استراتيجيتك المأخوذة من {c}:\n{r}\nارجع إلى فيديوهات {c} عنها قبل الصفقة القادمة: {l}", fr: "📘 Vous avez enfreint une règle de « {s} », votre stratégie de {c} :\n{r}\nRevoyez les vidéos de {c} à ce sujet avant le prochain trade : {l}" },
   rDone: { en: "Done ✓", ar: "تم ✓", fr: "Terminé ✓" },
   rKept: { en: "✅ No rule broken · change", ar: "✅ لم تُكسر أي قاعدة · تعديل", fr: "✅ Aucune règle enfreinte · modifier" },
   rBroke: { en: "❌ Broke {r} · change", ar: "❌ كُسرت {r} · تعديل", fr: "❌ Enfreintes : {r} · modifier" },
@@ -668,7 +669,9 @@ Deno.serve(async (req) => {
     const v = (await rows<{ value: { list?: unknown } | null }>(`user_settings?select=value&user_id=eq.${uid}&key=eq.mizan-rules-bot&deleted_at=is.null`))[0]?.value;
     return (Array.isArray(v?.list) ? (v.list as BotStrat[]) : [])
       .filter((x) => x && typeof x.id === "string" && typeof x.name === "string" && Array.isArray(x.rules))
-      .map((x) => ({ id: x.id.slice(0, 40), name: x.name.slice(0, 40), rules: x.rules.filter((r) => typeof r === "string" && r.trim()).map((r) => r.trim().slice(0, 200)).slice(0, 12) }))
+      .map((x) => ({ id: x.id.slice(0, 40), name: x.name.slice(0, 40), rules: x.rules.filter((r) => typeof r === "string" && r.trim()).map((r) => r.trim().slice(0, 200)).slice(0, 12),
+        // the coach the strategy comes from: a name, and a link to YouTube only
+        ...(x.coach && typeof x.coach.name === "string" && typeof x.coach.link === "string" && /^https:\/\/www\.youtube\.com\//.test(x.coach.link) ? { coach: { name: x.coach.name.slice(0, 60), link: x.coach.link.slice(0, 300) } } : {}) }))
       .filter((x) => x.rules.length).slice(0, 8);
   };
   /** Reads one of a user's settings (a map), changes it and writes it back. */
@@ -1032,6 +1035,8 @@ Deno.serve(async (req) => {
                 if (await save({ s: x.id, b: kept, at, ...(done ? { done: true } : {}) })) {
                   await edit(done ? answered(key, kept, qLang) : ruleButtons(key, x.rules.length, kept, qLang));
                   note = T("planSaved", qLang);
+                  // a rule of a strategy taken from a coach was broken: back to that coach's videos on it
+                  if (done && kept.length && x.coach) await send(qChat, T("coachBack", qLang, { r: kept.map((i) => `${i + 1}. ${x.rules[i] ?? ""}`).join("\n"), s: x.name, c: x.coach.name, l: x.coach.link }));
                 }
               }
             }

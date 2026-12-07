@@ -2,9 +2,11 @@
 // checklist, a stop, a target and notes. Kept in the synced setting "mizan-custom-strategies" so they follow the trader
 // to every device. Their ids start with "c-", so they never meet the library's.
 import { TOOL_BY_ID } from "./tools";
+import { COACHES, type CoachId } from "./advisorExtras";
 
 export type CustomId = `c-${string}`;
-export interface CustomStrategy { id: CustomId; name: string; color: string; tools: string[]; check: string[]; stop: string; target: string; notes: string; at: number }
+export interface CustomStrategy { id: CustomId; name: string; color: string; tools: string[]; check: string[]; stop: string; target: string; notes: string; at: number;
+  /** the coach it comes from (advisorExtras.COACHES), if the trader says so */ coach?: CoachId }
 
 export const CUSTOM_KEY = "mizan-custom-strategies";
 export const COLORS = ["#f5b83d", "#22c55e", "#38bdf8", "#a78bfa", "#f472b6", "#fb923c", "#f87171", "#2dd4bf", "#facc15", "#60a5fa", "#c084fc", "#94a3b8"];
@@ -26,6 +28,7 @@ export function cleanCustom(v: unknown): CustomStrategy | null {
     check: Array.isArray(o.check) ? o.check.map((x) => str(x, LIMITS.line)).filter(Boolean).slice(0, LIMITS.check) : [],
     stop: str(o.stop, LIMITS.field), target: str(o.target, LIMITS.field), notes: str(o.notes, LIMITS.notes),
     at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0,
+    ...(COACHES.some((c) => c.id === o.coach) ? { coach: o.coach as CoachId } : {}),
   };
 }
 

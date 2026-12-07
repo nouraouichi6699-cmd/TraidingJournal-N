@@ -9,6 +9,7 @@ import type { Lang } from "../types";
 import { norm } from "../lib/strategies";
 import { TOOLS, TOOL_GROUPS, TOOL_GROUP_LABEL, toolName, type ToolGroup } from "../lib/tools";
 import { COLORS, LIMITS, inkOn, newCustomId, type CustomStrategy } from "../lib/customStrategies";
+import { COACHES, type CoachId } from "../lib/advisorExtras";
 
 type L3 = Record<Lang, string>;
 const T = {
@@ -30,6 +31,8 @@ const T = {
   target: { en: "Target", ar: "الهدف", fr: "Objectif" },
   targetPh: { en: "Where you take profit", ar: "أين تأخذ الربح", fr: "Où prendre le profit" },
   notes: { en: "Notes", ar: "ملاحظات", fr: "Notes" },
+  coach: { en: "Comes from a coach (optional)", ar: "مأخوذة من كوتش (اختياري)", fr: "Vient d'un coach (facultatif)" },
+  coachHint: { en: "When you break one of its rules, the advisor points you back to this coach's videos.", ar: "حين تكسر إحدى قواعدها، يرشدك المستشار إلى فيديوهات هذا الكوتش.", fr: "Quand vous enfreignez une de ses règles, le conseiller vous renvoie aux vidéos de ce coach." },
   create: { en: "Create", ar: "إنشاء", fr: "Créer" },
   save: { en: "Save", ar: "حفظ", fr: "Enregistrer" },
   cancel: { en: "Cancel", ar: "إلغاء", fr: "Annuler" },
@@ -49,6 +52,7 @@ export default function CustomStrategyForm({ lang, initial, onSave, onDelete, on
   const [stop, setStop] = useState(initial?.stop ?? "");
   const [target, setTarget] = useState(initial?.target ?? "");
   const [notes, setNotes] = useState(initial?.notes ?? "");
+  const [coach, setCoach] = useState<CoachId | "">(initial?.coach ?? "");
   const [q, setQ] = useState("");
   const [sure, setSure] = useState(false);
   const nameBox = useRef<HTMLInputElement>(null), close = useRef(onClose);
@@ -69,7 +73,7 @@ export default function CustomStrategyForm({ lang, initial, onSave, onDelete, on
   const custom = !COLORS.includes(color);
   const submit = () => {
     if (!ok) return;
-    onSave({ id: initial?.id ?? newCustomId(), name, color, tools: TOOL_GROUPS.flatMap((g) => TOOLS.filter((t) => t.g === g && tools.includes(t.id)).map((t) => t.id)), check: check.split("\n"), stop, target, notes, at: initial?.at ?? Date.now() });
+    onSave({ id: initial?.id ?? newCustomId(), name, color, tools: TOOL_GROUPS.flatMap((g) => TOOLS.filter((t) => t.g === g && tools.includes(t.id)).map((t) => t.id)), check: check.split("\n"), stop, target, notes, at: initial?.at ?? Date.now(), ...(coach ? { coach } : {}) });
   };
   const tint = (a: number) => `color-mix(in srgb, ${color} ${a}%, transparent)`;
 
@@ -154,6 +158,17 @@ export default function CustomStrategyForm({ lang, initial, onSave, onDelete, on
                 <input value={target} maxLength={LIMITS.field} onChange={(e) => setTarget(e.target.value)} placeholder={L(T.targetPh)} dir="auto" className="field mt-1" />
               </label>
             </div>
+            <label className="block text-xs font-semibold text-muted">{L(T.coach)}
+              <select value={coach} onChange={(e) => setCoach(e.target.value as CoachId | "")} className="field mt-1">
+                <option value="">—</option>
+                {(["ar", "fr", "en"] as const).map((g) => (
+                  <optgroup key={g} label={g === "ar" ? "العربية" : g === "fr" ? "Français" : "English"}>
+                    {COACHES.filter((c) => c.group === g).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+              <span className="mt-1 block font-normal">{L(T.coachHint)}</span>
+            </label>
             <label className="block text-xs font-semibold text-muted">{L(T.notes)}
               <textarea value={notes} maxLength={LIMITS.notes} onChange={(e) => setNotes(e.target.value)} rows={3} dir="auto" className="field mt-1 block w-full resize-y text-sm" />
             </label>
