@@ -228,7 +228,10 @@ const TX = {
   sinceTip: ["Real price move since the story came out (Yahoo Finance, 15-min bars)", "حركة السعر الحقيقية من وقت ما خرج الخبر (Yahoo Finance، شمعات 15 دقيقة)", "Mouvement réel du prix depuis la publication (Yahoo Finance, barres 15 min)"],
   asCalled: ["as called", "كيما التوقّع", "comme prévu"],
   translate: ["Translate", "ترجمة", "Traduire"],
-  trTip: ["Show headlines in the page's language (AI translation)", "اعرض العناوين بلغة الصفحة (ترجمة بالذكاء الاصطناعي)", "Titres dans la langue de la page (traduction IA)"],
+  trTip: ["Read the headlines in another language (AI translation); the site's language stays", "اقرا العناوين بلغة أخرى (ترجمة بالذكاء الاصطناعي)؛ لغة الموقع ما تتبدّلش", "Lire les titres dans une autre langue (traduction IA) ; la langue du site ne change pas"],
+  trOff: ["Original", "الأصل", "Original"],
+  trAr: ["Arabic", "العربية", "Arabe"],
+  trEn: ["English", "الإنجليزية", "Anglais"],
   original: ["Original", "الأصل", "Original"],
   isNew: ["New", "جديد", "Nouveau"],
   newStories: ["{n} new stories", "{n} أخبار جديدة", "{n} nouvelles actualités"],
@@ -292,9 +295,11 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [mine, setMine] = useState(false); // "For you"
   const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
   // AI translation of headlines into the page's language (English titles in Arabic, Arabic titles in English)
-  const [trOn, setTrOn] = useState(() => { try { return localStorage.getItem("mizan-news-tr") !== "0"; } catch { return true; } });
-  const flipTr = () => { const v = !trOn; setTrOn(v); try { localStorage.setItem("mizan-news-tr", v ? "1" : "0"); } catch {} };
-  const translated = (i: Item) => trOn && !!i.tr && (lang === "ar" ? !isArabic(i) : isArabic(i));
+  // the headlines' language, chosen apart from the site's: original, all in Arabic, or all in English
+  const [trTo, setTrToState] = useState<"off" | "ar" | "en">(() => { try { const v = localStorage.getItem("mizan-news-tr-to"); return v === "ar" || v === "en" ? v : "off"; } catch { return "off"; } });
+  const setTrTo = (v: "off" | "ar" | "en") => { setTrToState(v); setTrMenu(false); try { localStorage.setItem("mizan-news-tr-to", v); } catch {} };
+  const [trMenu, setTrMenu] = useState(false);
+  const translated = (i: Item) => trTo !== "off" && !!i.tr && (trTo === "ar" ? !isArabic(i) : isArabic(i));
   const ttl = (i: Item) => (translated(i) ? i.tr! : i.title);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
@@ -633,10 +638,25 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
               </button>
             ))}
           </div>
-          <button type="button" aria-pressed={trOn} onClick={flipTr} title={LL(TX.trTip)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${trOn ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>
-            <Languages size={15} />{LL(TX.translate)}
+          <div className="relative">
+          <button type="button" aria-haspopup="menu" aria-expanded={trMenu} onClick={() => setTrMenu(!trMenu)} title={LL(TX.trTip)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${trTo !== "off" ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>
+            <Languages size={15} />{LL(TX.translate)}{trTo !== "off" && <>: {LL(trTo === "ar" ? TX.trAr : TX.trEn)}</>}<ChevronDown size={13} />
           </button>
+          {trMenu && (
+            <>
+              <button type="button" aria-label="close" tabIndex={-1} className="fixed inset-0 z-30 cursor-default" onClick={() => setTrMenu(false)} />
+              <div role="menu" className="absolute end-0 top-full z-40 mt-2 flex w-44 flex-col rounded-xl border border-border bg-bg p-1 shadow-2xl">
+                {(["off", "ar", "en"] as const).map((v) => (
+                  <button key={v} type="button" role="menuitemradio" aria-checked={trTo === v} onClick={() => setTrTo(v)}
+                    className={`rounded-lg px-3 py-2 text-start text-sm ${trTo === v ? "bg-primary-tint font-semibold text-icon" : "hover:bg-primary-tint/50"}`}>
+                    {LL(v === "off" ? TX.trOff : v === "ar" ? TX.trAr : TX.trEn)}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+          </div>
           <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}
             className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${activeFilters ? "border-icon text-icon" : "border-border text-muted hover:text-text"}`}>
             <SlidersHorizontal size={15} />{LL(TX.filters)}{activeFilters > 0 && <span className="tnum rounded-full bg-primary-tint px-1.5 text-[11px]">{activeFilters}</span>}
