@@ -1,12 +1,13 @@
 // Supabase Edge Function "advisor": answers a trader's question about their own journal (Advisor page chat) with a free AI
-// model: Google Gemini's free tier by default, through its OpenAI-compatible endpoint.
+// model: Groq's gpt-oss-120b when the GROQ_API_KEY secret is set (the one the news function uses), else Google Gemini's
+// free tier, both through their OpenAI-compatible endpoints.
 // The app sends the question, the last turns of the conversation and a compact summary of the trades (totals, breakdowns,
 // the advisor's findings, recent trades; no account numbers). The function checks that the caller is a signed-in user of
 // this project, then calls the model with the key kept in the project's secrets, so the key never reaches a browser.
-// Setup once: secret GEMINI_API_KEY (free key from aistudio.google.com; Edge Functions > Secrets), deploy, and turn
-// "Verify JWT" off (the function checks the user itself).
-// Optional secrets: AI_MODEL (default gemini-3.5-flash-lite: the free model with the most requests a day), and AI_BASE_URL +
-// AI_API_KEY for any other OpenAI-compatible provider (e.g. https://api.groq.com/openai/v1 or https://openrouter.ai/api/v1).
+// Setup once: secret GROQ_API_KEY (free key from console.groq.com) or GEMINI_API_KEY (aistudio.google.com), deploy, and
+// turn "Verify JWT" off (the function checks the user itself).
+// Optional secrets: AI_MODEL (overrides the model), and AI_BASE_URL + AI_API_KEY for any other OpenAI-compatible provider
+// (e.g. https://openrouter.ai/api/v1).
 // Every header the Supabase SDK may send (as @supabase/supabase-js/cors), so the browser's preflight never fails.
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-region, x-retry-count, traceparent, tracestate, baggage", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -18,14 +19,18 @@ const PERSONAS: Record<string, string> = {
   jealous: "You speak as the plan watcher (the purple candle): a little envious of the money the plan would have made. Look first at what the advisor's plan and rules would have changed, and what the trader missed.",
   happy: "You speak as the strength coach (the green candle): warm and upbeat, never flattering. Look first at what works for the trader (markets, hours, sides) and how to do more of it.",
 };
-const system = (lang: string, persona?: string) => `${PERSONAS[persona ?? ""] ? `${PERSONAS[persona as string]} Whatever the role, you stay honest: real numbers only, problems named plainly, no praise that the numbers do not support.\n` : ""}You are the trading advisor inside Mizan, a trading journal. You answer the trader's questions about their own trading, using only the journal summary given in <journal> (JSON: totals; results by symbol, side, weekday, entry hour and month; the advisor's findings with the money they would have changed on this history; recent trades).
-- Answer in the language the trader writes the question in (Arabic, English, French, or a dialect such as Tunisian Arabic: then answer in clear Arabic). Only when the question gives no clue, answer in ${LANGS[lang] ?? "English"}. If the trader asks for a language ("answer me in Arabic"), use that one, in this answer and the next ones. Never say you can only answer in one language.
-- Be concrete: quote numbers from the journal (money in the account currency, win rates, trade counts). Never invent data; when the journal cannot answer, say what is missing.
+const system = (lang: string, persona?: string, said: string[] = []) => `${PERSONAS[persona ?? ""] ? `${PERSONAS[persona as string]} Whatever the role, you stay honest: real numbers only, problems named plainly, no praise that the numbers do not support.\n` : ""}You are the trading coach inside Mizan, a trading journal: a professional who has reviewed thousands of traders' journals. You answer the trader's questions about their own trading, using only the journal summary given in <journal> (JSON):
+totals; results by symbol, side, weekday, entry hour, month; "behaviour" (trades within 30 minutes after a loss, bigger size right after a loss, after two losses in a row, streaks, minutes held by winners and losers, with and without a stop loss, trades per day, the first trade of the day against the later ones, the day after a losing day, sessions by entry hour in UTC, biggest win and loss, this week against an average week); "findings" (the advisor's own analysis, each with a title and the money it would have changed on this history, "halves" = its result on each half of the history); "plan"; "adoptedRules" (rules the trader chose, and how many trades kept them since); "recent" (the last 40 trades).
+How a professional answers:
+- Answer the question asked, not a general review. Find the cause in the numbers: compare groups (e.g. trades right after a loss against the others, winners against losers held time), not totals alone.
+- For a question about a problem or a result, use these short parts, each with a "## " heading in the language of your answer: what is happening (the diagnosis, one or two sentences); the evidence (2 to 4 bullets with numbers from the journal: trades, money in the account currency, win rate); what it costs (money on this history); the rule to try (one precise, testable rule with numbers, e.g. "no new trade for 30 minutes after a loss"). For a simple factual question, answer directly in a few lines.
+- Say how sure you are, on one line starting with the bold label "**Confidence:**" (in the language of your answer): strong when backed by 20+ trades and both halves of the history agree, else medium or weak, with the trade count.
+- Never invent data. When the journal cannot answer (for example emotions, setups or screenshots are not in it), say what is missing and what to log.
 - Stay on the trader's own process: risk, discipline, timing, exits, habits. Do not predict markets and do not tell them to buy or sell an asset: you are not a financial advisor.
-- Be short and practical: about 180 words at most, short paragraphs or "- " bullets; when the answer has several parts, give each a short "## " heading.
+- At most about 230 words, short paragraphs and "- " bullets.
 - End the answer with one clear next step, on its own line starting with the bold label "**Next step:**" written in the language of your answer.
-- These are past trades: a finding backed by fewer than 20 trades is weak evidence, say so when it matters.
-- After the answer, add one last line that starts exactly with "FOLLOW-UPS:" (in English, whatever the language) followed by three short questions (at most 10 words each, in the language of your answer) the trader could ask you next about their own trading, separated by " | ". Nothing after that line.`;
+- Answer in the language the trader writes the question in (Arabic, English, French, or a dialect such as Tunisian Arabic: then answer in clear Arabic). Only when the question gives no clue, answer in ${LANGS[lang] ?? "English"}. If the trader asks for a language ("answer me in Arabic"), use that one, in this answer and the next ones. Never say you can only answer in one language.
+${said.length ? `- You already told this trader lately (gist of your last answers):\n${said.map((x) => `  • ${x}`).join("\n")}\n  Do not repeat these points unless the question asks for them: bring a new angle, deeper evidence or the next level of the same problem.\n` : ""}- After the answer, add one last line that starts exactly with "FOLLOW-UPS:" (in English, whatever the language) followed by three short questions (at most 10 words each, in the language of your answer) the trader could ask you next about their own trading, separated by " | ". Nothing after that line.`;
 // The last line of the answer: three follow-up questions for the app to offer as buttons.
 const FOLLOW = /(?:^|\n)[ \t*_>#-]*(?:FOLLOW-?UPS?|Follow-ups|أسئلة المتابعة|Questions de suivi)\s*\**\s*[:：]\s*\**([\s\S]*)$/;
 function splitFollowups(raw: string): { answer: string; followups: string[] } {
@@ -40,15 +45,22 @@ type Turn = { role: "user" | "assistant"; content: string };
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {
-    const key = Deno.env.get("AI_API_KEY") || Deno.env.get("GEMINI_API_KEY");
+    // the provider: an explicit one (AI_BASE_URL + AI_API_KEY), else Groq, else Gemini
+    const groq = Deno.env.get("GROQ_API_KEY"), custom = Deno.env.get("AI_BASE_URL");
+    const key = custom ? Deno.env.get("AI_API_KEY") : groq || Deno.env.get("AI_API_KEY") || Deno.env.get("GEMINI_API_KEY");
     if (!key) return json({ ok: false, error: "noKey" }, 503);
+    const onGroq = !custom && !!groq;
+    const base = (custom || (onGroq ? "https://api.groq.com/openai/v1" : "https://generativelanguage.googleapis.com/v1beta/openai")).replace(/\/+$/, "");
+    // Groq retires models often: AI_MODEL overrides, else the first of these that answers
+    const models = [Deno.env.get("AI_MODEL"), ...(custom ? [] : onGroq ? ["openai/gpt-oss-120b", "openai/gpt-oss-20b"] : ["gemini-3.5-flash", "gemini-3.5-flash-lite"])].filter(Boolean) as string[];
     // only signed-in users of this project: their access token must be accepted by Supabase Auth
     const who = await fetch(`${Deno.env.get("SUPABASE_URL")}/auth/v1/user`, {
       headers: { authorization: req.headers.get("authorization") ?? "", apikey: req.headers.get("apikey") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "" },
       signal: AbortSignal.timeout(10000),
     });
     if (!who.ok) return json({ ok: false, error: "signIn" }, 401);
-    const { question, lang = "en", context, history, persona } = await req.json();
+    const { question, lang = "en", context, history, persona, said } = await req.json();
+    const lately = (Array.isArray(said) ? said : []).filter((x: unknown): x is string => typeof x === "string").map((x) => x.slice(0, 240)).slice(-8);
     if (typeof question !== "string" || !question.trim() || question.length > 1000) return json({ ok: false, error: "bad request" }, 400);
     const journal = JSON.stringify(context ?? {});
     if (journal.length > 60000) return json({ ok: false, error: "too big" }, 413);
@@ -56,14 +68,30 @@ Deno.serve(async (req) => {
     let turns: Turn[] = (Array.isArray(history) ? history : []).filter((m: Turn) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string" && m.content.length <= 4000).slice(-6);
     while (turns.length && turns[0].role !== "user") turns = turns.slice(1);
     if (turns.length && turns[turns.length - 1].role === "user") turns = turns.slice(0, -1);
-    const messages = [{ role: "system", content: system(lang, typeof persona === "string" ? persona : undefined) }, ...turns, { role: "user", content: `<journal>${journal}</journal>\n\n${question.trim()}` }];
-    const base = (Deno.env.get("AI_BASE_URL") || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, "");
-    const r = await fetch(`${base}/chat/completions`, {
+    const messages = [{ role: "system", content: system(lang, typeof persona === "string" ? persona : undefined, lately) }, ...turns, { role: "user", content: `<journal>${journal}</journal>\n\n${question.trim()}` }];
+    const call = (model: string) => fetch(`${base}/chat/completions`, {
       method: "POST",
       headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
-      body: JSON.stringify({ model: Deno.env.get("AI_MODEL") || "gemini-3.5-flash-lite", messages }),
+      body: JSON.stringify({ model, messages, temperature: 0.7, ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "medium" } : {}) }),
       signal: AbortSignal.timeout(60000),
     });
+    let i = 0, r = await call(models[0]);
+    // a retired or unknown model: the next one
+    while (!r.ok && (r.status === 400 || r.status === 404) && i < models.length - 1) {
+      const body = await r.clone().text();
+      if (!/model/i.test(body)) break;
+      r = await call(models[++i]);
+    }
+    // Groq's free minute quota used up: Gemini answers instead, when its key is set too
+    const gem = Deno.env.get("GEMINI_API_KEY");
+    if (onGroq && r.status === 429 && gem) {
+      r = await fetch("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", {
+        method: "POST",
+        headers: { authorization: `Bearer ${gem}`, "content-type": "application/json" },
+        body: JSON.stringify({ model: "gemini-3.5-flash-lite", messages, temperature: 0.7 }),
+        signal: AbortSignal.timeout(60000),
+      });
+    }
     const out = await r.json().catch(() => null);
     const err = Array.isArray(out) ? out[0]?.error : out?.error; // Gemini wraps some errors in a list
     if (r.status === 429) return json({ ok: false, error: "busy" }, 429); // the free daily quota is used up

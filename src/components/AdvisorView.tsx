@@ -464,7 +464,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
             <div className="flex min-w-0 flex-[999_1_480px]">
-              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} card={candleCard} fab={false} />
+              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency, { title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })) })} persona={persona} onPersona={setPersona} card={candleCard} fab={false} />
             </div>
             <div className="w-full xl:w-[380px] xl:shrink-0">
           {/* the advice in one column: each kind with its first three, then this week, then the notes */}

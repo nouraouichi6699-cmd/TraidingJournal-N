@@ -2,7 +2,7 @@
 // replays) on the same synthetic journal (scratch adv2/gen.py: 90 trades with built-in habits). Run: npx tsx src/lib/advisor.test.ts
 import type { Trade } from "../types";
 import type { Path } from "./path";
-import { progressOf, advise, journalContext, nice } from "./advisor";
+import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
 import type { SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
@@ -193,6 +193,22 @@ console.log("-- Risk per trade against the balance");
   is("risk: too big on many trades", !!big); t("risk: trades over the limit", Number(big?.data.k), 6); is("risk: largest above 4% (the balance shrinks with the losses)", Number(big?.data.mx) > 4 && Number(big?.data.mx) < 5);
   is("risk: size swings", !!sw && Number(sw.data.x) >= 4);
   is("risk: nothing without the starting balance", !advise(toInputs(rows)).advice.some((x) => x.id === "bigRisk"));
+}
+{
+  // the trader's behaviour: a loss, a trade 10 minutes later with double size (another loss), then calm trades
+  const mk = (no: number, entry: string, exit: string, qty: number, pnl: number, sl: number | null) => ({ key: `b${no}`, accountId: "a", no, symbol: "XAUUSD", side: "long", qty, entryTime: entry, entryPrice: 1, exitTime: exit, exitPrice: 1, pnl, returnPct: null, commission: 0, sl, tp: null, status: "closed" }) as Trade;
+  const ts = [
+    mk(1, "2026-11-02T09:00", "2026-11-02T09:30", 1, -50, 1), mk(2, "2026-11-02T09:40", "2026-11-02T10:40", 2, -80, null),
+    mk(3, "2026-11-02T12:00", "2026-11-02T12:20", 1, 40, 1), mk(4, "2026-11-03T09:00", "2026-11-03T09:10", 1, 30, 1),
+    mk(5, "2026-11-03T15:00", "2026-11-03T15:20", 1, 20, 1),
+  ];
+  const b = behaviourOf(ts, "2026-11-04");
+  t("behaviour: trades within 30 min after a loss", b.tradeWithin30MinAfterLoss.n, 1); t("behaviour: their result", b.tradeWithin30MinAfterLoss.net, -80);
+  t("behaviour: bigger size after a loss", b.biggerSizeRightAfterLoss.n, 1); t("behaviour: after two losses", b.afterTwoLossesInARow.n, 1);
+  t("behaviour: longest loss streak", b.longestLossStreak, 2); t("behaviour: longest win streak", b.longestWinStreak, 3);
+  t("behaviour: losers held (median minutes)", b.medianMinutesHeld.losers, 45); t("behaviour: winners held", b.medianMinutesHeld.winners, 20);
+  t("behaviour: without a stop", b.withoutStopLoss.net, -80); t("behaviour: first trade of the day", b.firstTradeOfDay.net, -20);
+  t("behaviour: the day after a losing day", b.dayAfterALosingDay.net, 50); t("behaviour: this week (from Monday 2 Nov)", b.thisWeek.n, 5);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

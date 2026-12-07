@@ -261,8 +261,60 @@ function groups(trades: Trade[], key: (t: Trade) => string) {
   return [...m].map(([k, ts]) => { const p = ts.map((t) => t.pnl as number); return { k, n: ts.length, net: r2(p.reduce((a, b) => a + b, 0)), wr: r2((p.filter((x) => x > 0).length / ts.length) * 100) }; });
 }
 
-/** What the AI gets: totals, results by symbol / side / weekday / entry hour / month, the advisor's findings, the last 40 trades. */
-export function journalContext(trades: Trade[], plan: Plan, currency: string | null) {
+const sumUp = (ts: Trade[]) => { const p = ts.map((t) => t.pnl as number); return { n: ts.length, net: r2(sum(p)), wr: ts.length ? r2((p.filter((x) => x > 0).length / ts.length) * 100) : null }; };
+const msOf = (w: string | null) => (w ? Date.parse(`${w.slice(0, 19)}Z`) : NaN);
+/** How the trader behaves, beyond the totals (what a coach looks at): trading right after a loss, bigger size after a
+ *  loss, streaks, holding losers longer than winners, trading with and without a stop, trades a day, the first trade
+ *  of the day against the rest, sessions, the day after a losing day, and this week against an average week.
+ *  `closed`: closed trades with a P&L, oldest first. */
+export function behaviourOf(closed: Trade[], today = new Date().toISOString().slice(0, 10)) {
+  const afterLoss: Trade[] = [], calm: Trade[] = [], upAfterLoss: Trade[] = [], afterTwo: Trade[] = [];
+  let run = 0, bestRun = 0, worstRun = 0;
+  closed.forEach((t, i) => {
+    const prev = closed[i - 1], prev2 = closed[i - 2];
+    if (prev) {
+      const gap = msOf(t.entryTime) - msOf(prev.exitTime);
+      ((prev.pnl as number) < 0 && Number.isFinite(gap) && gap >= 0 && gap <= 30 * 6e4 ? afterLoss : calm).push(t);
+      if ((prev.pnl as number) < 0 && t.qty > prev.qty) upAfterLoss.push(t);
+      if (prev2 && (prev.pnl as number) < 0 && (prev2.pnl as number) < 0) afterTwo.push(t);
+    }
+    const p = t.pnl as number;
+    run = p > 0 ? (run > 0 ? run + 1 : 1) : p < 0 ? (run < 0 ? run - 1 : -1) : 0;
+    bestRun = Math.max(bestRun, run); worstRun = Math.min(worstRun, run);
+  });
+  const mins = (ts: Trade[]) => { const v = ts.map(minutes).filter((x): x is number => x != null); return v.length ? Math.round(median(v)) : null; };
+  const day = (t: Trade) => (t.entryTime ?? t.exitTime ?? "").slice(0, 10);
+  const byDay = new Map<string, Trade[]>();
+  for (const t of closed) byDay.set(day(t), [...(byDay.get(day(t)) ?? []), t]);
+  const days = [...byDay].sort((a, b) => a[0].localeCompare(b[0]));
+  const perDay = (lo: number, hi: number) => { const ds = days.filter(([, ts]) => ts.length >= lo && ts.length <= hi); return { days: ds.length, net: r2(sum(ds.map(([, ts]) => sum(ts.map((t) => t.pnl as number))))) }; };
+  const first = days.map(([, ts]) => ts[0]), later = days.flatMap(([, ts]) => ts.slice(1));
+  const afterBadDay = days.filter((_, i) => i > 0 && sum(days[i - 1][1].map((t) => t.pnl as number)) < 0).flatMap(([, ts]) => ts);
+  const session = (t: Trade) => { const h = Number((t.entryTime ?? "").slice(11, 13)); return h < 7 ? "asia" : h < 12 ? "london" : h < 17 ? "newYork" : h < 21 ? "newYorkLate" : "night"; };
+  const sessions = groups(closed, session);
+  // this week (from Monday) against the average of the earlier weeks
+  const d = new Date(`${today}T00:00:00Z`), mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10);
+  const wk = closed.filter((t) => day(t) >= mon), before = closed.filter((t) => day(t) < mon);
+  const weeks = before.length ? Math.max(1, (msOf(`${mon}T00:00:00`) - msOf(`${day(before[0])}T00:00:00`)) / (7 * 864e5)) : 0;
+  const sl = closed.filter((t) => t.sl != null && t.sl > 0);
+  return {
+    tradeWithin30MinAfterLoss: sumUp(afterLoss), otherTrades: sumUp(calm),
+    biggerSizeRightAfterLoss: sumUp(upAfterLoss), afterTwoLossesInARow: sumUp(afterTwo),
+    longestWinStreak: bestRun, longestLossStreak: -worstRun,
+    medianMinutesHeld: { winners: mins(closed.filter((t) => (t.pnl as number) > 0)), losers: mins(closed.filter((t) => (t.pnl as number) < 0)) },
+    withStopLoss: sumUp(sl), withoutStopLoss: sumUp(closed.filter((t) => !(t.sl != null && t.sl > 0))),
+    tradesPerDay: { oneTrade: perDay(1, 1), twoOrThree: perDay(2, 3), fourOrMore: perDay(4, 999) },
+    firstTradeOfDay: sumUp(first), laterTradesOfDay: sumUp(later), dayAfterALosingDay: sumUp(afterBadDay),
+    bySessionUtc: sessions,
+    biggestWin: closed.length ? r2(Math.max(...closed.map((t) => t.pnl as number))) : null, biggestLoss: closed.length ? r2(Math.min(...closed.map((t) => t.pnl as number))) : null,
+    thisWeek: { ...sumUp(wk), averageWeekBefore: weeks ? { trades: r2(before.length / weeks), net: r2(sum(before.map((t) => t.pnl as number)) / weeks) } : null },
+  };
+}
+
+/** What the AI gets: totals, results by symbol / side / weekday / entry hour / month, how the trader behaves, the
+ *  advisor's findings, the plan, the rules the trader adopted (and how well they were kept), the last 40 trades. */
+export function journalContext(trades: Trade[], plan: Plan, currency: string | null,
+  extra: { rules?: { rule: string; since: string; kept: number; of: number }[]; title?: (a: Advice) => string } = {}) {
   const closed = trades.filter((t) => t.status === "closed" && t.pnl != null && Number.isFinite(t.pnl)).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""));
   const m = metrics(closed);
   const wd = (t: Trade) => DAYS[(new Date(`${(t.entryTime ?? t.exitTime ?? "").slice(0, 10)}T00:00:00Z`).getUTCDay() + 6) % 7];
@@ -271,8 +323,10 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     totals: { net: r2(m.net), winRate: m.winRate == null ? null : r2(m.winRate), profitFactor: m.pf == null ? null : r2(m.pf), avgWin: r2(m.avgWin), avgLoss: r2(m.avgLoss), maxDrawdown: r2(m.maxDD), withStopLoss: closed.filter((t) => t.sl != null && t.sl > 0).length },
     bySymbol: groups(closed, (t) => t.symbol), bySide: groups(closed, (t) => t.side), byWeekday: groups(closed, wd),
     byEntryHour: groups(closed, (t) => (t.entryTime ?? "").slice(11, 13)).sort((a, b) => a.k.localeCompare(b.k)), byMonth: groups(closed, (t) => (t.exitTime ?? "").slice(0, 7)),
-    findings: plan.advice.map((a) => ({ id: a.id, kind: a.kind, trades: a.n, moneyEffect: a.impact == null ? null : r2(a.impact), evidence: a.proof, halves: a.halves?.map(r2) ?? null, data: Object.fromEntries(Object.entries(a.data).map(([k, v]) => [k, typeof v === "number" ? r2(v) : v])) })),
+    findings: plan.advice.map((a) => ({ id: a.id, ...(extra.title ? { title: extra.title(a) } : {}), kind: a.kind, trades: a.n, moneyEffect: a.impact == null ? null : r2(a.impact), evidence: a.proof, halves: a.halves?.map(r2) ?? null, data: Object.fromEntries(Object.entries(a.data).map(([k, v]) => [k, typeof v === "number" ? r2(v) : v])) })),
+    behaviour: behaviourOf(closed),
     plan: plan.plan ? { rules: plan.plan.ids, moneyEffect: r2(plan.plan.impact) } : null,
+    adoptedRules: extra.rules ?? [],
     recent: closed.slice(-40).map((t) => ({ closed: t.exitTime, symbol: t.symbol, side: t.side, qty: t.qty, pnl: r2(t.pnl as number), minutes: minutes(t), stopLoss: t.sl != null && t.sl > 0 })),
   };
 }

@@ -197,6 +197,13 @@ const readChat = (): ChatTurn[] => {
     return (Array.isArray(v?.turns) ? v.turns : []).filter((m: ChatTurn) => (m?.role === "user" || m?.role === "assistant") && typeof m.content === "string").slice(-24);
   } catch { return []; }
 };
+// what the advisor said lately (the gist of its last answers, kept across new chats), so it does not repeat itself
+const SAID = "mizan-adv-said";
+const readSaid = (): string[] => { try { const v = JSON.parse(localStorage.getItem(SAID) ?? "[]"); return Array.isArray(v) ? v.filter((x) => typeof x === "string").slice(-8) : []; } catch { return []; } };
+const keepSaid = (answer: string) => {
+  const gist = answer.replace(/\*\*|##|`/g, "").replace(/\s+/g, " ").trim().slice(0, 220);
+  try { localStorage.setItem(SAID, JSON.stringify([...readSaid(), gist].slice(-8))); } catch { /* storage full or blocked */ }
+};
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
@@ -289,9 +296,9 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     if (!question || busy) return;
     const history = turns;
     setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
-    const r = await askAdvisor(question, lang, context(), history, persona);
+    const r = await askAdvisor(question, lang, context(), history, persona, readSaid());
     setBusy(false);
-    if ("answer" in r) { setTurns((t) => [...t, { role: "assistant", content: r.answer, followups: r.followups, ...(persona ? { persona } : {}) }]); setTyping(history.length + 1); }
+    if ("answer" in r) { keepSaid(r.answer); setTurns((t) => [...t, { role: "assistant", content: r.answer, followups: r.followups, ...(persona ? { persona } : {}) }]); setTyping(history.length + 1); }
     else { setErr(r.error); setTurns((t) => t.slice(0, -1)); setDraft(question); }
   };
   const asked = useRef(0);
