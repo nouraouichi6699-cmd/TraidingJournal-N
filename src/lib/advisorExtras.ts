@@ -38,11 +38,12 @@ export const LIBRARY = [
 export type LearnId = (typeof LIBRARY)[number]["id"];
 
 /** Trading coaches on social media the advisor may point to (by id on a "COACH:" line, so it cannot invent anyone). Only
- *  people checked to exist and to teach what is written here; the link is a YouTube search of their name and the topic,
- *  so it never points at a wrong channel. The same ids are in the "advisor" edge function's prompt. Not an endorsement. */
+ *  people checked to exist and to teach what is written here; the link is their official channel when the owner gave it,
+ *  else a YouTube search of their name and the topic, so it never points at a wrong channel. The same ids are in the "advisor" edge function's prompt. Not an endorsement. */
 export const COACHES = [
-  { id: "chebbi", name: "Amine Chebbi", search: "Chebbi Trading", langs: "AR · FR", about: ["Forex and gold: trades explained live, risk per trade (1% at most on low risk)", "الفوركس والذهب: صفقات مشروحة مباشرة، المخاطرة في الصفقة (1% كحد أقصى في المخاطرة المنخفضة)", "Forex et or : trades expliqués en direct, risque par trade (1 % max en risque faible)"] },
-  { id: "enitrader", name: "EniTrader", search: "EniTrader", langs: "", about: ["Data and backtested strategies, capital preservation", "استراتيجيات مبنية على البيانات والاختبار التاريخي، حماية رأس المال", "Stratégies fondées sur les données et le backtest, préserver le capital"] },
+  { id: "chebbi", name: "Amine Chebbi", search: "Chebbi Trading", channel: "ChebbiTrading", langs: "AR · FR", about: ["Forex and gold: trades explained live, risk per trade (1% at most on low risk)", "الفوركس والذهب: صفقات مشروحة مباشرة، المخاطرة في الصفقة (1% كحد أقصى في المخاطرة المنخفضة)", "Forex et or : trades expliqués en direct, risque par trade (1 % max en risque faible)"] },
+  { id: "enitrader", name: "EniTrader", search: "EniTrader", channel: "ENITrader", langs: "", about: ["Data and backtested strategies, capital preservation", "استراتيجيات مبنية على البيانات والاختبار التاريخي، حماية رأس المال", "Stratégies fondées sur les données et le backtest, préserver le capital"] },
+  { id: "eplanet", name: "eplanet TV Arabia", search: "eplanet TV", channel: "eplanetTVarabia", langs: "AR", about: ["Arabic financial media: trading, markets, economic news explained", "إعلام مالي بالعربية: التداول والأسواق والأخبار الاقتصادية مشروحة", "Média financier en arabe : trading, marchés, actualité économique expliquée"] },
   { id: "valentini", name: "Fabio Valentini", search: "Fabio Valentini", langs: "EN · IT", about: ["Order-flow scalping (Nasdaq futures), risk per trade", "السكالبينغ بتحليل تدفّق الأوامر (عقود ناسداك)، المخاطرة في الصفقة", "Scalping au flux d'ordres (futures Nasdaq), risque par trade"] },
   { id: "cimi", name: "Andrea Cimi", search: "Andrea Cimi trading", langs: "EN · IT", about: ["Order flow, price action, macro", "تدفّق الأوامر، حركة السعر، الاقتصاد الكلي", "Flux d'ordres, price action, macro"] },
   { id: "brooks", name: "Al Brooks", search: "Al Brooks price action", langs: "EN", about: ["Price action, reading bars, trade management", "حركة السعر، قراءة الشموع، إدارة الصفقة", "Price action, lecture des barres, gestion du trade"] },
@@ -51,8 +52,10 @@ export const COACHES = [
   { id: "hougaard", name: "Tom Hougaard", search: "Tom Hougaard trading", langs: "EN", about: ["Taking losses, scaling in, discipline", "تقبّل الخسارة، التدرّج في الدخول، الانضباط", "Accepter les pertes, renforcer, discipline"] },
 ] as const;
 export type CoachId = (typeof COACHES)[number]["id"];
-/** A YouTube search for the coach and, when given, the topic of the answer. */
-export const coachLink = (c: { search: string }, topic?: string) => `https://www.youtube.com/results?search_query=${encodeURIComponent(`${c.search}${topic ? ` ${topic}` : ""}`)}`;
+/** Their official YouTube channel (searched for the topic, when given), else a YouTube search of their name and the topic. */
+export const coachLink = (c: { search: string; channel?: string }, topic?: string) =>
+  "channel" in c && c.channel ? `https://www.youtube.com/@${c.channel}${topic ? `/search?query=${encodeURIComponent(topic)}` : ""}`
+    : `https://www.youtube.com/results?search_query=${encodeURIComponent(`${c.search}${topic ? ` ${topic}` : ""}`)}`;
 
 /** The answer without its CHART / RULE / LEARN lines, and what they asked for. */
 export function splitExtras(raw: string): { answer: string; chart: ChartKey | null; rule: Partial<Rules> | null; learn: LearnId[]; coach: { id: CoachId; topic: string } | null } {
