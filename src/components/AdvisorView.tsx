@@ -638,11 +638,14 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                       <label className="flex flex-col gap-1 text-muted">{T(TXT.pfMax)}<input className="field" type="number" min={1} max={50} step={1} value={profile.maxDay ?? ""} onChange={(e) => setPf({ ...profile, maxDay: e.target.value ? Number(e.target.value) : undefined })} /></label>
                       <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfGoal)}<input className="field" type="number" min={1} step={1} value={profile.monthGoal ?? ""} onChange={(e) => setPf({ ...profile, monthGoal: e.target.value ? Number(e.target.value) : undefined })} /></label>
                       <div className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfCoaches)}
-                        <div className="flex flex-wrap gap-1.5">
-                          {COACHES.map((c) => { const on = !!profile.coaches?.includes(c.id); return (
+                        {(["ar", "fr", "en"] as const).map((g) => (
+                        <div key={g} className="flex flex-wrap items-center gap-1.5">
+                          <span className="w-full text-[10.5px] font-semibold uppercase tracking-wide text-muted">{g === "ar" ? "العربية" : g === "fr" ? "Français" : "English"}</span>
+                          {COACHES.filter((c) => c.group === g).map((c) => { const on = !!profile.coaches?.includes(c.id); return (
                             <button key={c.id} type="button" aria-pressed={on} onClick={() => setPf({ ...profile, coaches: on ? profile.coaches?.filter((x) => x !== c.id) : [...(profile.coaches ?? []), c.id] })}
                               className={`min-h-[32px] rounded-full border px-2.5 text-xs font-semibold ${on ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-border text-muted hover:text-text"}`}>{c.name}</button>); })}
                         </div>
+                        ))}
                       </div>
                       <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfImprove)}<textarea className="field min-h-[60px]" maxLength={200} value={profile.improve ?? ""} onChange={(e) => setPf({ ...profile, improve: e.target.value })} /></label>
                     </div>
