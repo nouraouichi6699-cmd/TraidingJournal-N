@@ -46,3 +46,9 @@ test("old stories fade, and over 24 h they leave the ranking", () => {
   const { top } = pickTop([it("old", 30, "high", "USD"), it("fresh", 1, "low")], ctx());
   assert.equal(top[0].id, "fresh");
 });
+
+import { pressure } from "./newsRank";
+test("pressure counts today's up / down calls per asset, busiest first", () => {
+  const p = pressure([it("a", 1, "high", "XAU"), it("b", 2, "low", "XAU"), { ...it("c", 3, "low"), impact: { level: "low", assets: [{ sym: "OIL", dir: "down" }, { sym: "USD", dir: "flat" }] } }, it("old", 30, "high", "OIL")], NOW);
+  assert.deepEqual(p, [{ sym: "XAU", up: 2, down: 0 }, { sym: "OIL", up: 0, down: 1 }]);
+});

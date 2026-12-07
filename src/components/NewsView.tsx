@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import {
   Search, RefreshCw, ExternalLink, ShieldCheck, Bitcoin, Globe2, Landmark, DollarSign, ChevronLeft, ChevronRight, X,
   ArrowUp, ArrowDown, Equal, Coins, Droplet, Euro, PoundSterling, JapaneseYen, CircleDollarSign, Siren,
-  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star, Flame, BadgeCheck, Building2, Target,
+  SlidersHorizontal, TriangleAlert, CalendarDays, ChevronDown, Clock, LayoutGrid, Star, Gauge, Activity, Languages, Flame, BadgeCheck, Building2, Target,
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
@@ -14,7 +14,7 @@ import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
 import { bucketOf, clusterSimilar, type Bucket } from "../lib/newsGroups";
-import { pickTop, type Reason } from "../lib/newsRank";
+import { pickTop, pressure, type Reason } from "../lib/newsRank";
 import { assetHits, getNews, getCalendar, onNews } from "../lib/newsFeed";
 import { readNewsSeen } from "../useTopBadges";
 
@@ -24,7 +24,7 @@ type Dir = "up" | "down" | "flat";
 interface Asset { sym: string; dir: Dir }
 interface Item {
   id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string;
-  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean }; ai?: { sym: string; dir: "up" | "down"; k: number }[];
+  image?: string; impact?: { level: Level; assets: Asset[]; shock?: boolean }; ai?: { sym: string; dir: "up" | "down"; k: number }[]; move?: { sym: string; pct: number }; tr?: string;
 }
 interface Payload { items: Item[]; failed: string[]; updated: string; sources: string[]; covers?: Record<string, [number, number]> }
 
@@ -219,6 +219,17 @@ const TX = {
   aiUp: ["up", "طلوع", "hausse"], aiDown: ["down", "هبوط", "baisse"], aiNone: ["no clear effect", "ما فماش تأثير واضح", "pas d'effet clair"],
   aiStr: ["strength {k}/3", "قوّة {k}/3", "force {k}/3"],
   accVs: ["Words {a}% · AI {b}% right (4 h)", "الكلمات {a}% · الذكاء الاصطناعي {b}% صحاح (4 ساعات)", "Mots {a}% · IA {b}% justes (4 h)"],
+  mySources: ["My sources (tap to hide)", "مصادري (انقر باش تخبّي)", "Mes sources (touchez pour masquer)"],
+  srcAll: ["All", "الكل", "Toutes"],
+  srcNone: ["None", "حتى واحد", "Aucune"],
+  pressure: ["News pressure today", "ضغط الأخبار اليوم", "Pression des news aujourd'hui"],
+  pressTip: ["{s}: {u} stories called it up, {d} down today", "{s}: {u} أخبار قالت طلوع، و {d} هبوط اليوم", "{s} : {u} news à la hausse, {d} à la baisse aujourd'hui"],
+  since: ["since the story", "من وقت الخبر", "depuis la news"],
+  sinceTip: ["Real price move since the story came out (Yahoo Finance, 15-min bars)", "حركة السعر الحقيقية من وقت ما خرج الخبر (Yahoo Finance، شمعات 15 دقيقة)", "Mouvement réel du prix depuis la publication (Yahoo Finance, barres 15 min)"],
+  asCalled: ["as called", "كيما التوقّع", "comme prévu"],
+  translate: ["Translate", "ترجمة", "Traduire"],
+  trTip: ["Show headlines in the page's language (AI translation)", "اعرض العناوين بلغة الصفحة (ترجمة بالذكاء الاصطناعي)", "Titres dans la langue de la page (traduction IA)"],
+  original: ["Original", "الأصل", "Original"],
   isNew: ["New", "جديد", "Nouveau"],
   newStories: ["{n} new stories", "{n} أخبار جديدة", "{n} nouvelles actualités"],
   tipNote: ["An estimate from the headline, not a forecast.", "تقدير من العنوان، موش توقّع مضمون.", "Estimation d'après le titre, pas une prévision."],
@@ -272,11 +283,19 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
   const [err, setErr] = useState(false);
   const [busy, setBusy] = useState(false);
   const [{ cats, q }, setF] = useState(loadPrefs);
-  const [source, setSource] = useState("");
+  // the sources the reader switched off (kept in this browser); everything else shows
+  const [hidden, setHiddenState] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem("mizan-news-hidden") ?? "[]")); } catch { return new Set(); } });
+  const setHidden = (next: Set<string>) => { setHiddenState(next); try { localStorage.setItem("mizan-news-hidden", JSON.stringify([...next])); } catch {} };
+  const flipSource = (src: string) => { const n = new Set(hidden); if (n.has(src)) n.delete(src); else n.add(src); setHidden(n); };
   const [sev, setSev] = useState<Level | "">("");
   const [multi, setMulti] = useState(false);
   const [mine, setMine] = useState(false); // "For you"
   const [langF, setLangF] = useState<"all" | "en" | "ar">("all");
+  // AI translation of headlines into the page's language (English titles in Arabic, Arabic titles in English)
+  const [trOn, setTrOn] = useState(() => { try { return localStorage.getItem("mizan-news-tr") !== "0"; } catch { return true; } });
+  const flipTr = () => { const v = !trOn; setTrOn(v); try { localStorage.setItem("mizan-news-tr", v ? "1" : "0"); } catch {} };
+  const translated = (i: Item) => trOn && !!i.tr && (lang === "ar" ? !isArabic(i) : isArabic(i));
+  const ttl = (i: Item) => (translated(i) ? i.tr! : i.title);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cal, setCal] = useState<CalRow[]>([]);
   const [board, setBoardState] = useState<"time" | "cat">(() => { try { return localStorage.getItem("mizan-news-board") === "cat" ? "cat" : "time"; } catch { return "time"; } });
@@ -363,15 +382,15 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     return (data?.items ?? []).filter(
       (i) =>
         (cats.length === 0 || cats.includes(i.category)) &&
-        (!source || i.sources.includes(source)) &&
+        i.sources.some((x) => !hidden.has(x)) &&
         (!sev || (i.impact?.level ?? "low") === sev) &&
         (!multi || i.sources.length > 1) &&
         (langF === "all" || (langF === "ar") === isArabic(i)) &&
         (!mine || forMe(i)) &&
-        (!n || (i.title + " " + i.summary).toLowerCase().includes(n)),
+        (!n || (i.title + " " + (i.tr ?? "") + " " + i.summary).toLowerCase().includes(n)),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, cats, q, source, sev, multi, langF, mine, syms]);
+  }, [data, cats, q, hidden, sev, multi, langF, mine, syms]); // eslint-disable-line react-hooks/exhaustive-deps
   const mineCount = useMemo(() => (data?.items ?? []).filter(forMe).length, [data, syms]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // the top three by importance (strength, the reader's trades, confirmations, official, freshness); a confirmed
@@ -395,13 +414,14 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     return cols;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rest, board, lang, syms]);
+  const press = useMemo(() => pressure(items).slice(0, 8), [items]);
   const upcoming = useMemo(() => {
     const now = Date.now();
     const fut = cal.filter((e) => +new Date(e.time) > now && (e.impact === "high" || e.impact === "medium"));
     const high = fut.filter((e) => e.impact === "high");
     return (high.length >= 3 ? high : fut).slice(0, 5);
   }, [cal]);
-  const activeFilters = (sev ? 1 : 0) + (source ? 1 : 0) + (multi ? 1 : 0);
+  const activeFilters = (sev ? 1 : 0) + (hidden.size ? 1 : 0) + (multi ? 1 : 0);
 
   const go = (d: 1 | -1) => {
     if (open === null) return;
@@ -432,10 +452,21 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
     <HeartButton on={interests.has(newsKey(i))} label={interests.has(newsKey(i)) ? t("unfollow") : t("follow")} onClick={() => interests.toggle(newsKey(i))} overlay={overlay} className={className} />
   );
   const dot = (level: Level) => <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: SEV_DOT[level] }} />;
+  // a story of the last hour that matters (very high / medium) gets a pulsing dot
+  const hotDot = (i: Item) => {
+    const lv = i.impact?.level ?? "low";
+    if (lv === "low" || Date.now() - +new Date(i.date) > 3_600_000) return dot(lv);
+    return (
+      <span aria-hidden className="relative inline-flex h-2.5 w-2.5 shrink-0">
+        <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" style={{ background: SEV_DOT[lv] }} />
+        <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: SEV_DOT[lv] }} />
+      </span>
+    );
+  };
   const meta = (i: Item) => (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted">
       {isNew(i) && <span className="rounded-full bg-[var(--impact-high)] px-1.5 py-px text-[10px] font-black uppercase tracking-wide text-white">{LL(TX.isNew)}</span>}
-      {dot(i.impact?.level ?? "low")}
+      {hotDot(i)}
       <span className="sr-only">{t(SEV_KEY[i.impact?.level ?? "low"])}</span>
       <span className="truncate">{i.sources[0]}</span>
       <span aria-hidden>·</span>
@@ -461,9 +492,9 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         <button type="button" onClick={() => openItem(i)} className="flex w-full flex-col text-start">
           {!sub && <Cover item={i} size="sm" className="h-24 w-full overflow-hidden" />}
           <span className="flex flex-col gap-1.5 p-2.5">
-            <span dir="auto" className="line-clamp-3 text-sm font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</span>
+            <span dir="auto" className="line-clamp-3 text-sm font-semibold leading-snug" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(i)}</span>
             {meta(i)}
-            {impact && <span className="flex flex-wrap gap-1.5">{impact}</span>}
+            {(impact || i.move) && <span className="flex flex-wrap gap-1.5">{impact}{since(i)}</span>}
           </span>
         </button>
         {heart(i, true, "absolute end-1.5 top-1.5 scale-90")}
@@ -541,6 +572,22 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
       </span>
     );
   };
+  // the real move of the story's main asset since it came out
+  const since = (i: Item, overlay?: boolean) => {
+    const m = i.move;
+    if (!m) return null;
+    const flat = Math.abs(m.pct) < 0.05;
+    const col = flat ? "#94a3b8" : m.pct > 0 ? "var(--profit)" : "var(--loss)";
+    const call = (i.impact?.assets ?? []).find((a) => a.sym === m.sym)?.dir;
+    const hit = !flat && call && call !== "flat" && (call === "up") === m.pct > 0;
+    const p = `${m.pct > 0 ? "+" : ""}${m.pct.toFixed(2)}%`;
+    return (
+      <span title={LL(TX.sinceTip)} className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${overlay ? "bg-black/55" : ""}`} style={{ color: col, borderColor: `color-mix(in srgb, ${col} 45%, transparent)` }}>
+        <Activity size={12} /><span><bdi dir="ltr" className="tnum">{m.sym} {p}</bdi> {LL(TX.since)}</span>
+        {hit && <span className="ms-0.5 opacity-80">· ✓ {LL(TX.asCalled)}</span>}
+      </span>
+    );
+  };
   const rank = (n: number, tone: "red" | "gold" | "plain", big?: boolean) => (
     <span className={`absolute start-3 top-3 z-10 flex items-center justify-center rounded-full border-2 bg-black/80 font-heading font-black ${big ? "h-11 w-11 text-xl" : "h-8 w-8 text-sm"}`}
       style={{ color: tone === "red" ? "var(--impact-high)" : tone === "gold" ? "#fcd34d" : "#e5e7eb", borderColor: tone === "red" ? "var(--impact-high)" : tone === "gold" ? "#fcd34d" : "rgba(255,255,255,.35)" }}>
@@ -586,6 +633,10 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
               </button>
             ))}
           </div>
+          <button type="button" aria-pressed={trOn} onClick={flipTr} title={LL(TX.trTip)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${trOn ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>
+            <Languages size={15} />{LL(TX.translate)}
+          </button>
           <button type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(!filtersOpen)}
             className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold ${activeFilters ? "border-icon text-icon" : "border-border text-muted hover:text-text"}`}>
             <SlidersHorizontal size={15} />{LL(TX.filters)}{activeFilters > 0 && <span className="tnum rounded-full bg-primary-tint px-1.5 text-[11px]">{activeFilters}</span>}
@@ -605,10 +656,20 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     ))}
                   </div>
                 </div>
-                <select className="field !min-h-0 !py-1.5 text-sm" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("newsSource")}>
-                  <option value="">{t("allSources")}</option>
-                  {(data?.sources ?? []).map((src) => <option key={src}>{src}</option>)}
-                </select>
+                <div>
+                  <p className="mb-1.5 flex items-center justify-between text-xs font-semibold text-muted">
+                    {LL(TX.mySources)}
+                    <span className="flex gap-2">
+                      <button type="button" className="text-icon hover:underline" onClick={() => setHidden(new Set())}>{LL(TX.srcAll)}</button>
+                      <button type="button" className="text-icon hover:underline" onClick={() => setHidden(new Set(data?.sources ?? []))}>{LL(TX.srcNone)}</button>
+                    </span>
+                  </p>
+                  <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
+                    {(data?.sources ?? []).map((src) => (
+                      <button key={src} type="button" aria-pressed={!hidden.has(src)} onClick={() => flipSource(src)} className={`${chip(!hidden.has(src))} !px-2.5 !py-1 !text-xs ${hidden.has(src) ? "line-through opacity-60" : ""}`}>{src}</button>
+                    ))}
+                  </div>
+                </div>
                 <button type="button" aria-pressed={multi} className={`${chip(multi)} inline-flex items-center justify-center gap-1.5`} onClick={() => setMulti(!multi)}>
                   <ShieldCheck size={14} />{t("multiOnly")}
                 </button>
@@ -643,7 +704,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
               <Siren size={16} className="animate-pulse" />{LL(TX.breaking)} · {LL(TX.shock)}
               <span className="font-medium normal-case tracking-normal text-muted">{meta(banner)}</span>
             </span>
-            <span dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{banner.title}</span>
+            <span dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{ttl(banner)}</span>
             {meter(banner, 4)}
           </span>
         </button>
@@ -677,11 +738,11 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                 </span>
                 <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2.5 p-5 text-white [&_.text-muted]:text-white/70">
                   {meta(hero)}
-                  <h3 dir="auto" className="font-heading text-2xl font-bold leading-snug drop-shadow sm:text-3xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{hero.title}</h3>
+                  <h3 dir="auto" className="font-heading text-2xl font-bold leading-snug drop-shadow sm:text-3xl" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(hero)}</h3>
                   {hero.summary && <p dir="auto" className="line-clamp-2 text-sm text-white/75">{hero.summary}</p>}
                   {reasons(hero)}
                   <span className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-3">
-                    {meter(hero) ?? <span />}
+                    <span className="flex flex-wrap items-center gap-3">{meter(hero)}{since(hero, true)}</span>
                     {calNext(hero)}
                   </span>
                 </span>
@@ -697,9 +758,9 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     {rank(k + 2, k === 0 ? "gold" : "plain")}
                     <span className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4 text-white [&_.text-muted]:text-white/70">
                       {meta(i)}
-                      <h3 dir="auto" className="line-clamp-2 font-heading text-lg font-semibold leading-snug drop-shadow" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{i.title}</h3>
+                      <h3 dir="auto" className="line-clamp-2 font-heading text-lg font-semibold leading-snug drop-shadow" style={{ textAlign: lang === "ar" ? "right" : "left" }}>{ttl(i)}</h3>
                       {reasons(i, 2)}
-                      <span className="flex flex-wrap items-center justify-between gap-2">{meter(i, 2)}{calNext(i)}</span>
+                      <span className="flex flex-wrap items-center justify-between gap-2"><span className="flex flex-wrap items-center gap-2">{meter(i, 2)}{since(i, true)}</span>{calNext(i)}</span>
                     </span>
                   </button>
                   {heart(i, true, "absolute end-3 top-3 z-10")}
@@ -725,6 +786,24 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
         {data && data.failed.length > 0 && <span className="shrink-0 text-[11px] text-muted" title={data.failed.join(", ")}>{t("someSourcesDown")} {data.failed.length}</span>}
         {onCalendar && <button type="button" onClick={onCalendar} className="shrink-0 font-semibold text-icon hover:underline">{LL(TX.openCal)} →</button>}
       </div>
+
+      {/* today's news pressure per asset: up calls against down calls */}
+      {press.length > 0 && (
+        <div className="flex min-w-0 items-center gap-3 overflow-x-auto rounded-xl border border-border bg-surface px-3 py-2 text-xs [scrollbar-width:none]">
+          <span className="flex shrink-0 items-center gap-1.5 font-bold"><Gauge size={14} className="text-icon" />{LL(TX.pressure)}</span>
+          {press.map((p) => {
+            const tot = p.up + p.down, upW = Math.round((p.up / tot) * 100);
+            return (
+              <span key={p.sym} title={fill(LL(TX.pressTip), { s: symLabel(p.sym), u: p.up, d: p.down })} className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-border px-2 py-1">
+                {symIcon(p.sym)}<b className="tnum">{p.sym}</b>
+                <span className="tnum font-bold text-[var(--profit)]">▲{p.up}</span>
+                <span aria-hidden className="flex h-1.5 w-12 overflow-hidden rounded-full bg-[var(--loss)]"><span className="h-full bg-[var(--profit)]" style={{ width: `${upW}%` }} /></span>
+                <span className="tnum font-bold text-[var(--loss)]">▼{p.down}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* the board: five columns that fill the screen, each scrolling on its own */}
       {rest.length > 0 && (
@@ -797,7 +876,8 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     <span aria-hidden>·</span>
                     <time dateTime={i.date}>{fmtTime(i.date)}</time>
                   </div>
-                  <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{i.title}</h2>
+                  <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{ttl(i)}</h2>
+                  {translated(i) && <p dir="auto" className="mt-1.5 flex items-start gap-1.5 text-xs text-muted"><Languages size={13} className="mt-0.5 shrink-0" />{LL(TX.original)}: {i.title}</p>}
                   {i.summary && <p dir="auto" className="mt-3 text-sm leading-relaxed text-muted">{i.summary}</p>}
                   <div className="mt-4">
                     <p className="mb-1.5 text-xs font-semibold text-muted">{t("impactOn")}</p>

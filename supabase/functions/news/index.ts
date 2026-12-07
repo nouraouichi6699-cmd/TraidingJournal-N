@@ -1,5 +1,5 @@
 import { tickerOf, barsOf, priceAt, grade, tally, type Res } from "./grade.ts";
-import { AI_SYSTEM, aiPrompt, parseAi, type AiAsset } from "./ai.ts";
+import { AI_SYSTEM, aiPrompt, parseAi, parseAiTr, type AiAsset } from "./ai.ts";
 // Supabase Edge Function "news": aggregates public RSS feeds from several outlets.
 // Returns headline + short snippet + link to the original (never full articles).
 
@@ -9,7 +9,7 @@ interface Feed { source: string; urls: string[]; cat: Cat; bank?: string }
 type Dir = "up" | "down" | "flat";
 export interface Asset { sym: string; dir: Dir }
 export interface Impact { level: "high" | "medium" | "low"; assets: Asset[]; shock?: boolean }
-export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact; ai?: AiAsset[] }
+export interface Item { id: string; title: string; summary: string; url: string; sources: string[]; category: Cat; date: string; image?: string; impact: Impact; ai?: AiAsset[]; tr?: string; move?: { sym: string; pct: number } }
 
 const FEEDS: Feed[] = [
   // fast market news
@@ -299,15 +299,18 @@ async function aiRead(items: Item[]): Promise<void> {
   const KEY = Deno.env.get("GROQ_API_KEY") ?? "";
   aiStats = { on: !!KEY, read: 0 };
   const since = new Date(Date.now() - 6 * 864e5).toISOString();
-  const r = await rest(`news_ai?select=item_id,assets&created_at=gt.${since}&limit=5000`);
-  const known = new Map<string, AiAsset[]>();
-  if (r && r.ok) for (const x of (await r.json()) as { item_id: string; assets: AiAsset[] }[]) known.set(x.item_id, x.assets);
-  for (const i of items) { const a = known.get(i.id); if (a) i.ai = a; }
+  const r = await rest(`news_ai?select=item_id,assets,tr&created_at=gt.${since}&limit=5000`);
+  const known = new Map<string, { assets: AiAsset[]; tr: string | null }>();
+  // without the remembered readings every refresh would read everything again and burn the free quota: stop
+  if (!r || !r.ok) { aiStats.error = `news_ai read failed${r ? ` (${r.status})` : ""}`; return; }
+  for (const x of (await r.json()) as { item_id: string; assets: AiAsset[]; tr: string | null }[]) known.set(x.item_id, x);
+  for (const i of items) { const k = known.get(i.id); if (k) { i.ai = k.assets; if (k.tr) i.tr = k.tr; } }
   if (!KEY) return;
   // the strongest stories first (they lead the page), then the newest; the rest are read on the next refreshes
   const rank = { high: 0, medium: 1, low: 2 } as const;
   const fresh = items
-    .filter((i) => !known.has(i.id) && Date.now() - +new Date(i.date) < 2 * 864e5)
+    // not read yet, or read before translations existed
+    .filter((i) => !known.get(i.id)?.tr && Date.now() - +new Date(i.date) < 2 * 864e5)
     .sort((a, b) => rank[a.impact.level] - rank[b.impact.level] || +new Date(b.date) - +new Date(a.date))
     .slice(0, 75);
   // Groq retires models often (llama-3.3-70b-versatile was shut down in 2026): GROQ_MODEL overrides, else the
@@ -336,13 +339,46 @@ async function aiRead(items: Item[]): Promise<void> {
         res = await ask(model, batch);
       }
       if (!res.ok) { aiStats.error ??= `${res.status} ${(await res.text()).slice(0, 160)}`; break; }
-      const out = parseAi(((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "", batch.length);
-      batch.forEach((i, n) => { i.ai = out[n]; });
-      const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], model }))) });
+      const content = ((await res.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content ?? "";
+      const out = parseAi(content, batch.length);
+      const tr = parseAiTr(content, batch.length);
+      batch.forEach((i, n) => { i.ai = out[n]; if (tr[n]) i.tr = tr[n]; });
+      const w = await rest("news_ai?on_conflict=item_id", { method: "POST", headers: { prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify(batch.map((i, n) => ({ item_id: i.id, assets: out[n], tr: tr[n] || null, model }))) });
       if (w && !w.ok) console.error(`news_ai write: ${w.status}`);
       aiStats.read += batch.length;
       aiStats.model = model;
     } catch (err) { aiStats.error = err instanceof Error ? err.message : String(err); break; }
+  }
+}
+
+// 15-minute bars per ticker, kept 5 minutes (grading and "since the story" moves share them)
+const barsKept = new Map<string, { at: number; bars: ReturnType<typeof barsOf> }>();
+async function barsFor(t: string): Promise<ReturnType<typeof barsOf> | null> {
+  const k = barsKept.get(t);
+  if (k && Date.now() - k.at < 5 * 60_000) return k.bars;
+  try {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?interval=15m&range=7d`, { headers: { "User-Agent": PAGE_HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error(String(res.status));
+    const bars = barsOf(await res.json());
+    barsKept.set(t, { at: Date.now(), bars });
+    return bars;
+  } catch { return null; }
+}
+
+/** How the story's main asset has moved since it came out (last 2 days), from the asset's side (yen up = USD/JPY down). */
+async function addMoves(items: Item[]): Promise<void> {
+  const recent = items.filter((i) => Date.now() - +new Date(i.date) < 2 * 864e5);
+  const pick = (i: Item) => i.impact.assets.find((a) => tickerOf(a.sym));
+  const tickers = [...new Set(recent.map((i) => { const a = pick(i); return a ? tickerOf(a.sym)!.t : null; }).filter(Boolean))] as string[];
+  const got = new Map<string, ReturnType<typeof barsOf>>();
+  await Promise.all(tickers.map(async (t) => { const b = await barsFor(t); if (b?.length) got.set(t, b); }));
+  for (const i of recent) {
+    const a = pick(i); if (!a) continue;
+    const tk = tickerOf(a.sym)!, b = got.get(tk.t); if (!b) continue;
+    const p0 = priceAt(b, +new Date(i.date)), p1 = b[b.length - 1]?.c;
+    if (!p0 || !p1) continue;
+    const pct = ((p1 - p0) / p0) * 100 * (tk.inv ? -1 : 1);
+    i.move = { sym: a.sym, pct: Math.round(pct * 100) / 100 };
   }
 }
 
@@ -362,11 +398,8 @@ async function gradeCalls(): Promise<void> {
   const tickers = [...new Set(rows.map((x) => tickerOf(x.sym)?.t).filter(Boolean))] as string[];
   const bars = new Map<string, ReturnType<typeof barsOf>>();
   await Promise.all(tickers.map(async (t) => {
-    try {
-      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(t)}?interval=15m&range=7d`, { headers: { "User-Agent": PAGE_HEADERS["User-Agent"] }, signal: AbortSignal.timeout(8000) });
-      if (!res.ok) throw new Error(String(res.status));
-      bars.set(t, barsOf(await res.json()));
-    } catch { gradeStats.failedTickers.push(t); }
+    const b = await barsFor(t);
+    if (b) bars.set(t, b); else gradeStats.failedTickers.push(t);
   }));
   const done: CallRow[] = [];
   for (const row of rows) {
@@ -597,7 +630,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify(await accuracy()), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=600" } });
   }
   const { items, failed, at } = await load();
-  await gradeCalls();
+  await Promise.all([gradeCalls(), addMoves(items)]);
   return new Response(JSON.stringify({ items, failed, updated: new Date(at).toISOString(), sources: FEEDS.map((f) => f.source), covers: coverStats, grading: gradeStats, ai: aiStats }), {
     headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
   });

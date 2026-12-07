@@ -68,3 +68,19 @@ export function pickTop<T extends RankItem>(items: T[], ctx: RankCtx): { banner?
   for (const i of newest) if (top.length < 3 && i !== banner && !top.includes(i)) { top.push(i); if (!why.has(i.id)) why.set(i.id, scoreOf(i, ctx).reasons); }
   return { banner, top, why };
 }
+
+/** Today's news pressure per asset: how many stories called it up and down (since local midnight), busiest first. */
+export function pressure(items: RankItem[], now = Date.now()): { sym: string; up: number; down: number }[] {
+  const d = new Date(now), start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const m = new Map<string, { sym: string; up: number; down: number }>();
+  for (const i of items) {
+    if (+new Date(i.date) < start) continue;
+    for (const a of i.impact?.assets ?? []) {
+      if (a.dir === "flat") continue;
+      const r = m.get(a.sym) ?? { sym: a.sym, up: 0, down: 0 };
+      if (a.dir === "up") r.up++; else r.down++;
+      m.set(a.sym, r);
+    }
+  }
+  return [...m.values()].sort((a, b) => b.up + b.down - (a.up + a.down));
+}

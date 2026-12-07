@@ -44,6 +44,23 @@ export function useNewsCount(): number {
   return seen == null ? 0 : dates.filter((d) => d > seen).length;
 }
 
+/** The strongest story of the last hour ("high" / "medium"), for the pulsing dot on the News button. */
+export function useHotNews(): "high" | "medium" | null {
+  const [items, setItems] = useState<{ date: string; impact?: { level?: string } }[]>([]);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const use = (d: { items: unknown[] } | null) => { if (d?.items) setItems(d.items as typeof items); };
+    void getNews().then(use);
+    const off = onNews(use);
+    const id = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => { off(); window.clearInterval(id); };
+  }, []);
+  return useMemo(() => {
+    const fresh = items.filter((i) => now - Date.parse(i.date) < 3_600_000);
+    return fresh.some((i) => i.impact?.level === "high") ? "high" : fresh.some((i) => i.impact?.level === "medium") ? "medium" : null;
+  }, [items, now]);
+}
+
 export function useHighImpactToday(): number {
   const { dayStart, econCurrencies } = useSettings();
   const today = econEventDay(new Date().toISOString(), dayStart);

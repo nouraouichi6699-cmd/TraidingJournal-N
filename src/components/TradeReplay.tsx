@@ -16,6 +16,7 @@ import { MOODS, moodName, type MoodId } from "../lib/dayNotes";
 import { moodOf, saveMood, type TradeMood } from "../lib/tradeMood";
 import { MISTAKES, mistakesOf, toggleMistake, type MistakeId } from "../lib/tradeMistakes";
 import { voiceOf } from "../lib/tradeVoice";
+import TradeNews from "./TradeNews";
 
 type L3 = Record<Lang, string>;
 const T = {
@@ -399,6 +400,9 @@ export default function TradeReplay({ lang, trade, trades, currency, onClose, on
             </p>
           ))}
         </div>
+
+        {/* the releases and stories around the trade (the clock comes with the market data; until then, the usual MT5 one) */}
+        {!("loading" in load) && <TradeNews trade={trade} lang={lang} model={load.ok ? load.model : null} />}
 
         {"loading" in load && (
           <div className="grid place-items-center gap-3 p-12 text-sm text-muted" aria-live="polite">
