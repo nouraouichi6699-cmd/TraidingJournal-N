@@ -548,7 +548,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                     <div className="mt-4 rounded-xl border border-border bg-[var(--bg)] p-3">
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#d4a017]"><Youtube size={14} />{T(TXT.coach)}</p>
                       <a dir="ltr" href={coachLink(c, m.coach.topic)} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-text underline decoration-[#d4a017]/50 hover:text-[#d4a017]">{c.name}{m.coach.topic ? <span className="font-normal text-muted"> · {m.coach.topic}</span> : null}</a>
-                      <span className="block text-xs text-muted">{c.about[k]} · <span dir="ltr">{c.langs}</span></span>
+                      <span className="block text-xs text-muted">{c.about[k]}{c.langs ? <> · <span dir="ltr">{c.langs}</span></> : null}</span>
                       <span className="mt-1 block text-[10.5px] text-muted">{T(TXT.coachNote)}</span>
                     </div>
                   ) : null; })()}
