@@ -684,7 +684,7 @@ h6 {
 /* "backwards": once in, the element is plain again, so hover transforms still apply */
 .adv-pop { animation: adv-in .5s cubic-bezier(.22, 1, .36, 1) backwards; animation-delay: var(--d, 0ms); }
 .adv-reveal { opacity: 0; transform: translateY(16px); transition: opacity .6s cubic-bezier(.22, 1, .36, 1) var(--d, 0ms), transform .6s cubic-bezier(.22, 1, .36, 1) var(--d, 0ms); }
-.adv-reveal[data-in] { opacity: 1; transform: none; }
+.adv-reveal[data-in], .adv-shown .adv-reveal { opacity: 1; transform: none; }
 .adv-twinkle { animation: adv-twinkle 3.4s ease-in-out infinite; }
 
 /* the chat and the AI's answer: a coloured bar per heading, its text indented under a thin line of the same colour */

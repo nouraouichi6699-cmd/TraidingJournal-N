@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, ArrowUpDown, Check, CircleCheck, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, ListChecks, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, type LucideIcon } from "lucide-react";
 import AdvisorChat, { dly, tint } from "./AdvisorChat";
 import Mascot, { MOODS, type Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
@@ -87,6 +87,9 @@ const TXT = {
   worse: X("worse", "أسوأ", "pire"),
   pRow: X("{nT}, {net}, {wr} won", "{nT}، {net}، ربحت {wr}", "{nT}, {net}, {wr} gagnants"),
   showAll: X("Show all ({n})", "شوف الكل ({n})", "Tout voir ({n})"),
+  showWeak: X("Show weak ({n})", "أظهر الضعيفة ({n})", "Voir les faibles ({n})"),
+  hideWeak: X("Hide weak", "أخفِ الضعيفة", "Masquer les faibles"),
+  onlyWeak: X("Only weak evidence here: tap “Show weak” to see it.", "هنا أدلة ضعيفة فقط: اضغط «أظهر الضعيفة» لرؤيتها.", "Seulement des preuves faibles ici : touchez « Voir les faibles »."),
   showLess: X("Show less", "أقل", "Moins"),
   ofBal: X("{p} of your starting balance", "{p} من رأس مالك الأول", "{p} de votre capital de départ"),
   fewPeriod: X("Pick a longer period, or wait for more trades.", "اختر فترة أطول، أو انتظر صفقات أكثر.", "Choisissez une période plus longue, ou attendez plus de trades."),
@@ -131,7 +134,6 @@ const KIND: Record<Advice["kind"], { tone: Tone; icon: LucideIcon; title: L; id:
 };
 const MOOD_TONE: Record<Mood, Tone> = { happy: "emerald", sad: "sky", angry: "rose", jealous: "violet" };
 const PREVIEW: Record<Mood, L> = { happy: TXT.pvHappy, sad: TXT.pvSad, angry: TXT.pvAngry, jealous: TXT.pvJealous };
-const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // ---- rules the trader adopted, kept (and synced) in "mizan-advisor-rules" ----
 type Adopted = { id: string; topic: Topic; rules: Partial<Rules>; data: Advice["data"]; at: string }; // at: YYYY-MM-DD
@@ -190,8 +192,10 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [chat, setChat] = useState(false);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
   const [peek, setPeek] = useState<Mood | null>(null);
-  const [active, setActive] = useState("adv-plan");
-  const [open, setOpen] = useState<Record<string, boolean>>({}); // sections showing every card
+  const [tab, setTab] = useState<"fix" | "watch" | "strength" | "rules" | null>(null); // null: the first with something in it
+  const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
+  const [weak, setWeak] = useState(false); // weak evidence shown too
+  const [checking, setChecking] = useState(false); // "Should I take this trade?" panel
   const fx = useConverted(acc === "all", accounts, trades);
   const list = useMemo(() => (acc === "all" ? fx.trades : fx.trades.filter((t) => t.accountId === acc)), [fx.trades, acc]);
   // the advice can look at all the history, this month or this week (by the day the trade closed)
@@ -235,7 +239,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const money = (v: number, sign = false) => fmtMoney(v, { sign, currency });
   // amounts also as a share of the starting balance of the accounts in view (a $ figure alone says little)
   const startBal = (acc === "all" ? fx.accounts : fx.accounts.filter((a) => a.id === acc)).reduce((n, a) => n + (a.startBalance || 0), 0);
-  const pctOf = (v: number) => (startBal > 0 ? `${v > 0 ? "+" : ""}${((v / startBal) * 100).toFixed(Math.abs(v / startBal) < 0.1 ? 1 : 0)}%` : null);
+  const pctOf = (v: number) => { if (!(startBal > 0)) return null; const p = (v / startBal) * 100; return Math.abs(p) < 0.1 ? null : `${p > 0 ? "+" : ""}${p.toFixed(Math.abs(p) < 10 ? 1 : 0)}%`; };
   const dateOf = (d: string) => new Intl.DateTimeFormat(loc, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
   const wd = (d: number) => new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, 1 + d)));
   const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
@@ -276,20 +280,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const planned = res.plan ? byKind("fix").filter((a) => res.plan!.ids.includes(a.id)) : [];
   const planRules = useMemo<CheckRule[]>(() => (res.plan ? res.advice.filter((a) => a.kind === "fix" && a.rules && res.plan!.ids.includes(a.id)).map((a) => ({ id: a.id, rules: a.rules as Partial<Rules>, data: a.data, topic: a.topic })) : []), [res]);
 
-  // the section in view lights up in the bar
-  const ids = ["adv-plan", ...(["fix", "watch", "strength"] as const).filter((x) => byKind(x).length).map((x) => KIND[x].id)].join(",");
-  useEffect(() => {
-    const els = ids.split(",").map((id) => document.getElementById(id)).filter((e): e is HTMLElement => !!e);
-    if (!els.length || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((es) => {
-      const top = es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
-      if (top) setActive(top.target.id);
-    }, { rootMargin: "-30% 0px -60% 0px" });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, [ids]);
-  const go = (id: string) => { setActive(id); document.getElementById(id)?.scrollIntoView({ behavior: still() ? "auto" : "smooth", block: "start" }); };
-
   const face = peek ?? mood.mood;
   const moodText = peek ? T(PREVIEW[peek]) : ltrNumbers(
     mood.why === "none" ? T(TXT.hello)
@@ -298,128 +288,61 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           : mood.why === "plan" ? T(TXT.jealous).replace("{d}", dateOf(mood.day!)).replace("{v}", money(mood.v!))
             : T(mood.mood === "sad" ? TXT.sad : TXT.happy).replace("{d}", dateOf(mood.day!)).replace("{v}", money(mood.v!, true)));
 
-  const card = (a: Advice, i: number) => {
+  // one line per piece of advice: icon, title, the money, evidence as three dots; a tap opens the rest under it
+  const card = (a: Advice) => {
     const Icon = a.kind === "strength" ? Star : ICON[a.topic];
     const both = !!a.halves && a.halves[0] > 0 && a.halves[1] > 0;
-    const lvl = a.proof === "strong" ? 3 : a.proof === "medium" ? 2 : 1, proofTone: Tone = lvl === 3 ? "emerald" : lvl === 2 ? "amber" : "slate";
-    const top = a.halves ? Math.max(Math.abs(a.halves[0]), Math.abs(a.halves[1])) : 0, on = isAdopted(a);
+    const lvl = a.proof === "strong" ? 3 : a.proof === "medium" ? 2 : 1, on = isAdopted(a), id = `${a.kind}:${a.id}`, isOpen = openRow === id;
+    const pg = isOpen ? progressOf(a, list, today, newsZone) : null;
+    const pRow = (x: { n: number; net: number; wr: number }) => (x.n ? tint(RLM + ltrNumbers(T(TXT.pRow).replace("{nT}", nTrades(x.n)).replace("{net}", money(x.net, true)).replace("{wr}", `${x.wr.toFixed(0)}%`))) : "—");
+    const quiet = "inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-[color-mix(in_srgb,var(--text)_6%,transparent)]";
     return (
-      <div key={a.id} className="adv-reveal" style={dly((i % 2) * 90)}>
-        <article data-advice={a.id} className={`tone-${KIND[a.kind].tone} adv-item adv-lift relative flex h-full flex-col overflow-hidden rounded-2xl p-4 sm:p-5`}>
-          <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1" style={{ background: "var(--tone)" }} />
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 basis-56 items-center gap-3">
-              <span className="tone-tile h-10 w-10 rounded-xl"><Icon size={17} /></span>
-              <h3 className="min-w-0 font-heading text-base font-semibold leading-snug text-text">{text(a, 0)}</h3>
-            </div>
-            {a.impact != null && (
-              <div className="flex items-baseline gap-2 max-sm:basis-full sm:flex-col sm:items-end sm:gap-0">
-                <bdi dir="ltr" className="tone-emerald tone-text font-heading text-xl font-bold tnum">{money(a.impact, true)}</bdi>
-                <span className="text-[11px] text-muted">{pctOf(a.impact) ? <><bdi dir="ltr" className="font-semibold" title={T(TXT.ofBal).replace("{p}", pctOf(a.impact) as string)}>{pctOf(a.impact)}</bdi> · </> : null}{T(TXT.onHistory)}</span>
-              </div>
+      <li key={id} data-advice={a.id} className={`border-t border-border first:border-t-0 ${isOpen ? "bg-[color-mix(in_srgb,var(--text)_4%,transparent)]" : ""}`}>
+        <button type="button" aria-expanded={isOpen} onClick={() => setOpenRow(isOpen ? null : id)} className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-[color-mix(in_srgb,var(--text)_3%,transparent)]">
+          <Icon size={16} className="shrink-0 text-muted" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{text(a, 0)}</span>
+          {a.impact != null && <bdi dir="ltr" className="shrink-0 text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{money(a.impact, true)}</bdi>}
+          <span aria-label={T(TXT[a.proof])} title={T(TXT[a.proof])} className="flex shrink-0 gap-0.5">
+            {[0, 1, 2].map((j) => <span key={j} className="h-1.5 w-1.5 rounded-full" style={{ background: j < lvl ? "#d4a017" : "var(--border)" }} />)}
+          </span>
+          <ChevronDown size={16} className={`shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        </button>
+        {isOpen && (
+          <div className="space-y-2.5 px-4 pb-4 ps-11 text-sm">
+            <p className="text-muted">{tint(text(a, 1))}</p>
+            <p className="flex items-start gap-2 font-medium text-text"><ArrowRight size={15} className="mt-0.5 shrink-0 text-[#d4a017] rtl:-scale-x-100" />{tint(text(a, 2))}</p>
+            {(a.halves || (a.impact != null && pctOf(a.impact))) && (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                {a.halves && <span>{T(both ? TXT.both : TXT.oneHalf)}: <bdi dir="ltr" className={a.halves[0] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[0], true)}</bdi> · <bdi dir="ltr" className={a.halves[1] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[1], true)}</bdi></span>}
+                {a.impact != null && pctOf(a.impact) && <span>{T(TXT.ofBal).replace("{p}", pctOf(a.impact) as string)}</span>}
+              </p>
             )}
-          </div>
-          <p className="adv-p mt-3 text-sm">{tint(text(a, 1))}</p>
-          <div className="adv-do mt-3 flex items-start gap-2.5 rounded-xl px-3.5 py-3">
-            <ArrowRight size={15} className="tone-text mt-0.5 shrink-0 rtl:-scale-x-100" />
-            <p className="text-sm font-medium leading-relaxed text-text">{tint(text(a, 2))}</p>
-          </div>
-          {(() => {
-            // the same group of trades this month against last month (all the history, whatever the period shown)
-            const pg = progressOf(a, list, today, newsZone);
-            if (!pg) return null;
-            const up = pg.cur.n && pg.prev.n ? Math.sign(pg.cur.net - pg.prev.net) : 0; // a higher result is better, for a weakness or a strength
-            const row = (lbl: L, x: { n: number; net: number; wr: number }) => (
-              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                <span className="text-muted">{T(lbl)}</span>
-                <span className="text-text">{x.n ? tint(RLM + ltrNumbers(T(TXT.pRow).replace("{nT}", nTrades(x.n)).replace("{net}", money(x.net, true)).replace("{wr}", `${x.wr.toFixed(0)}%`))) : "—"}</span>
-              </div>
-            );
-            return (
-              <div className="mt-3 space-y-1 rounded-xl border border-border px-3 py-2 text-[11px]">
-                <p className="flex items-center gap-1.5 font-semibold text-text">{T(TXT.progress)}
-                  {up !== 0 && <span className={`rounded-full px-1.5 ${up > 0 ? "adv-up" : "adv-down"}`}>{up > 0 ? "▲" : "▼"} {T(up > 0 ? TXT.better : TXT.worse)}</span>}
-                </p>
-                {row(TXT.lastMonth, pg.prev)}
-                {row(TXT.thisMonth, pg.cur)}
-              </div>
-            );
-          })()}
-          {a.halves && (
-            <div className="mt-3.5 space-y-1.5 text-[11px]">
-              <p className="flex items-center gap-1.5 text-muted">{both ? <CircleCheck size={12} className="tone-emerald tone-text" /> : <Info size={12} />}{T(both ? TXT.both : TXT.oneHalf)}</p>
-              {a.halves.map((v, j) => (
-                <div key={j} className="grid grid-cols-[4.75rem_1fr_auto] items-center gap-2.5">
-                  <span className="text-muted">{T(j ? TXT.half2 : TXT.half1)}</span>
-                  <span className="h-1.5 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--text) 8%, transparent)" }}>
-                    <span className="adv-hbar block h-full rounded-full" style={{ width: `${top ? Math.max(6, (Math.abs(v) / top) * 100) : 0}%`, background: v > 0 ? "var(--c-emerald)" : "var(--loss)" }} />
-                  </span>
-                  <bdi dir="ltr" className={v > 0 ? "adv-up" : "adv-down"}>{money(v, true)}</bdi>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="mt-auto flex flex-wrap items-center justify-between gap-2.5 pt-4">
-            <span className={`tone-${proofTone} tone-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold`}>
-              <span aria-hidden="true" className="adv-meter flex items-end gap-0.5">
-                {[0, 1, 2].map((j) => <span key={j} className="w-1 rounded-full" style={{ height: 6 + j * 2.5, background: j < lvl ? "currentColor" : "color-mix(in srgb, currentColor 25%, transparent)" }} />)}
-              </span>
-              {T(TXT[a.proof])}
-            </span>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={() => askAbout(a)} className="tone-violet tone-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"><MessagesSquare size={13} />{T(TXT.askIt)}</button>
+            {pg && (
+              <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+                <span>{T(TXT.lastMonth)}: <span className="text-text">{pRow(pg.prev)}</span></span>
+                <span>{T(TXT.thisMonth)}: <span className="text-text">{pRow(pg.cur)}</span></span>
+              </p>
+            )}
+            <div className="flex flex-wrap gap-2 pt-1">
               {a.rules && a.kind === "fix" && (
-                <button type="button" aria-pressed={on} onClick={() => toggleAdopt(a)} className={`tone-gold ${on ? "tone-solid" : "tone-btn"} inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold`}>
+                <button type="button" aria-pressed={on} onClick={() => toggleAdopt(a)} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold ${on ? "border-[#d4a017] bg-[#d4a017] text-black" : "border-[#d4a017]/60 text-[#d4a017] hover:bg-[#d4a017]/10"}`}>
                   {on ? <Check size={13} /> : <Flag size={13} />}{T(on ? TXT.adopted : TXT.adopt)}
                 </button>
               )}
-              {a.rules && (
-                <button type="button" onClick={() => tryRules(a.rules)} className="tone-btn inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"><Sparkles size={13} />{T(TXT.tryOne)}</button>
-              )}
+              {a.rules && <button type="button" onClick={() => tryRules(a.rules)} className={quiet}><Sparkles size={13} />{T(TXT.tryOne)}</button>}
+              <button type="button" onClick={() => askAbout(a)} className={quiet}><MessagesSquare size={13} />{T(TXT.askIt)}</button>
             </div>
           </div>
-        </article>
-      </div>
-    );
-  };
-  const group = (kind: Advice["kind"]) => {
-    const items = byKind(kind), K = KIND[kind], Icon = K.icon;
-    return items.length > 0 && (
-      <section key={kind} id={K.id} className="scroll-mt-28 space-y-4">
-        <div className={`tone-${K.tone} adv-reveal flex items-center gap-3`}>
-          <span className="tone-tile h-10 w-10 rounded-xl"><Icon size={18} /></span>
-          <h2 className="font-heading text-lg font-semibold text-text">{T(K.title)}</h2>
-          <span className="tone-chip rounded-full px-2.5 py-0.5 text-xs font-bold tnum">{items.length}</span>
-          <span aria-hidden="true" className="adv-rule min-w-6 flex-1" />
-        </div>
-        <div className="grid gap-4 lg:grid-cols-2">{(open[kind] ? items : items.slice(0, 3)).map(card)}</div>
-        {items.length > 3 && (
-          <div className="flex justify-center">
-            <button type="button" onClick={() => setOpen((o) => ({ ...o, [kind]: !o[kind] }))} className={`tone-${K.tone} tone-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold`}>
-              {open[kind] ? T(TXT.showLess) : ltrNumbers(T(TXT.showAll).replace("{n}", String(items.length)))}
-            </button>
-          </div>
         )}
-      </section>
+      </li>
     );
   };
-  const tiles: { id: string; tone: Tone; icon: LucideIcon; label: L; n: number }[] = [
-    ...(["fix", "watch", "strength"] as const).map((x) => ({ id: KIND[x].id, tone: KIND[x].tone, icon: KIND[x].icon, label: KIND[x].title, n: byKind(x).length })),
-    { id: "adv-plan", tone: "gold", icon: ListChecks, label: TXT.tradesTile, n: res.trades },
-  ];
   const myRules = adopted.map((r) => ({ r, s: keptSince(inputs, r) }));
   let rulesEl: ReactNode = null;
   if (myRules.length) rulesEl = (
-    <section id="adv-rules" className="tone-indigo tone-panel adv-pop scroll-mt-28 rounded-2xl p-4 sm:p-5">
-      <div className="flex items-center gap-3">
-        <span className="tone-tile h-10 w-10 rounded-xl"><Flag size={18} /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="font-heading text-lg font-semibold text-text">{T(TXT.rules)}</h2>
-          <p className="text-xs text-muted">{T(TXT.rulesSub)}</p>
-        </div>
-        <span className="tone-chip rounded-full px-2.5 py-0.5 text-xs font-bold tnum">{myRules.length}</span>
-      </div>
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+    <section id="adv-rules" className="p-4">
+      <p className="text-xs text-muted">{T(TXT.rulesSub)}</p>
+      <div className="mt-3 grid gap-3 lg:grid-cols-2">
         {myRules.map(({ r, s }, i) => {
           const Icon = ICON[r.topic], pct = s.n ? (s.kept / s.n) * 100 : 0, tone: Tone = !s.n ? "slate" : pct >= 80 ? "emerald" : pct >= 50 ? "amber" : "rose";
           return (
@@ -472,7 +395,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {res.trades >= MIN_TRADES && (
-            <button type="button" onClick={() => go("adv-check")} className="tone-emerald tone-btn inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>
+            <button type="button" onClick={() => setChecking(true)} className="inline-flex items-center gap-1.5 rounded-xl border border-[#d4a017]/60 px-3.5 py-2 text-sm font-semibold text-[#d4a017] hover:bg-[#d4a017]/10"><ScanSearch size={15} />{T(TXT.checkBtn)}</button>
           )}
           <select className="field !w-auto" value={period} onChange={(e) => setPeriod(e.target.value as "all" | "month" | "week")} aria-label={T(TXT.period)}>
             <option value="all">{T(TXT.pAll)}</option>
@@ -499,29 +422,37 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
       ) : (
         <>
-          <nav aria-label={T(TXT.nav)} className="adv-bar sticky top-0 z-20 -mx-4 overflow-x-auto px-4 py-2.5">
-            <div className="flex gap-2 sm:grid sm:grid-cols-4">
-              {tiles.map((x) => {
-                const Icon = x.icon;
-                return (
-                  <button key={x.id} type="button" disabled={!x.n} aria-current={active === x.id ? "true" : undefined} onClick={() => go(x.id)} className={`tone-${x.tone} adv-tile flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2 text-start`}>
-                    <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>
-                    <span className="min-w-0 flex-1 truncate text-xs font-semibold text-text">{T(x.label)}</span>
-                    <span className="tone-text font-heading text-lg font-bold tnum">{x.n}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </nav>
-
           <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} losing={losing} curve={curve}
             steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic] }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
-          <TradeCheck lang={lang} accounts={accounts} acc={acc} trades={list} currency={currency} adopted={adopted} plan={planRules} titleOf={(r) => text(r, 0)} />
 
-          {rulesEl}
-          {group("fix")}
-          {group("watch")}
-          {group("strength")}
+          {/* the advice in tabs: one list at a time, one line per piece */}
+          {(() => {
+            type Tab = "fix" | "watch" | "strength" | "rules";
+            const tabs: Tab[] = [...(["fix", "watch", "strength"] as const).filter((x) => byKind(x).length), ...(myRules.length ? (["rules"] as const) : [])];
+            const cur = tab && tabs.includes(tab) ? tab : tabs[0];
+            if (!cur) return null;
+            const all = cur === "rules" ? [] : byKind(cur), shown = weak ? all : all.filter((a) => a.proof !== "weak"), hiddenN = all.length - shown.length;
+            const label = (x: Tab) => (x === "rules" ? T(TXT.rules) : T(KIND[x].title));
+            const count = (x: Tab) => (x === "rules" ? myRules.length : byKind(x).length);
+            return (
+              <section className="overflow-hidden rounded-2xl border border-border bg-surface">
+                <div role="tablist" className="flex flex-wrap items-center gap-1 border-b border-border p-1.5">
+                  {tabs.map((x) => (
+                    <button key={x} role="tab" type="button" aria-selected={cur === x} onClick={() => { setTab(x); setOpenRow(null); }}
+                      className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${cur === x ? "bg-[#d4a017]/15 text-[#d4a017]" : "text-muted hover:text-text"}`}>
+                      {label(x)}<span className="tnum rounded-full bg-[color-mix(in_srgb,var(--text)_8%,transparent)] px-1.5 text-xs">{count(x)}</span>
+                    </button>
+                  ))}
+                  {cur !== "rules" && (hiddenN > 0 || weak) && (
+                    <button type="button" onClick={() => setWeak(!weak)} className="ms-auto px-3 py-2 text-xs text-muted hover:text-text">
+                      {weak ? T(TXT.hideWeak) : ltrNumbers(T(TXT.showWeak).replace("{n}", String(hiddenN)))}
+                    </button>
+                  )}
+                </div>
+                {cur === "rules" ? rulesEl : shown.length ? <ul>{shown.map(card)}</ul> : <p className="p-5 text-sm text-muted">{T(TXT.onlyWeak)}</p>}
+              </section>
+            );
+          })()}
 
           <div className="tone-slate adv-reveal flex gap-3 rounded-2xl p-4" style={{ border: "1px dashed color-mix(in srgb, var(--tone) 35%, var(--border))" }}>
             <span className="tone-tile h-9 w-9 rounded-xl"><Info size={16} /></span>
@@ -535,6 +466,15 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             </div>
           </div>
         </>
+      )}
+      {/* "Should I take this trade?" in a side panel, over the page */}
+      {checking && res.trades >= MIN_TRADES && (
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={() => setChecking(false)}>
+          <div role="dialog" aria-modal="true" aria-label={T(TXT.checkBtn)} className="adv-shown h-full w-full max-w-3xl overflow-y-auto bg-bg p-3 shadow-2xl sm:p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-2 flex justify-end"><button type="button" onClick={() => setChecking(false)} aria-label="close" className="grid h-9 w-9 place-items-center rounded-lg text-muted hover:bg-[var(--surface)] hover:text-text"><Drop size={18} /></button></div>
+            <TradeCheck lang={lang} accounts={accounts} acc={acc} trades={list} currency={currency} adopted={adopted} plan={planRules} titleOf={(r) => text(r, 0)} />
+          </div>
+        </div>
       )}
       <AdvisorChat lang={lang} mood={face} open={chat} onOpen={() => setChat(true)} onClose={() => setChat(false)} request={request} context={() => journalContext(inPeriod, res, currency)} />
     </div>

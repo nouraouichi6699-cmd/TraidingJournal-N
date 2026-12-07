@@ -103,7 +103,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
   ];
 
   return (
-    <section id="adv-plan" aria-label={T(TXT.yourPlan)} className="pc adv-pop relative scroll-mt-28 overflow-hidden rounded-[28px] p-5 sm:p-7 lg:p-8">
+    <section id="adv-plan" aria-label={T(TXT.yourPlan)} className="pc adv-pop relative scroll-mt-28 overflow-hidden rounded-[24px] p-4 sm:p-5 lg:p-6">
       <div aria-hidden="true" className="pc-grid pointer-events-none absolute inset-0" />
       <div className="relative grid gap-7 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)] lg:gap-8">
         <div className="min-w-0">
@@ -113,16 +113,16 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
           </div>
           {impact != null ? (
             <>
-              <div className="mt-5 flex flex-wrap items-end gap-x-3 gap-y-1"><bdi dir="ltr" className="pc-big inline-block font-heading text-5xl font-bold leading-none tnum sm:text-6xl lg:text-7xl">{money(Math.round(shown), true)}</bdi>
+              <div className="mt-3 flex flex-wrap items-end gap-x-3 gap-y-1"><bdi dir="ltr" className="pc-big inline-block font-heading text-4xl font-bold leading-none tnum sm:text-5xl">{money(Math.round(shown), true)}</bdi>
                 {share && <bdi dir="ltr" title={shareTip} className="pc-chip-gold mb-1 rounded-full px-2.5 py-0.5 text-sm font-bold tnum">{share}</bdi>}</div>
-              <p className="pc-cap mt-3 max-w-md text-[15px] leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
+              <p className="pc-cap mt-2 max-w-md text-sm leading-relaxed">{ltrNumbers((nRules > 1 ? T(TXT.planCap) : T(TXT.planCap1)).replace("{n}", String(nRules)))}</p>
               {test && (
                 <p className={`mt-2.5 inline-flex max-w-md items-start gap-1.5 rounded-xl border px-3 py-2 text-xs leading-relaxed ${test.gain > 0 ? "border-[#34d399]/35 bg-[#34d399]/10 text-[#6ee7b7]" : "border-[#fb7185]/35 bg-[#fb7185]/10 text-[#fda4af]"}`}>
                   <CircleCheck size={14} className="mt-0.5 shrink-0" />
                   {ltrNumbers(T(test.gain > 0 ? TXT.testUp : TXT.testDown).replace("{f}", String(test.found)).replace("{n}", String(test.tested)).replace("{g}", money(test.gain, true)))}
                 </p>
               )}
-              <div className="mt-5 flex items-center gap-2 sm:gap-2.5">
+              <div className="mt-3 flex items-center gap-2 sm:gap-2.5">
                 <div className="pc-now flex min-w-0 flex-1 flex-col rounded-2xl px-3.5 py-2 sm:min-w-[8.5rem] sm:flex-none">
                   <span className="pc-muted text-[11.5px]">{T(TXT.actual)}</span>
                   <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#c7c9d1" }}>{money(actual, true)}</bdi>
@@ -133,7 +133,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
                   <bdi dir="ltr" className="font-heading text-lg font-bold tnum" style={{ color: "#ffd36b" }}>{money(withPlan, true)}</bdi>
                 </div>
               </div>
-              <ol className="mt-5 flex flex-wrap gap-2.5">
+              <ol className="mt-3 flex flex-wrap gap-2.5">
                 {steps.map((s, i) => {
                   const Icon = s.icon;
                   return (
@@ -145,7 +145,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
                   );
                 })}
               </ol>
-              <button type="button" onClick={onTry} className="pc-cta mt-6 inline-flex items-center gap-2 rounded-2xl px-5 py-3 text-[15px] font-bold"><Sparkles size={16} />{T(TXT.tryPlan)}</button>
+              <button type="button" onClick={onTry} className="pc-cta mt-4 inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-bold"><Sparkles size={16} />{T(TXT.tryPlan)}</button>
             </>
           ) : (
             <div className="mt-6 flex items-center gap-3">
@@ -156,7 +156,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <div className="pc-board relative h-[210px] rounded-2xl px-3.5 pb-2.5 pt-3 sm:h-[190px]">
+          <div className="pc-board relative h-[170px] rounded-2xl px-3.5 pb-2.5 pt-3 sm:h-[150px]">
             <div className="pc-muted flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs font-semibold">
               <span>{T(c.b ? TXT.board : TXT.boardSolo)}</span>
               <span className="flex gap-3.5">
@@ -180,13 +180,13 @@ export default function PlanCard({ lang, currency, trades, impact, actual, losin
               {yb != null && <span className="pc-endl absolute end-0 rounded px-1 text-[12px] font-bold tnum" style={{ top: `${(yb / 150) * 100}%`, transform: at(yb), color: "#ffd36b", background: "rgba(10, 9, 7, .72)" }}>{money(withPlan, true)}</span>}
             </div>
           </div>
-          <div className="relative grid h-[172px] grid-cols-4 items-end px-1 sm:h-[200px]">
+          <div className="relative grid h-[150px] grid-cols-4 items-end px-1 sm:h-[160px]">
             {crew.map((m, i) => (
               <div key={m.mood} className={`pc-s${i + 1} flex justify-center`}>
                 <div className="relative">
                   {m.mood === "happy" && impact != null && <Bulb />}
                   {m.say && <div dir="auto" className="pc-bub" style={{ "--tone": m.tone } as CSSProperties}>{m.say}</div>}
-                  <Mascot mood={m.mood} bare className="h-[84px] w-[72px] sm:h-[124px] sm:w-[106px]" />
+                  <Mascot mood={m.mood} bare className="h-[80px] w-[68px] sm:h-[100px] sm:w-[86px]" />
                 </div>
               </div>
             ))}
