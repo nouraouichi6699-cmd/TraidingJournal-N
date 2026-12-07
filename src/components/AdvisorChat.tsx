@@ -300,7 +300,9 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const last = turns[turns.length - 1];
   const follow = !busy && typing === null && last?.role === "assistant" ? last.followups ?? [] : [];
   // the advisor as a whole is Mizan's logo (the scales); each candle is itself
-  const Logo = ({ className }: { className: string }) => <img src="/logo.png" alt="" aria-hidden="true" className={`rounded-xl bg-white object-contain p-0.5 ${className}`} />;
+  const Logo = ({ className }: { className: string }) => (
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white ring-2 ring-[#d4a017] ${className}`}><img src="/logo.png" alt="" className="h-[82%] w-[82%] object-contain" /></span>
+  );
   const avatar = (p: Mood | null | undefined) => <span className="tone-tile mt-0.5 h-9 w-9 overflow-visible rounded-xl max-sm:hidden">{p ? <Mascot mood={p} className="h-8 w-7" /> : <Logo className="h-8 w-8" />}</span>;
 
   const panel = (
