@@ -458,7 +458,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-stretch gap-5">
+          <div className="flex flex-wrap items-start gap-5">
             <div className="w-full lg:w-[340px] lg:shrink-0">
               <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} curve={curve}
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />

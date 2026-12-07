@@ -22,7 +22,7 @@ const TXT = {
   send: X("Send", "إرسال", "Envoyer"),
   restart: X("New conversation", "محادثة جديدة", "Nouvelle conversation"),
   close: X("Close", "إغلاق", "Fermer"),
-  privacy: X("Your question and a summary of your trades (no account numbers) are sent to Google Gemini to write the answer. On the free tier, Google may use them to improve its products and reviewers may read them. This is not financial advice.", "يُرسَل سؤالك وملخّص لصفقاتك (بلا أرقام حسابات) إلى Google Gemini لكتابة الجواب. في المستوى المجاني قد تستخدمها Google لتحسين منتجاتها وقد يطّلع عليها مراجعون. هذا ليس نصيحة مالية.", "Votre question et un résumé de vos trades (sans numéros de compte) sont envoyés à Google Gemini pour rédiger la réponse. En version gratuite, Google peut les utiliser pour améliorer ses produits et des réviseurs peuvent les lire. Ce n'est pas un conseil financier."),
+  privacy: X("Your question and a summary of your trades (no account numbers) are sent to an AI provider (Groq, or Google Gemini) to write the answer. On free tiers the provider may keep them and use them to improve its service. This is not financial advice.", "يُرسَل سؤالك وملخّص لصفقاتك (بلا أرقام حسابات) إلى مزوّد ذكاء اصطناعي (Groq أو Google Gemini) لكتابة الجواب. في المستوى المجاني قد يحتفظ المزوّد بها ويستعملها لتحسين خدمته. هذا ليس نصيحة مالية.", "Votre question et un résumé de vos trades (sans numéros de compte) sont envoyés à un fournisseur d'IA (Groq ou Google Gemini) pour écrire la réponse. En offre gratuite, le fournisseur peut les conserver et s'en servir pour améliorer son service. Ce n'est pas un conseil financier."),
   notDeployed: X("The chat is not set up yet: deploy the \"advisor\" function in Supabase and add a free Gemini API key (GEMINI_API_KEY).", "المحادثة غير مفعّلة بعد: انشر الدالة advisor في Supabase وأضف مفتاح Gemini API المجاني باسم GEMINI_API_KEY.", "Le chat n'est pas encore installé : déployez la fonction « advisor » dans Supabase et ajoutez une clé API Gemini gratuite (GEMINI_API_KEY)."),
   noKey: X("Add your free Gemini API key in Supabase › Edge Functions › Secrets, named GEMINI_API_KEY.", "أضف مفتاح Gemini API المجاني في Supabase › Edge Functions › Secrets باسم GEMINI_API_KEY.", "Ajoutez votre clé API Gemini gratuite dans Supabase › Edge Functions › Secrets, nommée GEMINI_API_KEY."),
   busy: X("Today's free AI quota is used up. Try again tomorrow.", "انتهت حصة الذكاء الاصطناعي المجانية لهذا اليوم. حاول غداً.", "Le quota gratuit du jour est épuisé. Réessayez demain."),
@@ -425,7 +425,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     </>
   );
   if (inline) return (
-    <section ref={sec} aria-label={T(TXT.chat)} className="tone-gold adv-inline flex h-[640px] w-full min-w-0 flex-col lg:h-auto lg:min-h-[640px] overflow-hidden rounded-3xl border border-border bg-surface">
+    <section ref={sec} aria-label={T(TXT.chat)} className="tone-gold adv-inline flex h-[640px] w-full min-w-0 flex-col lg:h-[calc(100vh-15rem)] lg:min-h-[560px] overflow-hidden rounded-3xl border border-border bg-surface">
       {panel}
     </section>
   );
