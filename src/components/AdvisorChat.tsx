@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowRight, BookOpen, Check, Clock3, Coins, CornerDownRi
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
 import { keepStep, nextStepOf } from "../lib/advisorExtras";
+import { glossParts, type Term } from "../lib/glossary";
 import { askAdvisor, LIBRARY, splitExtras, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
@@ -103,13 +104,30 @@ export const tint = (s: string): ReactNode[] => s.split(/⁦([^⁩]*)⁩/).map((
 
 // ---- the AI's answer: sections (a "## …" line or a line all in bold opens one), lists, and the closing next step ----
 const INL = /(\*\*[^*]+\*\*|`[^`]+`|(?<![\w*])\*[^*\s][^*]*\*(?![\w*]))/;
-function inline(s: string, k: string): ReactNode[] {
+/** A glossary word in an answer: dotted underline; a tap shows its definition in a small box (Esc or a tap away closes it). */
+function GlossTerm({ text, term, lang }: { text: string; term: Term; lang: 0 | 1 | 2 }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} onBlur={() => setOpen(false)} onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); }}
+        className="cursor-help underline decoration-[#d4a017] decoration-dotted underline-offset-4 hover:text-[#d4a017]">{text}</button>
+      {open && <span role="tooltip" dir="auto" className="absolute start-0 top-full z-20 mt-1 block w-64 rounded-xl border border-[#d4a017]/50 bg-[#15130f] p-3 text-xs font-normal leading-relaxed text-[#e8e2d2] shadow-xl">{term.def[lang]}</span>}
+    </span>
+  );
+}
+type Gloss = { seen: Set<string>; lang: 0 | 1 | 2 };
+/** Plain text with its numbers coloured and, when `g` is given, the first use of each glossary word made tappable. */
+function words(p: string, key: string, g?: Gloss): ReactNode[] {
+  if (!g) return nums(p, key);
+  return glossParts(p, g.seen).flatMap((x, j): ReactNode[] => ("term" in x ? [<GlossTerm key={`${key}~g${j}`} text={x.t} term={x.term} lang={g.lang} />] : nums(x.t, `${key}~${j}`)));
+}
+function inline(s: string, k: string, g?: Gloss): ReactNode[] {
   return s.split(INL).filter((p) => p !== "").map((p, i) => {
     const key = `${k}.${i}`;
     if (p.length > 4 && p.startsWith("**") && p.endsWith("**")) return <strong key={key} className="font-semibold text-text">{nums(p.slice(2, -2), key)}</strong>;
     if (p.length > 2 && p.startsWith("`") && p.endsWith("`")) return <code key={key} className="adv-code">{p.slice(1, -1)}</code>;
     if (p.length > 2 && p.startsWith("*") && p.endsWith("*")) return <em key={key} className="font-medium not-italic text-text">{nums(p.slice(1, -1), key)}</em>;
-    return <span key={key}>{nums(p, key)}</span>;
+    return <span key={key}>{words(p, key, g)}</span>;
   });
 }
 type ListBlock = { t: "ul" | "ol"; items: string[] };
@@ -155,13 +173,14 @@ function NextStep({ name, style, children }: { name: string; style?: CSSProperti
   );
 }
 /** `calm`: no rise-in per block (the answer is being typed in, which is its own motion). */
-function Answer({ text, calm }: { text: string; calm?: boolean }) {
+function Answer({ text, calm, lang }: { text: string; calm?: boolean; /** set: glossary words become tappable */ lang?: 0 | 1 | 2 }) {
   const secs = useMemo(() => parse(text), [text]);
+  const g: Gloss | undefined = lang == null ? undefined : { seen: new Set(), lang };
   let n = 0, h = 0;
   const d = () => (calm ? undefined : dly(Math.min(n++, 14) * 65));
   const pop = calm ? "" : "adv-pop";
   const body = (b: Block, k: string): ReactNode => {
-    if (b.t === "p") return <p key={k} dir="auto" className={`${pop} adv-p`} style={d()}>{inline(b.s, k)}</p>;
+    if (b.t === "p") return <p key={k} dir="auto" className={`${pop} adv-p`} style={d()}>{inline(b.s, k, g)}</p>;
     if (b.t === "next") return <NextStep key={k} name={b.label} style={d()}><p className="font-medium leading-7 text-text">{inline(b.s, k)}</p></NextStep>;
     const List = b.t;
     return (
@@ -169,7 +188,7 @@ function Answer({ text, calm }: { text: string; calm?: boolean }) {
         {b.items.map((it, i) => (
           <li key={i} dir="auto" className={`${pop} flex items-start gap-2.5`} style={d()}>
             {b.t === "ol" ? <span className="tone-chip mt-[3px] grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold">{i + 1}</span> : <span aria-hidden="true" className="adv-bullet" />}
-            <span className="adv-p min-w-0">{inline(it, `${k}.${i}`)}</span>
+            <span className="adv-p min-w-0">{inline(it, `${k}.${i}`, g)}</span>
           </li>
         ))}
       </List>
@@ -473,7 +492,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
               <div className="min-w-0 flex-1">
                 <p className="tone-text mb-1.5 text-xs font-semibold">{m.persona ? T(PERSONA[m.persona].name) : T(TXT.me)}</p>
                 <div className="adv-answer rounded-2xl rounded-ss-md p-3.5 sm:p-4">
-                  {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm />}
+                  {typing === i ? <Typed text={m.content} onDone={() => setTyping(null)} /> : <Answer text={m.content} calm lang={k} />}
                   {typing !== i && m.chart && <MiniChart rows={m.chart.rows} title={T(TXT.chart[m.chart.key])} money={money} />}
                   {typing !== i && !!m.learn?.length && (
                     <div className="mt-4 rounded-xl border border-[#d4a017]/35 bg-[#d4a017]/5 p-3">

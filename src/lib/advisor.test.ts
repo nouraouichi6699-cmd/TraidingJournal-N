@@ -5,6 +5,7 @@ import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
 import { splitExtras, cleanRule, nextStepOf, cleanProfile } from "./advisorExtras";
 import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
+import { glossParts } from "./glossary";
 import type { SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
@@ -243,6 +244,12 @@ console.log("-- Risk per trade against the balance");
   const ti = tradeInfo(ts[0], d);
   is("psych: one trade's details", ti.moodBefore === "angry" && ti.mistakes?.[0] === "revenge" && ti.note === "chased the move" && ti.inPlan === false, JSON.stringify(ti));
   is("psych: nothing logged, nothing sent", Object.keys(psychOf(ts, { moods: {}, mistakes: {}, notes: {}, plan: {}, days: {}, strategy: () => undefined })).length === 0);
+}
+{
+  const mark = (t: string) => glossParts(t, new Set()).map((p) => ("term" in p ? `[${p.t}]` : p.t)).join("");
+  is("glossary: first use of each word only", mark("Your win rate fell; win rate matters. Revenge trading after a stop loss.") === "Your [win rate] fell; win rate matters. [Revenge trading] after a [stop loss].", mark("Your win rate fell; win rate matters. Revenge trading after a stop loss."));
+  is("glossary: Arabic", mark("نسبة الربح ضعيفة بسبب صفقات الانتقام") === "[نسبة الربح] ضعيفة بسبب [صفقات الانتقام]");
+  is("glossary: 'lots of' is not a lot", mark("lots of trades, 0.5 lots") === "lots of trades, [0.5 lots]", mark("lots of trades, 0.5 lots"));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
