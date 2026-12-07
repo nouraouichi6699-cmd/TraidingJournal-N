@@ -3,7 +3,7 @@
 import type { Trade } from "../types";
 import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
-import { splitExtras, cleanRule } from "./advisorExtras";
+import { splitExtras, cleanRule, nextStepOf, cleanProfile } from "./advisorExtras";
 import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
 import type { SimInput } from "./whatif";
 
@@ -222,6 +222,10 @@ console.log("-- Risk per trade against the balance");
   is("extras: all seven days is no rule", cleanRule({ skipDays: [0, 1, 2, 3, 4, 5, 6] }) === null);
   const lr = splitExtras("text\nLEARN: bestloser, mentalgame, madeup, zone");
   is("extras: learn ids from the library only, two at most", JSON.stringify(lr.learn) === JSON.stringify(["bestloser", "mentalgame"]) && lr.answer === "text", JSON.stringify(lr));
+  is("extras: next step (English)", nextStepOf("## A\ntext\n**Next step:** Wait 30 minutes after a loss.") === "Wait 30 minutes after a loss.");
+  is("extras: next step (Arabic)", nextStepOf("**الخطوة التالية:** انتظر 30 دقيقة.") === "انتظر 30 دقيقة.");
+  is("extras: no next step", nextStepOf("**Confidence:** strong") === null);
+  is("profile: cleaned", JSON.stringify(cleanProfile({ style: "day", riskPct: 1.234, maxDay: 3.5, monthGoal: -5, markets: " XAUUSD " })) === JSON.stringify({ style: "day", markets: "XAUUSD", riskPct: 1.23 }), JSON.stringify(cleanProfile({ style: "day", riskPct: 1.234, maxDay: 3.5, monthGoal: -5, markets: " XAUUSD " })));
   is("extras: broken JSON keeps the answer", splitExtras("text\nRULE: {nope}").rule === null && splitExtras("text\nRULE: {nope}").answer === "text");
 }
 {

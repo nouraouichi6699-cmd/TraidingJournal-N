@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, UserRound, Pencil, type LucideIcon } from "lucide-react";
 import AdvisorChat, { dly, PERSONA, tint } from "./AdvisorChat";
 import type { Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
@@ -7,6 +7,7 @@ import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
 import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
+import { cleanProfile, PROFILE, readProfile, readSteps, type TraderProfile } from "../lib/advisorExtras";
 import { advise, behaviourOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
@@ -110,6 +111,14 @@ const TXT = {
   qkDayQ: X("Review my last trading day, {d}: {n} trades, {v}. What did I do well and badly, trade by trade?", "راجع آخر يوم تداول لي، {d}: {n} صفقات، {v}. ما الذي فعلته جيداً وما الذي أسأت فيه، صفقة صفقة؟", "Analyse mon dernier jour de trading, {d} : {n} trades, {v}. Qu'ai-je bien et mal fait, trade par trade ?"),
   qkTrade: X("My last trade", "آخر صفقة", "Mon dernier trade"),
   qkTradeQ: X("Review my last trade: {d}, {s} {side}, {v}. Was it a good trade whatever the result, and what should I repeat or change?", "راجع آخر صفقة لي: {d}، {s} {side}، {v}. هل كانت صفقة جيدة بغض النظر عن النتيجة، وماذا أكرّر أو أغيّر؟", "Analyse mon dernier trade : {d}, {s} {side}, {v}. Était-ce un bon trade quel que soit le résultat, et que dois-je répéter ou changer ?"),
+  pf: X("My trader profile", "ملفّي كمتداول", "Mon profil de trader"),
+  pfHint: X("Tell the advisor how you trade: its advice fits you better.", "عرّف المستشار بطريقة تداولك: تصبح نصائحه على مقاسك.", "Dites au conseiller comment vous tradez : ses conseils vous iront mieux."),
+  pfEdit: X("Edit", "تعديل", "Modifier"), pfDone: X("Done", "تم", "OK"),
+  pfStyle: X("Style", "الأسلوب", "Style"), pfMarkets: X("Markets", "الأسواق", "Marchés"), pfRisk: X("Risk per trade (%)", "المخاطرة في الصفقة (%)", "Risque par trade (%)"),
+  pfGoal: X("Monthly goal", "هدف الشهر", "Objectif du mois"), pfMax: X("Max trades a day", "أقصى عدد صفقات في اليوم", "Trades max par jour"), pfImprove: X("What I want to improve", "ما أريد تحسينه", "Ce que je veux améliorer"),
+  styles: { scalping: X("Scalping", "سكالبينغ", "Scalping"), day: X("Day trading", "تداول يومي", "Day trading"), swing: X("Swing", "سوينغ", "Swing"), position: X("Position", "طويل المدى", "Position") } as Record<NonNullable<TraderProfile["style"]>, L>,
+  wMaxKept: X("Max {m} trades a day: kept {k} / {n} days", "أقصى {m} صفقات في اليوم: احترمتها {k} / {n} أيام", "Max {m} trades par jour : tenu {k} / {n} jours"),
+  wGoal: X("Monthly goal", "هدف الشهر", "Objectif du mois"),
   week: X("This week", "هذا الأسبوع", "Cette semaine"),
   wTrades: X("Trades", "الصفقات", "Trades"),
   wNet: X("Result", "النتيجة", "Résultat"),
@@ -232,6 +241,9 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [acc, setAcc] = useState("all");
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
+  const [profile, setProfile] = useState<TraderProfile>(readProfile);
+  const [editPf, setEditPf] = useState(false);
+  const setPf = (p: TraderProfile) => { const c = cleanProfile(p); setProfile(c); try { localStorage.setItem(PROFILE, JSON.stringify(c)); } catch { /* storage full or blocked */ } };
   const [more, setMore] = useState<string[]>([]); // the advice lists shown in full (else the first three)
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
   const [weak, setWeak] = useState(false); // weak evidence shown too
@@ -377,7 +389,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     };
     return journalContext(inPeriod, res, currency, {
       title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })),
-      info: (t) => tradeInfo(t, psych), psych: psychOf(closed, psych), moment,
+      info: (t) => tradeInfo(t, psych), psych: psychOf(closed, psych), moment, profile: { ...profile }, commitments: readSteps(),
     });
   };
   // a rule the chat proposed: the finding with the same rules, if there is one, can be adopted from the answer
@@ -463,6 +475,21 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
           <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wPrevWeek)}</span>{prev.length ? signed(net(prev)) : <span className="text-muted">—</span>}</p>
           <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wKept)}</span>
             {kept.n ? <bdi dir="ltr" className="font-semibold tnum text-[#d4a017]">{kept.k} / {kept.n}</bdi> : <span className="text-end text-muted">{adopted.length ? "—" : T(TXT.wNoRules)}</span>}</p>
+          {profile.maxDay != null && (() => {
+            const byDay = new Map<string, number>();
+            for (const t of cur) byDay.set(dayOf(t), (byDay.get(dayOf(t)) ?? 0) + 1);
+            const n = byDay.size, k = [...byDay.values()].filter((c) => c <= (profile.maxDay as number)).length;
+            return n ? <p className="flex justify-between gap-2"><span className="text-muted">{ltrNumbers(T(TXT.wMaxKept).replace("{m}", String(profile.maxDay)).replace("{k}", String(k)).replace("{n}", String(n)))}</span><span className={k === n ? "text-[var(--profit)]" : "text-[var(--loss)]"}>{k === n ? "✓" : "✗"}</span></p> : null;
+          })()}
+          {profile.monthGoal != null && (() => {
+            const m = today.slice(0, 7), got = closed.filter((t) => dayOf(t).slice(0, 7) === m).reduce((x, t) => x + (t.pnl as number), 0), pct = Math.max(0, Math.min(100, (got / (profile.monthGoal as number)) * 100));
+            return (
+              <div className="space-y-1">
+                <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wGoal)}</span><bdi dir="ltr" className="tnum">{money(got, true)} / {money(profile.monthGoal as number)}</bdi></p>
+                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--border)]"><div className="h-full rounded-full bg-[#d4a017]" style={{ width: `${pct}%` }} /></div>
+              </div>
+            );
+          })()}
           {streakKept >= 2 && <p className="flex items-center gap-1.5 rounded-lg bg-[#d4a017]/10 px-2.5 py-1.5 font-semibold text-[#d4a017]"><Flame size={13} />{ltrNumbers(T(TXT.wStreak).replace("{n}", String(streakKept)))}</p>}
         </div>
       </section>
@@ -584,6 +611,35 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                     {weak ? T(TXT.hideWeak) : ltrNumbers(T(TXT.showWeak).replace("{n}", String(hiddenN)))}
                   </button>
                 )}
+                <section className="rounded-2xl border border-border bg-surface p-4">
+                  <div className="flex items-center gap-2">
+                    <UserRound size={15} className="text-[#d4a017]" /><h2 className="flex-1 text-sm font-semibold text-text">{T(TXT.pf)}</h2>
+                    <button type="button" onClick={() => setEditPf(!editPf)} className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#d4a017] hover:bg-[#d4a017]/10">{editPf ? <Check size={13} /> : <Pencil size={13} />}{T(editPf ? TXT.pfDone : TXT.pfEdit)}</button>
+                  </div>
+                  {editPf ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2.5 text-xs">
+                      <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfStyle)}
+                        <select className="field" value={profile.style ?? ""} onChange={(e) => setPf({ ...profile, style: (e.target.value || undefined) as TraderProfile["style"] })}>
+                          <option value="">—</option>
+                          {(["scalping", "day", "swing", "position"] as const).map((x) => <option key={x} value={x}>{T(TXT.styles[x])}</option>)}
+                        </select>
+                      </label>
+                      <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfMarkets)}<input className="field" value={profile.markets ?? ""} maxLength={80} placeholder="XAUUSD, NAS100" onChange={(e) => setPf({ ...profile, markets: e.target.value })} /></label>
+                      <label className="flex flex-col gap-1 text-muted">{T(TXT.pfRisk)}<input className="field" type="number" min={0.1} max={100} step={0.1} value={profile.riskPct ?? ""} onChange={(e) => setPf({ ...profile, riskPct: e.target.value ? Number(e.target.value) : undefined })} /></label>
+                      <label className="flex flex-col gap-1 text-muted">{T(TXT.pfMax)}<input className="field" type="number" min={1} max={50} step={1} value={profile.maxDay ?? ""} onChange={(e) => setPf({ ...profile, maxDay: e.target.value ? Number(e.target.value) : undefined })} /></label>
+                      <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfGoal)}<input className="field" type="number" min={1} step={1} value={profile.monthGoal ?? ""} onChange={(e) => setPf({ ...profile, monthGoal: e.target.value ? Number(e.target.value) : undefined })} /></label>
+                      <label className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfImprove)}<textarea className="field min-h-[60px]" maxLength={200} value={profile.improve ?? ""} onChange={(e) => setPf({ ...profile, improve: e.target.value })} /></label>
+                    </div>
+                  ) : Object.keys(profile).length ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                      {profile.style && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.styles[profile.style])}</span>}
+                      {profile.markets && <span dir="ltr" className="rounded-full border border-border px-2 py-0.5 text-text">{profile.markets}</span>}
+                      {profile.riskPct != null && <span className="rounded-full border border-border px-2 py-0.5 text-text"><bdi dir="ltr">{profile.riskPct}%</bdi></span>}
+                      {profile.maxDay != null && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.pfMax)}: <bdi dir="ltr">{profile.maxDay}</bdi></span>}
+                      {profile.improve && <p dir="auto" className="w-full text-muted">{profile.improve}</p>}
+                    </div>
+                  ) : <p className="mt-1.5 text-xs text-muted">{T(TXT.pfHint)}</p>}
+                </section>
                 {weekEl}
                 {myRules.length > 0 && <section className="overflow-hidden rounded-2xl border border-border bg-surface">{head(T(TXT.rules), myRules.length)}{rulesEl}</section>}
                 <div className="space-y-2 px-1 text-[11px] leading-relaxed text-muted">

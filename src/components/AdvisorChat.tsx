@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowRight, BookOpen, Check, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
+import { keepStep, nextStepOf } from "../lib/advisorExtras";
 import { askAdvisor, LIBRARY, splitExtras, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
@@ -361,6 +362,8 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     if ("answer" in r) {
       const ex = splitExtras(r.answer), chart = chartOf(ctx, ex.chart);
       keepSaid(ex.answer);
+      const step = nextStepOf(ex.answer);
+      if (step) keepStep(step, new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10));
       setTurns((t) => [...t, { role: "assistant", content: ex.answer, followups: r.followups, ...(persona ? { persona } : {}), ...(chart ? { chart } : {}), ...(ex.rule ? { rule: ex.rule } : {}), ...(ex.learn.length ? { learn: ex.learn } : {}) }]);
       setTyping(history.length + 1);
     }

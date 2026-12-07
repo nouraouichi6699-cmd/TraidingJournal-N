@@ -52,3 +52,35 @@ export function splitExtras(raw: string): { answer: string; chart: ChartKey | nu
   return { answer, chart, rule, learn };
 }
 
+
+/** The answer's "Next step" line (bold label, colon, the step), or null: the trader's commitment, asked about later. */
+export function nextStepOf(answer: string): string | null {
+  for (const line of answer.split("\n")) {
+    const m = /^[ \t>*_-]*\*\*([^*:]{2,40})[:：]?\*\*\s*[:：]?\s*(.+)$/.exec(line);
+    if (m && /next|الخطوة|خطوتك|étape|prochaine/i.test(m[1]) && m[2].trim().length > 3) return m[2].replace(/\*\*/g, "").trim().slice(0, 240);
+  }
+  return null;
+}
+export const STEPS = "mizan-adv-steps"; // [{ said, on }]: the last next steps the advisor gave, newest last
+export function readSteps(): { said: string; on: string }[] {
+  try { const v = JSON.parse(localStorage.getItem(STEPS) ?? "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.said === "string" && typeof x.on === "string").slice(-5) : []; } catch { return []; }
+}
+export function keepStep(said: string, on: string) {
+  try { localStorage.setItem(STEPS, JSON.stringify([...readSteps().filter((x) => x.said !== said), { said, on }].slice(-5))); } catch { /* storage full or blocked */ }
+}
+
+/** The trader's own profile for the advisor, kept on the device ("mizan-adv-profile"). */
+export interface TraderProfile { style?: "scalping" | "day" | "swing" | "position"; markets?: string; riskPct?: number; monthGoal?: number; maxDay?: number; improve?: string }
+export const PROFILE = "mizan-adv-profile";
+export function cleanProfile(v: unknown): TraderProfile {
+  if (!v || typeof v !== "object") return {};
+  const o = v as Record<string, unknown>, p: TraderProfile = {};
+  if (o.style === "scalping" || o.style === "day" || o.style === "swing" || o.style === "position") p.style = o.style;
+  if (typeof o.markets === "string" && o.markets.trim()) p.markets = o.markets.trim().slice(0, 80);
+  if (typeof o.riskPct === "number" && o.riskPct > 0 && o.riskPct <= 100) p.riskPct = Math.round(o.riskPct * 100) / 100;
+  if (typeof o.monthGoal === "number" && o.monthGoal > 0) p.monthGoal = Math.round(o.monthGoal);
+  if (typeof o.maxDay === "number" && Number.isInteger(o.maxDay) && o.maxDay > 0 && o.maxDay <= 50) p.maxDay = o.maxDay;
+  if (typeof o.improve === "string" && o.improve.trim()) p.improve = o.improve.trim().slice(0, 200);
+  return p;
+}
+export function readProfile(): TraderProfile { try { return cleanProfile(JSON.parse(localStorage.getItem(PROFILE) ?? "null")); } catch { return {}; } }
