@@ -94,6 +94,14 @@ const TXT = {
   showWeak: X("Show weak ({n})", "أظهر الضعيفة ({n})", "Voir les faibles ({n})"),
   hideWeak: X("Hide weak", "أخفِ الضعيفة", "Masquer les faibles"),
   onlyWeak: X("Only weak evidence here: tap “Show weak” to see it.", "هنا أدلة ضعيفة فقط: اضغط «أظهر الضعيفة» لرؤيتها.", "Seulement des preuves faibles ici : touchez « Voir les faibles »."),
+  week: X("This week", "هذا الأسبوع", "Cette semaine"),
+  wTrades: X("Trades", "الصفقات", "Trades"),
+  wNet: X("Result", "النتيجة", "Résultat"),
+  wWon: X("Won", "الرابحة", "Gagnants"),
+  wPrevWeek: X("Last week", "الأسبوع الماضي", "Semaine dernière"),
+  wKept: X("Rules kept", "القواعد المحترمة", "Règles tenues"),
+  wNoRules: X("Adopt a rule to follow it here.", "تبنَّ قاعدة لتتابعها هنا.", "Adoptez une règle pour la suivre ici."),
+  wNone: X("No trade this week yet.", "لا صفقة هذا الأسبوع بعد.", "Aucun trade cette semaine."),
   showLess: X("Show less", "أقل", "Moins"),
   ofBal: X("{p} of your starting balance", "{p} من رأس مالك الأول", "{p} de votre capital de départ"),
   fewPeriod: X("Pick a longer period, or wait for more trades.", "اختر فترة أطول، أو انتظر صفقات أكثر.", "Choisissez une période plus longue, ou attendez plus de trades."),
@@ -192,7 +200,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [acc, setAcc] = useState("all");
   const [adopted, setAdopted] = useState<Adopted[]>(readAdopted);
   const [request, setRequest] = useState<{ q: string; n: number } | null>(null);
-  const [tab, setTab] = useState<"fix" | "watch" | "strength" | "rules" | null>(null); // null: the first with something in it
+  const [more, setMore] = useState<string[]>([]); // the advice lists shown in full (else the first three)
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
   const [weak, setWeak] = useState(false); // weak evidence shown too
   const [checking, setChecking] = useState(false); // "Should I take this trade?" panel
@@ -343,6 +351,37 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       </li>
     );
   };
+  // this week (from Monday) against last week, and the adopted rules kept this week
+  const weekEl = (() => {
+    const d = new Date(), wd = (d.getDay() + 6) % 7, iso = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+    const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() - wd), prevMon = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() - 7);
+    const from = iso(mon), prevFrom = iso(prevMon);
+    const closed = list.filter((t) => t.status === "closed" && t.pnl != null);
+    const cur = closed.filter((t) => dayOf(t) >= from), prev = closed.filter((t) => dayOf(t) >= prevFrom && dayOf(t) < from);
+    const net = (ts: Trade[]) => ts.reduce((n, t) => n + (t.pnl as number), 0);
+    const won = cur.length ? Math.round((cur.filter((t) => (t.pnl as number) > 0).length / cur.length) * 100) : 0;
+    const wk = inputs.filter((x) => dayOf(x.trade) >= from);
+    const kept = adopted.map((r) => keptSince(wk, { ...r, at: r.at > from ? r.at : from })).reduce((a, x) => ({ n: a.n + x.n, k: a.k + x.kept }), { n: 0, k: 0 });
+    const stat = (label: string, v: ReactNode) => <div className="min-w-0"><p className="text-[11px] text-muted">{label}</p><p className="truncate text-base font-bold text-text">{v}</p></div>;
+    const signed = (v: number) => <bdi dir="ltr" className="tnum" style={{ color: v > 0 ? "var(--profit)" : v < 0 ? "var(--loss)" : undefined }}>{money(v, true)}</bdi>;
+    return (
+      <section className="rounded-2xl border border-border bg-surface p-4">
+        <h2 className="text-sm font-semibold text-text">{T(TXT.week)}</h2>
+        {cur.length ? (
+          <div className="mt-3 grid grid-cols-3 gap-3">
+            {stat(T(TXT.wTrades), <bdi dir="ltr" className="tnum">{cur.length}</bdi>)}
+            {stat(T(TXT.wNet), signed(net(cur)))}
+            {stat(T(TXT.wWon), <bdi dir="ltr" className="tnum">{won}%</bdi>)}
+          </div>
+        ) : <p className="mt-2 text-xs text-muted">{T(TXT.wNone)}</p>}
+        <div className="mt-3 space-y-1.5 border-t border-border pt-3 text-xs">
+          <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wPrevWeek)}</span>{prev.length ? signed(net(prev)) : <span className="text-muted">—</span>}</p>
+          <p className="flex justify-between gap-2"><span className="text-muted">{T(TXT.wKept)}</span>
+            {kept.n ? <bdi dir="ltr" className="font-semibold tnum text-[#d4a017]">{kept.k} / {kept.n}</bdi> : <span className="text-end text-muted">{adopted.length ? "—" : T(TXT.wNoRules)}</span>}</p>
+        </div>
+      </section>
+    );
+  })();
   const myRules = adopted.map((r) => ({ r, s: keptSince(inputs, r) }));
   let rulesEl: ReactNode = null;
   if (myRules.length) rulesEl = (
@@ -385,7 +424,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   );
 
   return (
-    <div ref={root} className="mx-auto max-w-[1440px] space-y-6 pb-24 pt-2 sm:space-y-8 sm:p-4 sm:pb-24 md:p-6 md:pb-24">
+    <div ref={root} className="w-full space-y-6 pb-24 pt-2 sm:space-y-8 sm:p-4 sm:pb-24 md:p-6 md:pb-24">
       <FxWarning codes={fx.missing} lang={lang} />
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
@@ -419,57 +458,60 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-start gap-5">
-            <div className="w-full lg:w-[320px] lg:shrink-0">
+          <div className="flex flex-wrap items-stretch gap-5">
+            <div className="w-full lg:w-[340px] lg:shrink-0">
               <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} curve={curve}
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
-            <div className="min-w-0 flex-[999_1_480px]">
+            <div className="flex min-w-0 flex-[999_1_480px]">
               <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={() => journalContext(inPeriod, res, currency)} persona={persona} onPersona={setPersona} card={candleCard} fab={false} />
             </div>
-            <div className="w-full xl:w-[340px] xl:shrink-0">
-          {/* the advice in tabs: one list at a time, one line per piece */}
+            <div className="w-full xl:w-[380px] xl:shrink-0">
+          {/* the advice in one column: each kind with its first three, then this week, then the notes */}
           {(() => {
-            type Tab = "fix" | "watch" | "strength" | "rules";
-            const tabs: Tab[] = [...(["fix", "watch", "strength"] as const).filter((x) => byKind(x).length), ...(myRules.length ? (["rules"] as const) : [])];
-            const cur = tab && tabs.includes(tab) ? tab : tabs[0];
-            if (!cur) return null;
-            const all = cur === "rules" ? [] : byKind(cur), shown = weak ? all : all.filter((a) => a.proof !== "weak"), hiddenN = all.length - shown.length;
-            const label = (x: Tab) => (x === "rules" ? T(TXT.rules) : T(KIND[x].title));
-            const count = (x: Tab) => (x === "rules" ? myRules.length : byKind(x).length);
+            const kinds = (["fix", "watch", "strength"] as const).filter((x) => byKind(x).length);
+            const hiddenN = res.advice.filter((a) => a.proof === "weak").length;
+            const head = (title: string, n: number) => (
+              <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
+                <h2 className="text-sm font-semibold text-text">{title}</h2>
+                <span className="tnum rounded-full bg-[color-mix(in_srgb,var(--text)_8%,transparent)] px-1.5 text-xs text-muted">{n}</span>
+              </div>
+            );
             return (
-              <section className="overflow-hidden rounded-2xl border border-border bg-surface">
-                <div role="tablist" className="flex flex-wrap items-center gap-1 border-b border-border p-1.5">
-                  {tabs.map((x) => (
-                    <button key={x} role="tab" type="button" aria-selected={cur === x} onClick={() => { setTab(x); setOpenRow(null); }}
-                      className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${cur === x ? "bg-[#d4a017]/15 text-[#d4a017]" : "text-muted hover:text-text"}`}>
-                      {label(x)}<span className="tnum rounded-full bg-[color-mix(in_srgb,var(--text)_8%,transparent)] px-1.5 text-xs">{count(x)}</span>
-                    </button>
-                  ))}
-                  {cur !== "rules" && (hiddenN > 0 || weak) && (
-                    <button type="button" onClick={() => setWeak(!weak)} className="ms-auto px-3 py-2 text-xs text-muted hover:text-text">
-                      {weak ? T(TXT.hideWeak) : ltrNumbers(T(TXT.showWeak).replace("{n}", String(hiddenN)))}
-                    </button>
+              <div className="flex flex-col gap-4">
+                {kinds.map((x) => {
+                  const all = byKind(x), shown = weak ? all : all.filter((a) => a.proof !== "weak"), full = more.includes(x), rows = full ? shown : shown.slice(0, 3);
+                  return (
+                    <section key={x} id={KIND[x].id} className="overflow-hidden rounded-2xl border border-border bg-surface">
+                      {head(T(KIND[x].title), all.length)}
+                      {rows.length ? <ul>{rows.map(card)}</ul> : <p className="px-4 py-3 text-xs text-muted">{T(TXT.onlyWeak)}</p>}
+                      {shown.length > 3 && (
+                        <button type="button" onClick={() => setMore((m) => (full ? m.filter((y) => y !== x) : [...m, x]))} className="w-full border-t border-border px-4 py-2 text-start text-xs font-semibold text-[#d4a017] hover:bg-[#d4a017]/5">
+                          {full ? T(TXT.showLess) : ltrNumbers(T(TXT.showAll).replace("{n}", String(shown.length)))}
+                        </button>
+                      )}
+                    </section>
+                  );
+                })}
+                {hiddenN > 0 && (
+                  <button type="button" onClick={() => setWeak(!weak)} className="self-start px-1 text-xs text-muted hover:text-text">
+                    {weak ? T(TXT.hideWeak) : ltrNumbers(T(TXT.showWeak).replace("{n}", String(hiddenN)))}
+                  </button>
+                )}
+                {weekEl}
+                {myRules.length > 0 && <section className="overflow-hidden rounded-2xl border border-border bg-surface">{head(T(TXT.rules), myRules.length)}{rulesEl}</section>}
+                <div className="space-y-2 px-1 text-[11px] leading-relaxed text-muted">
+                  {res.exitsCovered < MIN_TRADES && (
+                    <p>{T(TXT.exitsHint)} <button type="button" onClick={onOpenPath} className="inline-flex items-center gap-1 font-semibold text-[#d4a017] hover:underline"><Route size={12} />{T(TXT.openPath)}</button></p>
                   )}
+                  <p className="flex gap-1.5"><Info size={12} className="mt-0.5 shrink-0" />{T(TXT.caveat)}</p>
                 </div>
-                {cur === "rules" ? rulesEl : shown.length ? <ul>{shown.map(card)}</ul> : <p className="p-5 text-sm text-muted">{T(TXT.onlyWeak)}</p>}
-              </section>
+              </div>
             );
           })()}
             </div>
           </div>
 
-          <div className="tone-slate adv-reveal flex gap-3 rounded-2xl p-4" style={{ border: "1px dashed color-mix(in srgb, var(--tone) 35%, var(--border))" }}>
-            <span className="tone-tile h-9 w-9 rounded-xl"><Info size={16} /></span>
-            <div className="min-w-0 flex-1 space-y-2 text-xs leading-relaxed text-muted">
-              {res.exitsCovered < MIN_TRADES && (
-                <p className="flex flex-wrap items-center gap-2">{T(TXT.exitsHint)}
-                  <button type="button" onClick={onOpenPath} className="tone-sky tone-btn inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold"><Route size={13} />{T(TXT.openPath)}</button>
-                </p>
-              )}
-              <p>{T(TXT.caveat)}</p>
-            </div>
-          </div>
         </>
       )}
       {/* "Should I take this trade?" in a side panel, over the page */}

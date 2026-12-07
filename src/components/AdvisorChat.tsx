@@ -311,7 +311,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             return (
               <button key={m ?? "all"} type="button" role="radio" aria-checked={on} onClick={() => onPersona?.(m)} title={m ? T(PERSONA[m].name) : T(TXT.me)}
                 className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-[11px] font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
-                <Mascot mood={m ?? pageMood} bare className="h-9 w-8" /><span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
+                <Mascot mood={m ?? pageMood} bare className="h-11 w-10" /><span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
               </button>
             );
           })}
@@ -414,7 +414,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
     </>
   );
   if (inline) return (
-    <section ref={sec} aria-label={T(TXT.chat)} className="tone-gold adv-inline flex h-[680px] min-w-0 flex-col overflow-hidden rounded-3xl border border-border bg-surface">
+    <section ref={sec} aria-label={T(TXT.chat)} className="tone-gold adv-inline flex h-[640px] w-full min-w-0 flex-col lg:h-auto lg:min-h-[640px] overflow-hidden rounded-3xl border border-border bg-surface">
       {panel}
     </section>
   );

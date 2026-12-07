@@ -69,7 +69,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, steps
   const c = lines(curve.a, impact != null ? curve.b : null);
   const nRules = steps.length;
   return (
-    <section id="adv-plan" aria-label={T(TXT.yourPlan)} className="pc adv-pop relative scroll-mt-28 overflow-hidden rounded-3xl p-5">
+    <section id="adv-plan" aria-label={T(TXT.yourPlan)} className="pc adv-pop relative h-full scroll-mt-28 overflow-hidden rounded-3xl p-5">
       <div aria-hidden="true" className="pc-grid pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
