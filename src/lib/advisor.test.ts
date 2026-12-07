@@ -2,7 +2,7 @@
 // replays) on the same synthetic journal (scratch adv2/gen.py: 90 trades with built-in habits). Run: npx tsx src/lib/advisor.test.ts
 import type { Trade } from "../types";
 import type { Path } from "./path";
-import { progressOf, advise, journalContext, nice, behaviourOf } from "./advisor";
+import { progressOf, advise, journalContext, nice, behaviourOf, weeksOf } from "./advisor";
 import { splitExtras, cleanRule, nextStepOf, cleanProfile, keepTaste, readTaste } from "./advisorExtras";
 import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
 import { glossParts } from "./glossary";
@@ -261,6 +261,13 @@ console.log("-- Risk per trade against the balance");
   is("taste: disliked kept", t.disliked.length === 1);
   keepTaste("## Short\nDo **this** now.", null); t = readTaste();
   is("taste: taken back", t.liked.length === 0);
+}
+{
+  // week by week: Monday to Sunday by entry day, oldest first, weeks before the window left out
+  const mk = (no: number, d: string, pnl: number) => ({ key: `w${no}`, accountId: "a", no, symbol: "X", side: "long", qty: 1, entryTime: `${d}T09:00`, entryPrice: 1, exitTime: `${d}T10:00`, exitPrice: 1, pnl, returnPct: null, commission: 0, sl: null, tp: null, status: "closed" }) as Trade;
+  const w = weeksOf([mk(1, "2026-08-03", 50), mk(2, "2026-11-23", -20), mk(3, "2026-11-29", 30), mk(4, "2026-11-30", 10)], "2026-12-02");
+  is("weeks: two weeks in the last twelve", w.length === 2 && w[0].week === "2026-11-23" && w[1].week === "2026-11-30", JSON.stringify(w.map((x) => x.week)));
+  t("weeks: first week's result", w[0].net, 10); t("weeks: first week's trades", w[0].trades, 2); t("weeks: without a stop", w[0].noStop, 2);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

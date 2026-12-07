@@ -311,6 +311,21 @@ export function behaviourOf(closed: Trade[], today = new Date().toISOString().sl
   };
 }
 
+/** The last `n` weeks (Monday to Sunday, by entry day), oldest first: the trader's progress over months, counted from
+ *  the trades themselves. Each week: trades, result, win rate, trades within 30 min after a loss (and their result),
+ *  trades without a stop, days with 4+ trades. Weeks without trades are left out. */
+export function weeksOf(closed: Trade[], today = new Date().toISOString().slice(0, 10), n = 12) {
+  const day = (t: Trade) => (t.entryTime ?? t.exitTime ?? "").slice(0, 10);
+  const monOf = (d: string) => { const x = new Date(`${d}T00:00:00Z`); return new Date(x.getTime() - ((x.getUTCDay() + 6) % 7) * 864e5).toISOString().slice(0, 10); };
+  const first = new Date(new Date(`${monOf(today)}T00:00:00Z`).getTime() - (n - 1) * 7 * 864e5).toISOString().slice(0, 10);
+  const by = new Map<string, Trade[]>();
+  for (const t of closed) { const d = day(t); if (d >= first) by.set(monOf(d), [...(by.get(monOf(d)) ?? []), t]); }
+  return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([week, ts]) => {
+    const b = behaviourOf(ts, today), s = sumUp(ts);
+    return { week, trades: s.n, net: s.net, wr: s.wr, afterLoss: b.tradeWithin30MinAfterLoss, noStop: b.withoutStopLoss.n, daysWith4Plus: b.tradesPerDay.fourOrMore.days };
+  });
+}
+
 /** What the AI gets: totals, results by symbol / side / weekday / entry hour / month, how the trader behaves, the
  *  advisor's findings, the plan, the rules the trader adopted (and how well they were kept), the last 40 trades. */
 export function journalContext(trades: Trade[], plan: Plan, currency: string | null,
@@ -318,7 +333,8 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     /** what the trader logged on a trade (mood, mistakes, strategy, note) */ info?: (t: Trade) => Record<string, unknown>;
     /** results by mood, mistake, strategy, plan (advisorPsych.psychOf) */ psych?: Record<string, unknown>;
     /** how things stand right now, for the coach's first line */ moment?: Record<string, unknown>;
-    /** the trader's own profile and goals, and what they said they would do */ profile?: Record<string, unknown>; commitments?: { said: string; on: string }[] } = {}) {
+    /** the trader's own profile and goals, and what they said they would do */ profile?: Record<string, unknown>; commitments?: { said: string; on: string }[];
+    /** week by week over the last months (weeksOf), whatever the period shown */ weeks?: ReturnType<typeof weeksOf> } = {}) {
   const closed = trades.filter((t) => t.status === "closed" && t.pnl != null && Number.isFinite(t.pnl)).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""));
   const m = metrics(closed);
   const one = (t: Trade) => ({ closed: t.exitTime, symbol: t.symbol, side: t.side, qty: t.qty, pnl: r2(t.pnl as number), minutes: minutes(t), stopLoss: t.sl != null && t.sl > 0, ...(extra.info?.(t) ?? {}) });
@@ -330,6 +346,7 @@ export function journalContext(trades: Trade[], plan: Plan, currency: string | n
     byEntryHour: groups(closed, (t) => (t.entryTime ?? "").slice(11, 13)).sort((a, b) => a.k.localeCompare(b.k)), byMonth: groups(closed, (t) => (t.exitTime ?? "").slice(0, 7)),
     findings: plan.advice.map((a) => ({ id: a.id, ...(extra.title ? { title: extra.title(a) } : {}), kind: a.kind, trades: a.n, moneyEffect: a.impact == null ? null : r2(a.impact), evidence: a.proof, halves: a.halves?.map(r2) ?? null, data: Object.fromEntries(Object.entries(a.data).map(([k, v]) => [k, typeof v === "number" ? r2(v) : v])) })),
     behaviour: behaviourOf(closed),
+    ...(extra.weeks?.length ? { lastWeeks: extra.weeks } : {}),
     plan: plan.plan ? { rules: plan.plan.ids, moneyEffect: r2(plan.plan.impact) } : null,
     adoptedRules: extra.rules ?? [],
     ...(extra.moment ? { moment: extra.moment } : {}),

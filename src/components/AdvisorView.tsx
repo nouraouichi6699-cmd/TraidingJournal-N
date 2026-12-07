@@ -8,7 +8,7 @@ import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
 import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
 import { ASK_ADVISOR, cleanProfile, PROFILE, readProfile, readSteps, takePendingQuestion, type TraderProfile } from "../lib/advisorExtras";
-import { advise, behaviourOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
+import { advise, behaviourOf, weeksOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
 import { commonCurrency, fmtMoney, ltrNumbers } from "../lib/money";
 import { useConverted } from "../useConverted";
@@ -402,6 +402,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     };
     return journalContext(inPeriod, res, currency, {
       title: (a) => plain(fill(COPY[a.id][0][0], a)), rules: myRules.map(({ r, s }) => ({ rule: plain(fill(COPY[r.id][0][0], r)), since: r.at, kept: s.kept, of: s.n })),
+      weeks: weeksOf(list.filter((t) => t.status === "closed" && t.pnl != null).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""))),
       info: (t) => tradeInfo(t, psych), psych: psychOf(closed, psych), moment, profile: { ...profile }, commitments: readSteps(),
     });
   };
