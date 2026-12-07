@@ -111,6 +111,9 @@ const COPY: Record<string, [L, L, L]> = {
   bestDay: [X("{day} works for you", "يوم {day} يناسبك", "Le {day} vous réussit"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Be fully prepared for {day}.", "كن مستعداً تماماً ليوم {day}.", "Soyez prêt pour le {day}.")],
   bestHours: [X("Your best hours: {range}", "أفضل ساعاتك: {range}", "Vos meilleures heures : {range}"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Plan your main trades in this window.", "خطّط لصفقاتك الأساسية في هذه الفترة.", "Placez vos trades principaux sur ce créneau.")],
   news: [X("Stay out around big releases", "ابتعد عن الأخبار الكبيرة", "Restez à l'écart des grosses annonces"), X("Trades entered just before or at a high-impact release, or held through it: {nT}, {net}, {wr} won{calm}.", "صفقات دخلتها قبل خبر قوي بقليل أو وقت صدوره، أو بقيت مفتوحة خلاله: {nT}، {net}، ربحت {wr} منها{calm}.", "Trades ouverts juste avant ou pendant une annonce forte, ou gardés pendant : {nT}, {net}, {wr} gagnants{calm}."), X("Check the calendar before you enter: no new trade from {w} before a high-impact release to 15 minutes after it, and close or protect open trades before it.", "راجع التقويم قبل الدخول: لا صفقة جديدة من {w} قبل الخبر القوي حتى 15 دقيقة بعده، وأغلق أو احمِ الصفقات المفتوحة قبله.", "Regardez le calendrier avant d'entrer : pas de nouveau trade de {w} avant une annonce forte à 15 minutes après, et fermez ou protégez les trades ouverts avant.")],
+  bigRisk: [X("Risk per trade too high", "مخاطرة كبيرة في الصفقة", "Risque par trade trop élevé"), X("{kT} of {nT} with a stop risked more than {lim} of the balance (usual {med}, up to {mx}). Together they made {net}.", "{kT} من {nT} بوقف خسارة خاطرت بأكثر من {lim} من الرصيد (المعتاد {med}، وحتى {mx}). مجموعها {net}.", "{kT} sur {nT} avec stop ont risqué plus de {lim} du solde (habituel {med}, jusqu'à {mx}). Ensemble : {net}."), X("Size each trade so the stop costs at most {lim} of the balance.", "اختر حجم كل صفقة بحيث لا يكلّف الوقف أكثر من {lim} من الرصيد.", "Dimensionnez chaque trade pour que le stop coûte au plus {lim} du solde.")],
+  riskSwing: [X("Your risk swings a lot", "مخاطرتك تتقلّب كثيراً", "Votre risque varie beaucoup"), X("Most trades risk between {lo} and {hi} of the balance: {x} apart.", "أغلب الصفقات تخاطر بين {lo} و{hi} من الرصيد: فرق {x}.", "La plupart des trades risquent entre {lo} et {hi} du solde : {x} d'écart.")
+    , X("Pick one risk per trade (for example 1%) and size every trade to it.", "اختر مخاطرة واحدة لكل صفقة (مثلاً 1%) واحسب حجم كل صفقة عليها.", "Choisissez un risque par trade (par exemple 1 %) et dimensionnez chaque trade dessus.")],
   mainSymbol: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: your entries on it from {a} to {b} made {bnet} ({bnT}). Trade it mainly there.", "لا تتركه: صفقاتك عليه من {a} إلى {b} ربحت {bnet} ({bnT}). تداوله أساساً في هذه الفترة.", "Ne l'abandonnez pas : vos entrées de {a} à {b} ont fait {bnet} ({bnT}). Tradez-le surtout là.")],
   mainSymbol0: [X("{s} is your main market", "{s} سوقك الأساسي", "{s} est votre marché principal"), X("{s} is {p} of your trades: {nT}, {net}, {wr} won.", "{s} يمثّل {p} من صفقاتك: {nT}، {net}، ربحت {wr} منها.", "{s} fait {p} de vos trades : {nT}, {net}, {wr} gagnants."), X("Don't drop it: find what works on it (hours, direction, exits) before trading it the same way again.", "لا تتركه: ابحث عمّا ينجح فيه (الساعات، الاتجاه، الخروج) قبل أن تتداوله بالطريقة نفسها.", "Ne l'abandonnez pas : cherchez ce qui marche dessus (heures, sens, sorties) avant de le trader pareil.")],
   bestSide: [X("Your {side} work", "صفقات {side} تنجح معك", "Vos {side} marchent"), X("{nT}, {net}, {wr} won.", "{nT}، {net}، ربحت {wr} منها.", "{nT}, {net}, {wr} gagnants."), X("Look for {side} setups first.", "ابحث عن فرص {side} أولاً.", "Cherchez d'abord des {side}.")],
@@ -210,7 +213,9 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     ? (t: Trade) => classifyZone(t.symbol, t.entryTime, t.exitTime, allEventsByDay.get(dayKey(t))?.events ?? [], zoneSettings).zone
     : undefined), [allEventsByDay, zoneSettings]);
   const inputs = useMemo(() => inputsFor(inPeriod, trades, newsZone), [inPeriod, trades, newsZone]);
-  const res: Plan = useMemo(() => advise(inputs, true, newsZone), [inputs, newsZone]);
+  // each account's starting balance, for the risk per trade
+  const startOf = useMemo(() => { const m = new Map(fx.accounts.map((a) => [a.id, a.startBalance || 0])); return (id: string) => m.get(id) || null; }, [fx.accounts]);
+  const res: Plan = useMemo(() => advise(inputs, true, newsZone, startOf), [inputs, newsZone, startOf]);
   const today = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; })();
   const actual = useMemo(() => inputs.reduce((s, x) => s + (x.trade.pnl as number), 0), [inputs]);
   const losing = useMemo(() => inputs.filter((x) => (x.trade.pnl as number) < 0).length, [inputs]);
@@ -247,13 +252,17 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       vs: a.id === "noStop" && d.b != null ? T(VS).replace("{b}", money(Number(d.b))) : "",
       day: d.d != null ? wd(Number(d.d)) : "", firstN: firstN(Number(d.n)), range: d.a != null && d.b != null && a.id !== "noStop" ? iso(`${hh(Number(d.a))}–${hh(Number(d.b))}`) : "", s: String(d.s ?? ""), side: d.side ? T(SIDE[String(d.side)]) : "", other: d.other ? T(SIDE[String(d.other)]) : "",
       bnet: d.bnet != null ? money(Number(d.bnet), true) : "",
+      lim: d.lim != null ? `${d.lim}%` : "", med: d.med != null ? `${Number(d.med).toFixed(1)}%` : "", mx: d.mx != null ? `${Number(d.mx).toFixed(1)}%` : "",
+      lo: a.id === "riskSwing" ? `${Number(d.lo).toFixed(1)}%` : "", hi: a.id === "riskSwing" ? `${Number(d.hi).toFixed(1)}%` : "",
       calm: d.cwr != null ? T(CALM).replace("{c}", `${Number(d.cwr).toFixed(0)}%`) : "", w: T(WIN).replace("{m}", String(settings.newsWindowMin)), bnT: d.bn != null ? nTrades(Number(d.bn)) : "",
       x: `${Number(d.x).toFixed(1)}×`, lw: iso(fmtHold(Number(d.lw))), ll: iso(fmtHold(Number(d.ll))),
     };
     return ltrNumbers(x.replace(/\{(\w+)\}/g, (_, key: string) => map[key] ?? ""));
   };
-  const text = (a: Pick<Advice, "id" | "data">, i: 0 | 1 | 2) => fill(T(COPY[a.id][i]), a);
-  const plain = (s: string) => s.replace(/[⁦-⁩]/g, "");
+  // an Arabic sentence that starts with a number or a symbol ("XAUUSD …", "26 صفقة …") is still laid out right to left
+  const RLM = k === 1 ? "\u200F" : "";
+  const text = (a: Pick<Advice, "id" | "data">, i: 0 | 1 | 2) => RLM + fill(T(COPY[a.id][i]), a);
+  const plain = (s: string) => s.replace(/[⁦-⁩\u200F]/g, "");
   const tryRules = (r: Advice["rules"]) => { if (!r) return; presetWhatIf(r); onWhatIf(acc === "all" ? null : acc); }; // What if opens on the same account
   const askAbout = (a: Advice) => { setRequest((r) => ({ q: T(TXT.askQ).replace("{t}", plain(text(a, 0))), n: (r?.n ?? 0) + 1 })); setChat(true); };
   const isAdopted = (a: Advice) => adopted.some((x) => keyOf(x) === keyOf(a));
@@ -323,7 +332,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             const row = (lbl: L, x: { n: number; net: number; wr: number }) => (
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <span className="text-muted">{T(lbl)}</span>
-                <span className="text-text">{x.n ? tint(ltrNumbers(T(TXT.pRow).replace("{nT}", nTrades(x.n)).replace("{net}", money(x.net, true)).replace("{wr}", `${x.wr.toFixed(0)}%`))) : "—"}</span>
+                <span className="text-text">{x.n ? tint(RLM + ltrNumbers(T(TXT.pRow).replace("{nT}", nTrades(x.n)).replace("{net}", money(x.net, true)).replace("{wr}", `${x.wr.toFixed(0)}%`))) : "—"}</span>
               </div>
             );
             return (

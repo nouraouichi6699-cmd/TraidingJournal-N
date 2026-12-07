@@ -180,6 +180,20 @@ console.log("-- Progress: this month against last month");
   is("progress: none for advice not about a group", progressOf({ id: "streak", data: { n: 2 } }, ts, "2026-12-07") === null);
   is("progress: January looks back at December", progressOf({ id: "weekday", data: { d: 1 } }, [mk(5, "2026-12-29", 5)], "2027-01-04")?.prev.n === 1);
 }
+
+console.log("-- Risk per trade against the balance");
+{
+  // a 1,000 account, stops 10 points away, 1 unit of money per point: risk 10 (1%), then 40 (4%) on half the trades
+  const rows: Row[] = Array.from({ length: 12 }, (_, i): Row => {
+    const d = `2026-10-${String(5 + i).padStart(2, "0")}`, wide = i % 2 === 1;
+    return [i + 1, `${d}T10:00`, `${d}T10:30`, "long", "EURUSD", 1, 100, 100, wide ? -40 : 5, wide ? 60 : 90, null, 1];
+  });
+  const Rr = advise(toInputs(rows), true, undefined, () => 1000);
+  const big = Rr.advice.find((x) => x.id === "bigRisk"), sw = Rr.advice.find((x) => x.id === "riskSwing");
+  is("risk: too big on many trades", !!big); t("risk: trades over the limit", Number(big?.data.k), 6); is("risk: largest above 4% (the balance shrinks with the losses)", Number(big?.data.mx) > 4 && Number(big?.data.mx) < 5);
+  is("risk: size swings", !!sw && Number(sw.data.x) >= 4);
+  is("risk: nothing without the starting balance", !advise(toInputs(rows)).advice.some((x) => x.id === "bigRisk"));
+}
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
 

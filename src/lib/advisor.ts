@@ -43,7 +43,9 @@ export const MAIN_SHARE = 0.5;
 /** Advice for the closed trades of `inputs` (with their price paths), most valuable first. `outOfSample`: also pick a
  *  plan on the first half and test it on the second (off inside that check itself). */
 const NEAR_NEWS = new Set(["before", "atRelease", "held"]);
-export function advise(inputs: SimInput[], outOfSample = true, newsZone?: (t: Trade) => string | null): Plan {
+/** Risk per trade above this share of the balance is flagged. */
+export const MAX_RISK = 2;
+export function advise(inputs: SimInput[], outOfSample = true, newsZone?: (t: Trade) => string | null, startOf?: (accountId: string) => number | null): Plan {
   // with the calendar, each trade knows whether it sat near a high-impact release (the What-if news rule reads it)
   if (newsZone) inputs = inputs.map((x) => ({ ...x, news: NEAR_NEWS.has(newsZone(x.trade) ?? "") }));
   const all = inputs.filter((x) => isClosed(x.trade)).sort((a, b) => (a.trade.entryTime ?? a.trade.exitTime ?? "").localeCompare(b.trade.entryTime ?? b.trade.exitTime ?? "") || a.trade.no - b.trade.no);
@@ -173,6 +175,29 @@ export function advise(inputs: SimInput[], outOfSample = true, newsZone?: (t: Tr
     if (b == null || a > 1.2 * b) out.push({ id: "noStop", kind: "watch", topic: "risk", n: noSl.length, impact: null, halves: null, proof: proofOf(noSl.length, null), rules: null, data: { p: (noSl.length / trades.length) * 100, a, ...(b != null ? { b } : {}) } });
   }
 
+  // ----- risk per trade: the money between the entry and the stop, against the balance at the entry (starting
+  // balance plus the closed results before it; deposits and withdrawals are not counted)
+  if (startOf) {
+    const risks: { t: Trade; pct: number }[] = [];
+    for (const x of all) { // entry order
+      const t = x.trade, b0 = startOf(t.accountId);
+      if (b0 == null || !(b0 > 0)) continue;
+      const before = trades.filter((y) => y.accountId === t.accountId && (y.exitTime ?? "") < (t.entryTime ?? "")).reduce((s, y) => s + (y.pnl as number), 0);
+      const b = b0 + before;
+      if (t.sl != null && t.sl > 0 && x.k != null && x.k > 0 && b > 0) risks.push({ t, pct: (Math.abs(t.entryPrice - t.sl) * x.k / b) * 100 });
+    }
+    if (risks.length >= MIN_GROUP) {
+      const ps = risks.map((r) => r.pct).sort((a, b) => a - b), q = (f: number) => ps[Math.min(ps.length - 1, Math.floor(f * (ps.length - 1)))];
+      const big = risks.filter((r) => r.pct > MAX_RISK);
+      if (big.length >= 3 && big.length / risks.length >= 0.2)
+        out.push({ id: "bigRisk", kind: "watch", topic: "risk", n: risks.length, impact: null, halves: null, proof: proofOf(big.length, null), rules: null,
+          data: { k: big.length, n: risks.length, med: q(0.5), mx: ps[ps.length - 1], net: stat(big.map((r) => r.t)).net, lim: MAX_RISK } });
+      const lo = q(0.1), hi = q(0.9);
+      if (lo > 0 && hi / lo >= 4)
+        out.push({ id: "riskSwing", kind: "watch", topic: "risk", n: risks.length, impact: null, halves: null, proof: proofOf(risks.length, null), rules: null, data: { lo, hi, x: hi / lo, n: risks.length } });
+    }
+  }
+
   // ----- strengths: the groups that carry the results
   const strong: Advice[] = [];
   const halvesOf = (pick: (t: Trade) => boolean) => parts.map((p) => stat(p.map((x) => x.trade).filter(pick)).net) as [number, number];
@@ -213,7 +238,7 @@ export function advise(inputs: SimInput[], outOfSample = true, newsZone?: (t: Tr
   // the honest check: a plan picked on the first half alone, replayed on the second half
   let test: PlanTest | null = null;
   if (outOfSample && half >= MIN_TRADES) {
-    const early = advise(parts[0], false, newsZone).plan;
+    const early = advise(parts[0], false, newsZone, startOf).plan;
     if (early) test = { found: half, tested: all.length - half, gain: replay(parts[1], early.rules).gain, ids: early.ids };
   }
   return { advice: [...fixes, ...watch, ...strengths], plan, trades: all.length, exitsCovered: withPath.length, test };
