@@ -53,6 +53,14 @@ const ASK: { q: L; tone: Tone; icon: LucideIcon }[] = [
   { q: X("Which market should I focus on?", "على أي سوق يجب أن أركّز؟", "Sur quel marché me concentrer ?"), tone: "amber", icon: Coins },
   { q: X("What changed in my last month?", "ما الذي تغيّر في شهري الأخير؟", "Qu'est-ce qui a changé le mois dernier ?"), tone: "emerald", icon: TrendingUp },
 ];
+/** Topics to browse questions by, each with three questions. */
+const TOPICS: { id: string; name: L; qs: L[] }[] = [
+  { id: "risk", name: X("Risk", "المخاطرة", "Risque"), qs: [X("Is my risk per trade right for my account?", "هل مخاطرتي في كل صفقة مناسبة لحسابي؟", "Mon risque par trade est-il adapté à mon compte ?"), X("How big is my worst losing streak in money?", "كم كلّفتني أسوأ سلسلة خسائر؟", "Combien m'a coûté ma pire série de pertes ?"), X("Do I size up after losses?", "هل أكبّر الحجم بعد الخسائر؟", "Est-ce que j'augmente la taille après des pertes ?")] },
+  { id: "timing", name: X("Timing", "التوقيت", "Timing"), qs: [X("Which hours and days should I avoid?", "ما الساعات والأيام التي يجب أن أتجنّبها؟", "Quelles heures et quels jours éviter ?"), X("Which session suits me best?", "أي جلسة تناسبني أكثر؟", "Quelle session me convient le mieux ?"), X("Do I trade worse late in the day?", "هل أتداول أسوأ في آخر اليوم؟", "Est-ce que je trade moins bien en fin de journée ?")] },
+  { id: "mind", name: X("Psychology", "النفسية", "Psychologie"), qs: [X("Am I revenge trading?", "هل أقوم بصفقات انتقام؟", "Est-ce que je fais du revenge trading ?"), X("How do my moods change my results?", "كيف تؤثّر حالتي النفسية على نتائجي؟", "Comment mon humeur change-t-elle mes résultats ?"), X("Which mistake costs me the most?", "أي خطأ يكلّفني أكثر؟", "Quelle erreur me coûte le plus ?")] },
+  { id: "exits", name: X("Exits", "الخروج", "Sorties"), qs: [X("Do I cut winners too early?", "هل أغلق الرابحة مبكراً؟", "Est-ce que je coupe mes gains trop tôt ?"), X("Do I hold losers too long?", "هل أُبقي الخاسرة طويلاً؟", "Est-ce que je garde mes pertes trop longtemps ?"), X("What do trades without a stop cost me?", "كم تكلّفني الصفقات بلا وقف خسارة؟", "Combien me coûtent les trades sans stop ?")] },
+];
+
 /** The four candles as advisors: a name, what they look at, and their own starter questions. */
 export const PERSONA: Record<Mood, { short: L; name: L; sub: L; ask: L[] }> = {
   angry: { short: X("Strict coach", "الصارم", "Coach strict"), name: X("The strict coach", "المدرّب الصارم", "Le coach strict"), sub: X("Discipline and rules", "الانضباط والقواعد", "Discipline et règles"),
@@ -252,16 +260,18 @@ const keepSaid = (answer: string) => {
 const writeChat = (turns: ChatTurn[]) => { try { localStorage.setItem(STORE, JSON.stringify({ v: 1, turns: turns.slice(-24) })); } catch { /* storage full or blocked */ } };
 
 /** The floating button and the side panel. `request` asks a question from elsewhere on the page (n makes each one new). */
-export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card, starters, onTryRule, adoptFor, money = (v: number) => `${v > 0 ? "+" : ""}${v}` }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
+export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClose, request, context, persona = null, onPersona, fab: showFab = true, inline = false, card, starters, quick, onTryRule, adoptFor, money = (v: number) => `${v > 0 ? "+" : ""}${v}` }: { lang: Lang; mood: Mood; open: boolean; onOpen: () => void; onClose: () => void; request: { q: string; n: number } | null; context: () => unknown;
   /** which candle answers (null: the advisor as a whole, shown as the logo) */ persona?: Mood | null; onPersona?: (p: Mood | null) => void;
   /** the floating button (off where the page has its own buttons) */ fab?: boolean;
   /** in the page instead of a side panel (no button, no overlay, always open) */ inline?: boolean;
   /** each candle's own line (why it feels so, from your numbers) and questions, for the empty chat */ card?: (m: Mood) => { why: ReactNode; qs: string[] };
   /** questions written from the trader's own numbers (with what each costs), for the empty chat */ starters?: string[];
+  /** one-tap reviews (last week, last trading day, last trade): a label and the question it sends; `hot` stands out */ quick?: { label: string; q: string; hot?: boolean }[];
   /** a proposed rule: replay it in What if; and, when it is one of the advisor's findings, adopt it */ onTryRule?: (r: Partial<Rules>) => void;
   adoptFor?: (r: Partial<Rules>) => { on: boolean; toggle: () => void } | null; money?: (v: number) => string }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
   const P = persona ? PERSONA[persona] : null;
+  const [topic, setTopic] = useState<string | null>(null);
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
   const [pos, setPos] = useState<{ x: number; y: number } | null>(() => { try { const v = JSON.parse(localStorage.getItem("mizan-adv-fab") ?? "null"); return v && Number.isFinite(v.x) && Number.isFinite(v.y) ? v : null; } catch { return null; } });
   const drag = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
@@ -414,9 +424,25 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                 <p className="mt-3 max-w-xs font-heading text-base font-semibold text-text">{P ? `${T(P.name)}: ${T(P.sub)}` : T(TXT.hello)}</p>
                 {persona && card && <p dir="auto" className="mt-2 max-w-sm text-sm leading-relaxed text-muted">{card(persona).why}</p>}
               </div>
+              {!persona && (quick?.length || 0) > 0 && (
+                <div className="flex flex-wrap justify-center gap-2">
+                  {quick!.map((x) => (
+                    <button key={x.label} type="button" onClick={() => void ask(x.q)} className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${x.hot ? "border-[#d4a017] bg-[#d4a017] text-black" : "border-[#d4a017]/50 text-[#d4a017] hover:bg-[#d4a017]/10"}`}>{x.label}</button>
+                  ))}
+                </div>
+              )}
+              {!persona && (
+                <div className="flex flex-wrap justify-center gap-1.5" role="tablist">
+                  {TOPICS.map((tp) => (
+                    <button key={tp.id} type="button" role="tab" aria-selected={topic === tp.id} onClick={() => setTopic(topic === tp.id ? null : tp.id)}
+                      className={`min-h-[36px] rounded-full border px-3 text-xs font-semibold ${topic === tp.id ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-border text-muted hover:text-text"}`}>{T(tp.name)}</button>
+                  ))}
+                </div>
+              )}
               <div className="grid gap-2.5">
                 {(persona && card ? card(persona).qs.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
                   : P ? P.ask.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
+                  : topic ? (TOPICS.find((tp) => tp.id === topic) as (typeof TOPICS)[number]).qs.map((q, i) => ({ q, tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon }))
                   : starters?.length ? starters.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
                   <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${inline ? "gold" : tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
                     <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>

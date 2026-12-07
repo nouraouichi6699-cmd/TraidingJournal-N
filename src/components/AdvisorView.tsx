@@ -104,6 +104,12 @@ const TXT = {
   sqBadDay: X("How do I trade the day after a losing day? ({v})", "كيف أتداول في اليوم الذي يلي يوماً خاسراً؟ ({v})", "Comment trader le lendemain d'un jour perdant ? ({v})"),
   sqHold: X("Do I hold my losers too long? ({l} min against {w} min)", "هل أُبقي صفقاتي الخاسرة مفتوحة طويلاً؟ ({l} دقيقة مقابل {w})", "Est-ce que je garde mes pertes trop longtemps ? ({l} min contre {w} min)"),
   sqFix: X("Explain “{t}”: why would it add {v}?", "اشرح «{t}»: لماذا سيضيف {v}؟", "Explique « {t} » : pourquoi ajouterait-elle {v} ?"),
+  qkWeek: X("Last week's review", "مراجعة الأسبوع الماضي", "Bilan de la semaine passée"),
+  qkWeekQ: X("Write my review of last week (Monday to Sunday): my result against an average week, what got better, what got worse, the rules I kept or broke, and one goal for this week.", "اكتب مراجعتي للأسبوع الماضي (من الاثنين إلى الأحد): نتيجتي مقارنة بأسبوع عادي، ما تحسّن، ما ساء، القواعد التي احترمتها أو كسرتها، وهدفاً واحداً لهذا الأسبوع.", "Fais le bilan de ma semaine passée (lundi à dimanche) : mon résultat face à une semaine moyenne, ce qui s'est amélioré, ce qui s'est dégradé, les règles tenues ou enfreintes, et un objectif pour cette semaine."),
+  qkDay: X("Last trading day", "آخر يوم تداول", "Dernier jour de trading"),
+  qkDayQ: X("Review my last trading day, {d}: {n} trades, {v}. What did I do well and badly, trade by trade?", "راجع آخر يوم تداول لي، {d}: {n} صفقات، {v}. ما الذي فعلته جيداً وما الذي أسأت فيه، صفقة صفقة؟", "Analyse mon dernier jour de trading, {d} : {n} trades, {v}. Qu'ai-je bien et mal fait, trade par trade ?"),
+  qkTrade: X("My last trade", "آخر صفقة", "Mon dernier trade"),
+  qkTradeQ: X("Review my last trade: {d}, {s} {side}, {v}. Was it a good trade whatever the result, and what should I repeat or change?", "راجع آخر صفقة لي: {d}، {s} {side}، {v}. هل كانت صفقة جيدة بغض النظر عن النتيجة، وماذا أكرّر أو أغيّر؟", "Analyse mon dernier trade : {d}, {s} {side}, {v}. Était-ce un bon trade quel que soit le résultat, et que dois-je répéter ou changer ?"),
   week: X("This week", "هذا الأسبوع", "Cette semaine"),
   wTrades: X("Trades", "الصفقات", "Trades"),
   wNet: X("Result", "النتيجة", "Résultat"),
@@ -346,6 +352,17 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     if (fix?.impact) out.push({ q: ltrNumbers(T(TXT.sqFix).replace("{t}", plain(text(fix, 0))).replace("{v}", m(fix.impact))), w: fix.impact });
     return out.sort((a, b) => b.w - a.w).slice(0, 4).map((x) => plain(x.q));
   })();
+  // one-tap reviews: last week (stands out on Mondays), the last trading day, the last trade
+  const quick = (() => {
+    const closed = inPeriod.filter((t) => t.status === "closed" && t.pnl != null).sort((a, b) => (a.exitTime ?? "").localeCompare(b.exitTime ?? ""));
+    if (!closed.length) return [];
+    const last = closed[closed.length - 1], day = dayOf(last), dayTs = closed.filter((t) => dayOf(t) === day), net = dayTs.reduce((n, t) => n + (t.pnl as number), 0);
+    return [
+      { label: T(TXT.qkWeek), q: T(TXT.qkWeekQ), hot: new Date().getDay() === 1 },
+      { label: `${T(TXT.qkDay)} · ${dateOf(day)}`, q: plain(ltrNumbers(T(TXT.qkDayQ).replace("{d}", day).replace("{n}", String(dayTs.length)).replace("{v}", money(net, true)))) },
+      { label: T(TXT.qkTrade), q: plain(ltrNumbers(T(TXT.qkTradeQ).replace("{d}", (last.exitTime ?? "").replace("T", " ").slice(0, 16)).replace("{s}", last.symbol).replace("{side}", last.side).replace("{v}", money(last.pnl as number, true)))) },
+    ];
+  })();
   // what the chat sends: the journal summary, with what the trader logged (moods, mistakes, notes, strategies) and how
   // things stand right now (for the coach's first line)
   const chatContext = () => {
@@ -533,7 +550,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
             <div className="flex min-w-0 flex-[999_1_480px]">
-              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={chatContext} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
+              <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={chatContext} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} quick={quick} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
             </div>
             <div className="w-full xl:w-[380px] xl:shrink-0">
           {/* the advice in one column: each kind with its first three, then this week, then the notes */}
