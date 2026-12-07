@@ -190,6 +190,7 @@ const TXT: Record<string, Record<Lang, string>> = {
   nosl: { en: "⚠️ {a}: {s} {d} {q} has no stop loss (open since {h}).", ar: "⚠️ {a}: صفقة {s} {d} {q} بلا وقف خسارة (مفتوحة منذ {h}).", fr: "⚠️ {a} : {s} {d} {q} sans stop loss (ouvert depuis {h})." },
   stale: { en: "📡 {a}: no sync from MT5 since {t}, with open trades ({n}). Is MT5 closed or is the computer asleep?", ar: "📡 {a}: لم تصل مزامنة من MT5 منذ {t}، وما زالت صفقات مفتوحة ({n}). هل أُغلق MT5 أو نام الحاسوب؟", fr: "📡 {a} : aucune synchro MT5 depuis {t}, avec des trades ouverts ({n}). MT5 est-il fermé ou l'ordinateur en veille ?" },
   dayHead: { en: "📅 Day summary · {d}", ar: "📅 ملخص اليوم · {d}", fr: "📅 Bilan du jour · {d}" },
+  weekRules: { en: "📏 Your Advisor rules: kept in {k} of {n} trades ({p}%)", ar: "📏 قواعد المستشار: التزمت بها في {k} من {n} صفقات ({p}%)", fr: "📏 Vos règles du Conseiller : tenues sur {k} trades sur {n} ({p} %)" },
   weekHead: { en: "🗓️ Your week · {d}", ar: "🗓️ أسبوعك · {d}", fr: "🗓️ Votre semaine · {d}" },
   sumLine: { en: "{a}: {p} · {n} {w} · win rate {r}%", ar: "{a}: {p} · {n} {w} · نسبة الفوز {r}%", fr: "{a} : {p} · {n} {w} · taux de réussite {r} %" },
   bestWorst: { en: "Best {b} · Worst {w}", ar: "الأفضل {b} · الأسوأ {w}", fr: "Meilleur {b} · Pire {w}" },
@@ -368,6 +369,25 @@ export function ruleBroken(r: WRules, x: { symbol: string; side: string; entry_t
   if (r.dayLoss != null && today.net <= -r.dayLoss + 1e-9) return true;
   if (r.dayGain != null && today.net >= r.dayGain - 1e-9) return true;
   return false;
+}
+/** How the week's trades kept the adopted rules: each trade (entry order, per account and broker day) checked with
+ *  ruleBroken against the rules in force on its day, after the closed results of that day before it. */
+export function weekKept(list: { account_id: string; symbol: string; side: string; pnl: number | null; entry_time: string | null; exit_time: string | null }[], mine: MyRule[]) {
+  const ts = list.filter((t) => typeof t.entry_time === "string").sort((a, b) => naive(a.entry_time as string) - naive(b.entry_time as string));
+  let n = 0, kept = 0;
+  for (const x of ts) {
+    const day = (x.entry_time as string).slice(0, 10), at = naive(x.entry_time as string);
+    const live = mine.filter((r) => r.at <= day);
+    if (!live.length) continue;
+    const before = ts.filter((y) => y !== x && y.account_id === x.account_id && (y.entry_time as string).slice(0, 10) === day && naive(y.entry_time as string) < at);
+    const closed = before.filter((y) => y.pnl != null && y.exit_time && naive(y.exit_time) <= at).sort((a, b) => naive(a.exit_time as string) - naive(b.exit_time as string));
+    let run = 0;
+    for (const y of closed) run = Number(y.pnl) < 0 ? run + 1 : 0;
+    const today = { n: before.length, net: closed.reduce((a, y) => a + Number(y.pnl), 0), run };
+    n++;
+    if (!live.some((r) => ruleBroken(r.rules, { symbol: x.symbol, side: x.side, entry_time: x.entry_time as string }, today))) kept++;
+  }
+  return { n, kept };
 }
 // ---------- "My own rules" challenges (as the app's lib/ownRules.ts) ----------
 const OKEYS = ["daily", "weekly", "monthly", "overall", "perTrade", "lots", "sl", "maxTrades", "streak", "lock", "cool", "hours", "daysOff", "only", "avoid", "side"] as const;
@@ -850,7 +870,10 @@ Deno.serve(async (req) => {
           const pl = await plan();
           const parts = accs.map((a) => ({ a, l: list.filter((x) => x.account_id === a.id) })).filter((x) => x.l.length).map((x) => block(x.a, x.l, pl));
           const tip = await weekTip(lang, weekFacts(list, new Map(accs.map((a) => [a.id, a.currency])), pl));
-          out.push({ text: [T("weekHead", lang, { d: `${dayName(from)} – ${dayName(addDays(lp.date, -1))}` }), ...parts, ...(tip ? [`💡 ${tip}`] : [])].join("\n\n"), keys: [k] });
+          // how the adopted Advisor rules were kept this week (only when some are adopted)
+          const kw = weekKept(list, await myRules(uid));
+          const rulesLine = kw.n ? [T("weekRules", lang, { k: kw.kept, n: kw.n, p: Math.round((kw.kept / kw.n) * 100) })] : [];
+          out.push({ text: [T("weekHead", lang, { d: `${dayName(from)} – ${dayName(addDays(lp.date, -1))}` }), ...parts, ...rulesLine, ...(tip ? [`💡 ${tip}`] : [])].join("\n\n"), keys: [k] });
         }
       }
     }
