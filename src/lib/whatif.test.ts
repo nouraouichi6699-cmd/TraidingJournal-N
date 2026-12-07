@@ -2,7 +2,7 @@
 // Run: npx tsx src/lib/whatif.test.ts
 import type { Trade } from "../types";
 import type { Path } from "./path";
-import { curves, impact, NO_RULES, simulate, type Rules, type SimInput } from "./whatif";
+import { activeRules, curves, impact, NO_RULES, simulate, type Rules, type SimInput } from "./whatif";
 
 let pass = 0, fail = 0;
 const near = (a: number | null | undefined, b: number | null, tol = 0.01) => (a == null || b == null ? a == b : Math.abs(a - b) <= tol); // eslint-disable-line eqeqeq
@@ -106,6 +106,20 @@ is("impact lists the 3 active rules", imp.map((x) => x.key).join() === "streak,s
 t("impact: 2 losses alone", of("streak")?.net, -787); t("impact: 2 losses alone, trades skipped", of("streak")?.skipped, 3);
 t("impact: stop 300 alone", of("sl")?.net, -900); t("impact: stop 300 alone, exits changed", of("sl")?.changed, 2);
 t("impact: target 300 alone", of("tp")?.net, 100); t("impact: target 300 alone, exits changed", of("tp")?.changed, 7);
+
+
+console.log("-- The news rule skips the trades marked near a release");
+{
+  const base = { accountId: "a", symbol: "EURUSD", side: "long" as const, qty: 1, entryPrice: 1, exitPrice: 1, returnPct: null, commission: 0, status: "closed" as const };
+  const ins = [
+    { trade: { ...base, key: "n1", no: 1, entryTime: "2026-10-05 14:30", exitTime: "2026-10-05 14:50", pnl: -50 }, path: null, k: null, news: true },
+    { trade: { ...base, key: "n2", no: 2, entryTime: "2026-10-05 10:00", exitTime: "2026-10-05 10:30", pnl: 40 }, path: null, k: null, news: false },
+  ];
+  const s1 = simulate(ins, { ...NO_RULES, skipNews: true });
+  is("news rule: the trade near the release is skipped", s1.rows.find((r) => r.trade.key === "n1")?.skip === "news");
+  t("news rule: the result without it", s1.sim.net, 40);
+  is("news rule: listed among the active rules", activeRules({ ...NO_RULES, skipNews: true }).includes("news"));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

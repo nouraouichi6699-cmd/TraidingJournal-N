@@ -201,7 +201,6 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     return list.filter((t) => (t.exitTime ?? t.entryTime ?? "").slice(0, 10) >= from);
   }, [list, period]);
   const currency = commonCurrency(acc === "all" ? fx.accounts : fx.accounts.filter((a) => a.id === acc));
-  const inputs = useMemo(() => inputsFor(inPeriod, trades), [inPeriod, trades]);
   // where each trade sat against the economic calendar (same zones and settings as Reports and Day by day)
   const settings = useSettings();
   const days = useMemo(() => dayList(inPeriod), [inPeriod]);
@@ -210,6 +209,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const newsZone = useMemo(() => (allEventsByDay.size
     ? (t: Trade) => classifyZone(t.symbol, t.entryTime, t.exitTime, allEventsByDay.get(dayKey(t))?.events ?? [], zoneSettings).zone
     : undefined), [allEventsByDay, zoneSettings]);
+  const inputs = useMemo(() => inputsFor(inPeriod, trades, newsZone), [inPeriod, trades, newsZone]);
   const res: Plan = useMemo(() => advise(inputs, true, newsZone), [inputs, newsZone]);
   const today = (() => { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`; })();
   const actual = useMemo(() => inputs.reduce((s, x) => s + (x.trade.pnl as number), 0), [inputs]);

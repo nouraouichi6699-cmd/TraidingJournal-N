@@ -23,12 +23,13 @@ export interface Rules {
   side: "both" | "long" | "short";
   sl: Level | null; // stop loss: distance from the entry, in money of the position or in R (the trade's own stop distance)
   tp: Level | null; // take profit, same units
+  skipNews?: boolean; // no trade entered just before / at a high-impact release, or held through it (SimInput.news)
 }
 export const NO_RULES: Rules = { streak: null, dayLoss: null, dayGain: null, maxDay: null, skipDays: [], hours: null, skipSymbols: [], side: "both", sl: null, tp: null };
-export type RuleKey = "streak" | "dayLoss" | "dayGain" | "maxDay" | "days" | "hours" | "symbols" | "side" | "sl" | "tp";
+export type RuleKey = "streak" | "dayLoss" | "dayGain" | "maxDay" | "days" | "hours" | "symbols" | "side" | "sl" | "tp" | "news";
 
-export interface SimInput { trade: Trade; path: Path | null; k: number | null } // k: money per 1.0 price move of the position
-export type Skip = "streak" | "dayLoss" | "dayGain" | "maxDay" | "days" | "hours" | "symbols" | "side";
+export interface SimInput { trade: Trade; path: Path | null; k: number | null; news?: boolean } // k: money per 1.0 price move of the position; news: entered near / held through a high-impact release
+export type Skip = "streak" | "dayLoss" | "dayGain" | "maxDay" | "days" | "hours" | "symbols" | "side" | "news";
 export interface SimRow { trade: Trade; skip: Skip | null; exit: "sl" | "tp" | null; pnl: number; exitTime: string | null }
 export interface ExitInfo { applied: number; changed: number; noPath: number; noMoney: number; noStop: number; ties: number; unordered: number }
 export interface Sim { rows: SimRow[]; actual: Metrics; sim: Metrics; taken: Trade[]; exits: ExitInfo }
@@ -45,12 +46,13 @@ export const activeRules = (r: Rules): RuleKey[] => [
   ...(r.streak != null ? ["streak" as const] : []), ...(r.dayLoss != null ? ["dayLoss" as const] : []), ...(r.dayGain != null ? ["dayGain" as const] : []),
   ...(r.maxDay != null ? ["maxDay" as const] : []), ...(r.skipDays.length ? ["days" as const] : []), ...(r.hours ? ["hours" as const] : []),
   ...(r.skipSymbols.length ? ["symbols" as const] : []), ...(r.side !== "both" ? ["side" as const] : []), ...(r.sl ? ["sl" as const] : []), ...(r.tp ? ["tp" as const] : []),
+  ...(r.skipNews ? ["news" as const] : []),
 ];
 /** The given rules with only `key` kept. */
 export const only = (r: Rules, key: RuleKey): Rules => ({
   ...NO_RULES,
   ...(key === "streak" ? { streak: r.streak } : key === "dayLoss" ? { dayLoss: r.dayLoss } : key === "dayGain" ? { dayGain: r.dayGain } : key === "maxDay" ? { maxDay: r.maxDay }
-    : key === "days" ? { skipDays: r.skipDays } : key === "hours" ? { hours: r.hours } : key === "symbols" ? { skipSymbols: r.skipSymbols } : key === "side" ? { side: r.side } : key === "sl" ? { sl: r.sl } : { tp: r.tp }),
+    : key === "days" ? { skipDays: r.skipDays } : key === "hours" ? { hours: r.hours } : key === "symbols" ? { skipSymbols: r.skipSymbols } : key === "side" ? { side: r.side } : key === "sl" ? { sl: r.sl } : key === "news" ? { skipNews: r.skipNews } : { tp: r.tp }),
 });
 
 type Exit = { pnl: number; exit: "sl" | "tp" | null; exitTime: string | null; note: keyof ExitInfo | null; tie?: boolean; unordered?: boolean };
@@ -98,7 +100,7 @@ export function simulate(inputs: SimInput[], r: Rules): Sim {
   const rows: SimRow[] = [];
   for (const x of list) {
     const t = x.trade;
-    let skip = filtered(t, r);
+    let skip = filtered(t, r) ?? (r.skipNews && x.news ? "news" : null);
     const ex = exitOf(x, r);
     if (!skip && (r.streak != null || r.dayLoss != null || r.dayGain != null || r.maxDay != null)) {
       const day = (t.entryTime ?? t.exitTime ?? "").slice(0, 10), at = ms(t.entryTime ?? t.exitTime);

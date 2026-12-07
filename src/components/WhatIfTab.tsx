@@ -6,6 +6,10 @@ import { pointValues } from "../lib/portfolio";
 import { activeRules, curves as runningTotals, impact, NO_RULES, simulate, type RuleKey, type Rules, type SimInput, type Unit } from "../lib/whatif";
 import { currencySymbol, fmtMoney, ltrNumbers } from "../lib/money";
 import type { Lang, Trade } from "../types";
+import { useSettings } from "../useSettings";
+import { useEconEvents } from "../useEconEvents";
+import { dayKey, dayList } from "../lib/dayByDay";
+import { classifyZone, type ZoneSettings } from "../lib/newsZones";
 
 type L = [string, string, string]; // en, ar, fr
 export const WHATIF_TAB: L = ["What if", "ماذا لو", "Et si ?"];
@@ -65,6 +69,9 @@ const TXT = {
   ties: ["{n} reached both levels within the same bar: counted as stopped out.", "{n} بلغت المستويين داخل الشمعة نفسها: حُسبت خاسرة بالوقف.", "{n} ont atteint les deux niveaux dans la même bougie : comptés comme stoppés."] as L,
   unordered: ["{n} reached both levels but were measured before their order was kept: counted as stopped out. Measure again in Trade path for the exact order.", "{n} بلغت المستويين لكنها قيست قبل حفظ ترتيبهما: حُسبت خاسرة بالوقف. أعد القياس في «مسار الصفقة» لمعرفة الترتيب الدقيق.", "{n} ont atteint les deux niveaux mais ont été mesurés avant que leur ordre soit gardé : comptés comme stoppés. Mesurez à nouveau dans Parcours du trade."] as L,
   openPath: ["Open Trade path", "افتح «مسار الصفقة»", "Ouvrir Parcours du trade"] as L,
+  news: ["No trades around high-impact releases", "لا صفقات حول الأخبار القوية", "Pas de trade autour des annonces fortes"] as L,
+  newsSub: ["entered just before or at a release, or held through it (calendar settings)", "دخلت قبيل الخبر أو وقت صدوره، أو بقيت مفتوحة خلاله (حسب إعدادات التقويم)", "ouverts juste avant ou pendant une annonce, ou gardés pendant (réglages du calendrier)"] as L,
+  iNews: ["Away from big releases", "بعيداً عن الأخبار القوية", "Loin des grosses annonces"] as L,
   empty: ["No closed trades in this selection.", "لا توجد صفقات مغلقة في هذا الاختيار.", "Aucun trade clôturé dans cette sélection."] as L,
 };
 
@@ -72,7 +79,7 @@ const TXT = {
 interface Ui {
   streak: [boolean, number]; dayLoss: [boolean, number]; dayGain: [boolean, number]; maxDay: [boolean, number];
   skipDays: number[]; hours: [boolean, number, number]; skipSymbols: string[]; side: Rules["side"];
-  sl: [boolean, number, Unit]; tp: [boolean, number, Unit];
+  sl: [boolean, number, Unit]; tp: [boolean, number, Unit]; skipNews?: boolean;
 }
 const KEY = "mizan-whatif";
 const fresh = (unit: Unit): Ui => ({
@@ -83,18 +90,19 @@ const toRules = (u: Ui): Rules => ({
   ...NO_RULES,
   streak: u.streak[0] ? u.streak[1] : null, dayLoss: u.dayLoss[0] ? u.dayLoss[1] : null, dayGain: u.dayGain[0] ? u.dayGain[1] : null, maxDay: u.maxDay[0] ? u.maxDay[1] : null,
   skipDays: u.skipDays, hours: u.hours[0] ? [u.hours[1], u.hours[2]] : null, skipSymbols: u.skipSymbols, side: u.side,
-  sl: u.sl[0] ? { v: u.sl[1], unit: u.sl[2] } : null, tp: u.tp[0] ? { v: u.tp[1], unit: u.tp[2] } : null,
+  sl: u.sl[0] ? { v: u.sl[1], unit: u.sl[2] } : null, tp: u.tp[0] ? { v: u.tp[1], unit: u.tp[2] } : null, skipNews: !!u.skipNews,
 });
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
 /** Closed trades with their measured price path and money per 1.0 move (their own, else the account's point value). */
-export function inputsFor(trades: Trade[], history: Trade[]): SimInput[] {
+export function inputsFor(trades: Trade[], history: Trade[], newsZone?: (t: Trade) => string | null): SimInput[] {
   const store = readPaths(), pv = pointValues(history);
   return trades.filter((t) => t.status === "closed" && t.pnl != null && Number.isFinite(t.pnl)).map((t) => {
     const x = store.get(t.key), path = x && "src" in x ? x.path : null;
     const own = t.exitPrice != null && t.exitPrice !== t.entryPrice ? ((t.pnl as number) + (t.commission || 0)) / ((t.exitPrice - t.entryPrice) * (t.side === "long" ? 1 : -1)) : NaN;
     const v = pv.get(`${t.accountId}|${t.symbol}`);
-    return { trade: t, path, k: Number.isFinite(own) && own > 0 ? own : v != null && t.qty > 0 ? v * t.qty : null };
+    const news = newsZone ? ["before", "atRelease", "held"].includes(newsZone(t) ?? "") : undefined;
+    return { trade: t, path, k: Number.isFinite(own) && own > 0 ? own : v != null && t.qty > 0 ? v * t.qty : null, ...(news != null ? { news } : {}) };
   });
 }
 /** Makes What if open with exactly these rules on (written where the section reads its settings). */
@@ -104,7 +112,7 @@ export function presetWhatIf(r: Partial<Rules>) {
   const ui: Ui = {
     ...u, streak: flag(r.streak, 2), dayLoss: flag(r.dayLoss, u.dayLoss[1]), dayGain: flag(r.dayGain, u.dayGain[1]), maxDay: flag(r.maxDay, u.maxDay[1]),
     skipDays: r.skipDays ?? [], hours: r.hours ? [true, r.hours[0], r.hours[1]] : u.hours, skipSymbols: r.skipSymbols ?? [], side: r.side ?? "both",
-    sl: r.sl ? [true, r.sl.v, r.sl.unit] : u.sl, tp: r.tp ? [true, r.tp.v, r.tp.unit] : u.tp,
+    sl: r.sl ? [true, r.sl.v, r.sl.unit] : u.sl, tp: r.tp ? [true, r.tp.v, r.tp.unit] : u.tp, skipNews: !!r.skipNews,
   };
   try { localStorage.setItem(KEY, JSON.stringify(ui)); } catch { /* storage blocked */ }
 }
@@ -216,7 +224,16 @@ export default function WhatIfTab({ lang, trades, history, currency, onOpen }: {
   const unitLabel = currencySymbol(currency) || T(TXT.money);
 
   const closed = useMemo(() => trades.filter((t) => t.status === "closed" && t.pnl != null && Number.isFinite(t.pnl)), [trades]);
-  const inputs = useMemo(() => inputsFor(trades, history), [trades, history]);
+  // each trade against the economic calendar (same zones and settings as Reports), for the news rule
+  const settings = useSettings();
+  const days = useMemo(() => dayList(closed), [closed]);
+  const { allEventsByDay } = useEconEvents(days.length ? days[days.length - 1].day : null, days.length ? days[0].day : null);
+  const newsZone = useMemo(() => {
+    if (!allEventsByDay.size) return undefined;
+    const zs: ZoneSettings = { windowMin: settings.newsWindowMin, countMedium: settings.newsCountMedium, keyEventsOnly: settings.keyEventsOnly };
+    return (t: Trade) => classifyZone(t.symbol, t.entryTime, t.exitTime, allEventsByDay.get(dayKey(t))?.events ?? [], zs).zone;
+  }, [allEventsByDay, settings.newsWindowMin, settings.newsCountMedium, settings.keyEventsOnly]);
+  const inputs = useMemo(() => inputsFor(trades, history, newsZone), [trades, history, newsZone]);
   const symbols = useMemo(() => { const c = new Map<string, number>(); for (const t of closed) c.set(t.symbol, (c.get(t.symbol) ?? 0) + 1); return [...c].sort((a, b) => b[1] - a[1]); }, [closed]);
 
   const defUnit: Unit = closed.length && closed.filter((t) => t.sl != null && t.sl > 0).length >= closed.length / 2 ? "R" : "money";
@@ -242,6 +259,7 @@ export default function WhatIfTab({ lang, trades, history, currency, onOpen }: {
       case "side": return T(ui.side === "long" ? TXT.long : TXT.short);
       case "sl": return fill(TXT.iSl, { v: lv(ui.sl[2], ui.sl[1]) });
       case "tp": return fill(TXT.iTp, { v: lv(ui.tp[2], ui.tp[1]) });
+      case "news": return T(TXT.iNews);
     }
   };
 
@@ -332,6 +350,9 @@ export default function WhatIfTab({ lang, trades, history, currency, onOpen }: {
           </Group>
 
           <Group icon={<CalendarOff size={15} />} title={T(TXT.filters)}>
+            <Rule on={!!ui.skipNews} onToggle={(v) => set({ skipNews: v })} label={T(TXT.news)}>
+              <span className="leading-snug">{T(TXT.news)}<span className="block text-[11px] text-muted">{T(TXT.newsSub)}</span></span>
+            </Rule>
             <div className="space-y-1.5">
               <div className="text-xs text-muted">{T(TXT.days)}</div>
               <div className="flex flex-wrap gap-1.5">
