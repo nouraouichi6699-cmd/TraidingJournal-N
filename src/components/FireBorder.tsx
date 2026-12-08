@@ -34,7 +34,11 @@ export default function FireBorder() {
     if (!cv || !host) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const gl = cv.getContext("webgl", { premultipliedAlpha: false, alpha: true });
-    if (!gl) return;
+    // a lost context (the GPU reset, or a context reused after a dev-mode remount) would paint a broken box: hide it
+    if (!gl || gl.isContextLost()) { cv.style.display = "none"; return; }
+    let lost = false;
+    const onLost = (ev: Event) => { ev.preventDefault(); lost = true; cv.style.display = "none"; };
+    cv.addEventListener("webglcontextlost", onLost);
     const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram()!;
     gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
@@ -64,16 +68,18 @@ export default function FireBorder() {
     const t0 = performance.now();
     function draw() {
       raf = 0;
-      if (!seen || !gl) return;
+      if (!seen || lost || !gl) return;
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.uniform2f(uR, cv!.width, cv!.height); gl.uniform1f(uK, k);
       gl.uniform4f(uB, M.s + w / 2, M.b + h / 2, w / 2, h / 2);
       gl.uniform1f(uT, (performance.now() - t0) / 1000);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      cv!.style.visibility = "visible";
       raf = requestAnimationFrame(draw);
     }
     raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); gl.getExtension("WEBGL_lose_context")?.loseContext(); };
+    // the context is not destroyed here: React may mount this canvas again and must find it alive
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); cv.removeEventListener("webglcontextlost", onLost); };
   }, []);
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute z-10" style={{ left: -M.s, top: -M.t }} />;
+  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute z-10" style={{ left: -M.s, top: -M.t, visibility: "hidden" }} />;
 }

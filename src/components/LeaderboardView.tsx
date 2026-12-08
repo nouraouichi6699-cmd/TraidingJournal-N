@@ -173,12 +173,15 @@ function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number
   );
 }
 
+/** Up to two asset chips, then "+n": the chips never run into the next column. */
 function Assets({ list }: { list: string[] }) {
+  const shown = list.slice(0, 2), more = list.length - shown.length;
   return (
-    <span className="flex -space-x-1.5 rtl:space-x-reverse">
-      {list.slice(0, 3).map((a) => (
-        <span key={a} title={a} dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">{a.slice(0, 3)}</span>
+    <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse" title={list.join(", ")}>
+      {shown.map((a) => (
+        <span key={a} dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">{a.slice(0, 3)}</span>
       ))}
+      {more > 0 && <span dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">+{more}</span>}
     </span>
   );
 }
@@ -546,7 +549,7 @@ function Row({ e, T, money, chip, low, first, move, climber }: { e: Ranked; T: (
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
           {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
         </p>
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
       </div>
       <div className="text-end">
         <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
