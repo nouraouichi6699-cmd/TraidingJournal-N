@@ -19,6 +19,7 @@ const TXT = {
   large: X("Large", "كبير", "Grand"), live: X("Live", "حقيقي", "Réel"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
   liveR: X("real accounts", "حسابات حقيقية", "comptes réels"),
   fTime: X("Time", "الوقت", "Période"), fKind: X("Account", "الحساب", "Compte"), fSize: X("Size", "الحجم", "Taille"), fView: X("View", "العرض", "Vue"),
+  bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
   podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
   second: X("Second place", "المرتبة الثانية", "Deuxième place"), third: X("Third place", "المرتبة الثالثة", "Troisième place"),
@@ -95,6 +96,8 @@ const TXT = {
   verified: X("MT5 verified", "موثّق MT5", "Vérifié MT5"),
 };
 
+/** Places shown, like a league table: the podium (1-3), the middle, and the bottom three. */
+const PLACES = 26, BOTTOM = 3;
 const MEDAL: Record<1 | 2 | 3, string> = { 1: "#e6b84a", 2: "#c3cad4", 3: "#cd8a4b" };
 const tierColor = (t: Tier) => (t === "master" ? MEDAL[1] : t === "top3" ? MEDAL[2] : t === "top10" ? "var(--primary)" : "var(--muted)");
 
@@ -199,8 +202,8 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const myRank = ranked.find((r) => r.me);
   const myBreaks: Break[] = mine ? breaks(mine) : [];
   const top = ranked.slice(0, 3);
-  const rows = ranked.slice(3, 50);
-  if (myRank && myRank.rank > 50) rows.push(myRank);
+  const rows = ranked.slice(3, PLACES);
+  if (myRank && myRank.rank > PLACES) rows.push(myRank); // still shown when outside the table, under it
   const division = `${T(TXT[kind])} ${T(TXT[size])}`;
 
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
@@ -254,12 +257,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         <Pick label={T(TXT.fKind)} value={kind} set={setKind} options={KINDS.map((k) => [k, T(TXT[k]), T(TXT[`${k}R` as const]), mine?.kind === k] as const)} />
         <Pick label={T(TXT.fSize)} value={size} set={setSize} options={SIZES.map((z) => [z, T(TXT[z]), T(TXT[`${z}R` as const]), mine?.size === z] as const)} />
         <Pick label={T(TXT.fView)} value={view} set={setView} options={[["ranking", T(TXT.vRanking)], ["podium", T(TXT.vPodium)], ["legends", T(TXT.legends)], ["worst", T(TXT.vWorst)], ["rules", T(TXT.rulesTab)]]} />
-        <span className="ms-auto hidden items-center gap-2 text-xs xl:flex">
-          <span className="text-muted">{fill(T(TXT.sub), { n: field.length })}</span>
-          {time === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-2.5 py-0.5 font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
-          <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-muted" title={T(TXT.preview)}><Sparkles size={12} />{T(TXT.previewShort)}</span>
-        </span>
-        <span className="ms-auto flex items-center gap-2 xl:ms-0">
+        <span className="ms-auto flex items-center gap-2">
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
               {mt5.length > 1 && (
@@ -354,29 +352,6 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       )
 
       : <>
-        {/* you */}
-        <section className="flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-surface p-4">
-          {mine ? <HeroAvatar hero={hero} size={56} ring={myRank ? tierColor(myRank.tier) : undefined} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"><UserRound className="text-muted" /></span>}
-          <div className="min-w-0">
-            <p className="text-xs text-muted">{T(TXT.you)} · {T(time === "last" ? TXT.final : TXT.thisMonth)}{mine && <> · {T(TXT[mine.kind])} {T(TXT[mine.size])}</>}</p>
-            {!mine ? <p className="mt-0.5 text-lg font-bold text-text">{T(TXT.noAcc)}</p>
-              : !joined ? <p className="mt-0.5 text-sm text-text">{T(TXT.notJoined)}</p>
-              : myRank ? <p className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-extrabold text-text">
-                  <bdi dir="ltr">{fill(T(TXT.rankIs), { n: myRank.rank, d: division })}</bdi>{tierChip(myRank.tier)}
-                  <bdi dir="ltr" className="text-base tnum" style={{ color: myRank.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(myRank.returnPct)}</bdi>
-                </p>
-              : mine.kind !== kind || mine.size !== size ? <p className="mt-0.5 text-sm text-text">{fill(T(TXT.otherDiv), { d: `${T(TXT[mine.kind])} ${T(TXT[mine.size])}` })}</p>
-              : <>
-                  <p className="mt-0.5 text-2xl font-extrabold text-text">{T(TXT.notRanked)}</p>
-                  <ul className="mt-1 flex flex-wrap items-center gap-1.5">
-                    <li className="text-xs text-muted">{T(TXT.stillNeed)}</li>
-                    {needLines().map((l) => <li key={l} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text">{l}</li>)}
-                    <li><button type="button" onClick={() => setView("rules")} className="px-1 text-xs font-semibold text-[#e6b84a] hover:underline">{T(TXT.seeRules)}</button></li>
-                  </ul>
-                </>}
-          </div>
-        </section>
-
         {/* podium: 2 · 1 · 3 */}
         {top.length > 0 && (
           <section className="grid gap-4 lg:grid-cols-[1fr_1.25fr_1fr] lg:items-end">
@@ -388,7 +363,11 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         <section className="grid gap-x-4 gap-y-1.5 xl:grid-cols-2">
           {[rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((col, ci) => (
             <ol key={ci} className="flex flex-col gap-1.5">
-              {col.map((e) => <Row key={e.id} e={e} T={T} money={money} chip={tierChip(e.tier)} />)}
+              {col.map((e) => {
+                const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
+                return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
+                  chip={low ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: "var(--loss)", background: "color-mix(in srgb, var(--loss) 14%, transparent)" }}>{T(TXT.bottom3)}</span> : e.tier === "top50" ? null : tierChip(e.tier)} />;
+              })}
             </ol>
           ))}
         </section>
@@ -507,10 +486,11 @@ function Toggle({ on, set, label, icon }: { on: boolean; set: (v: boolean) => vo
 
 /** One rank in the list: rank, face, name with trades and assets under it, return with DD and win rate under it,
  *  curve, profit, badge. Everything sits close so a row reads in one glance. */
-function Row({ e, T, money, chip }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode }) {
-  return (
+function Row({ e, T, money, chip, low, first }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean }) {
+  return (<>
+    {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
     <li className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
-      <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{e.rank}</bdi>
+      <bdi dir="ltr" className={`text-center text-sm font-bold tnum ${low ? "" : "text-muted"}`} style={low ? { color: "var(--loss)" } : undefined}>{e.rank}</bdi>
       <HeroAvatar hero={e.hero} size={40} />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
@@ -528,7 +508,7 @@ function Row({ e, T, money, chip }: { e: Ranked; T: (l: L) => string; money: (e:
       <span className="hidden text-end text-sm sm:block">{money(e)}</span>
       <span className="justify-self-end">{chip}</span>
     </li>
-  );
+  </>);
 }
 
 /** A Top 3 card: the hero's Gloria portrait is the picture, the result sits on a dark fade at the bottom. */
@@ -536,10 +516,10 @@ function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: En
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [x, y] = FACE[e.hero];
   return (
-    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 ${first ? "min-h-[400px]" : "min-h-[340px]"}`}
+    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* zoomed past the portrait's own side captions, on the face */}
-      <div className="absolute inset-0" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "auto 150%", backgroundPosition: `${centre(x, 0.6)} ${centre(y + 0.12, 0.67)}` }} />
+      <div className="absolute inset-0" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "auto 175%", backgroundPosition: `${centre(x, 0.5)} ${centre(y + 0.1, 0.57)}` }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
       <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
         {first && <Crown size={18} style={{ color: c }} />}<Laurel n={n} />
@@ -552,7 +532,7 @@ function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: En
               {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
             </span>
           </div>
-          <bdi dir="ltr" className={`shrink-0 font-extrabold tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "#4ade80" }}>{pct(e.returnPct)}</bdi>
+          <bdi dir="ltr" className={`shrink-0 font-extrabold tnum ${first ? "text-3xl" : "text-2xl"}`} style={{ color: "#4ade80" }}>{pct(e.returnPct)}</bdi>
         </div>
         <div className="mt-3 flex items-center gap-3 text-xs text-white/75">
           <span><bdi dir="ltr" className="font-bold text-white tnum">{e.maxDD.toFixed(1)}%</bdi> DD</span>
