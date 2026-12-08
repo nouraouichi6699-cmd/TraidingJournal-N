@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Check, ChevronDown, ChevronUp, Crown, Minus, Rocket, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import LeaderboardShare from "./LeaderboardShare";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
 
@@ -19,6 +20,10 @@ const TXT = {
   large: X("Large", "كبير", "Grand"), live: X("Live", "حقيقي", "Réel"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
   liveR: X("real accounts", "حسابات حقيقية", "comptes réels"),
   fTime: X("Time", "الوقت", "Période"), fKind: X("Account", "الحساب", "Compte"), fSize: X("Size", "الحجم", "Taille"), fView: X("View", "العرض", "Vue"),
+  shareTitle: X("Share your place", "شارك بلاصتك", "Partager votre place"),
+  download: X("Download", "تحميل", "Télécharger"),
+  copyText: X("Copy text", "انسخ النص", "Copier le texte"),
+  closeW: X("Close", "سكّر", "Fermer"),
   isNew: X("NEW", "جديد", "NOUV."),
   moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
@@ -114,6 +119,9 @@ const FACE: Record<Hero, [number, number]> = {
   assassin: [0.34, 0.24], elf: [0.58, 0.26], healer: [0.56, 0.23], mage: [0.57, 0.32], rogue: [0.53, 0.32],
   savage: [0.55, 0.26], sniper: [0.55, 0.27], tank: [0.49, 0.19], warrior: [0.55, 0.23],
 };
+/** where a podium band centres when the face sits too close to a caption (the assassin's is on the left) */
+const BAND_X: Partial<Record<Hero, number>> = { assassin: 0.46 };
+const BAND = 0.4; // share of a portrait's width shown sharp on a podium card: the face, never the side captions
 const PORTRAIT = (h: Hero) => `/gloria-portraits/${h}-portrait.jpg`;
 /** background-position that centres the point c when a fraction v of the picture shows */
 const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
@@ -128,21 +136,24 @@ function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring
   );
 }
 
-/** The rank number between two laurel branches, in the medal's colour. */
-function Laurel({ n }: { n: 1 | 2 | 3 }) {
-  const c = MEDAL[n];
-  const leaves = (flip: boolean) => (
-    <g transform={flip ? "translate(36 0) scale(-1 1)" : undefined} fill={c}>
-      <path d="M9 4 C3 10 3 20 10 27" stroke={c} strokeWidth="1.4" fill="none" strokeLinecap="round" />
-      {[[7, 8, -50], [5, 13, -25], [5, 18, 0], [7, 23, 25]].map(([x, y, r], i) => (
-        <ellipse key={i} cx={x} cy={y} rx="1.4" ry="2.8" transform={`rotate(${r} ${x} ${y})`} />
-      ))}
-    </g>
-  );
+/** A gold, silver or bronze medal on its ribbon, the place struck in the middle. */
+const METAL: Record<1 | 2 | 3, [string, string, string, string]> = { // light, base, dark, ribbon
+  1: ["#fff3c4", "#e6b84a", "#8a6414", "#b3261e"],
+  2: ["#ffffff", "#c3cad4", "#5f6875", "#1e4fb3"],
+  3: ["#ffd9b0", "#cd8a4b", "#6e3f17", "#2d7a3a"],
+};
+function Medal({ n, size = 30 }: { n: 1 | 2 | 3; size?: number }) {
+  const [hi, base, dark, rib] = METAL[n], id = `lb-medal-${n}`;
   return (
-    <svg width="36" height="30" viewBox="0 0 36 30" role="img" aria-label={`#${n}`}>
-      {leaves(false)}{leaves(true)}
-      <text x="18" y="20" textAnchor="middle" fontSize="13" fontWeight="700" fill={c}>{n}</text>
+    <svg width={size} height={size * 1.25} viewBox="0 0 32 40" role="img" aria-label={`#${n}`}>
+      <defs>
+        <radialGradient id={id} cx="35%" cy="30%" r="75%"><stop offset="0" stopColor={hi} /><stop offset="0.55" stopColor={base} /><stop offset="1" stopColor={dark} /></radialGradient>
+      </defs>
+      <path d="M8 0 L14 0 L18 12 L12 14 Z" fill={rib} /><path d="M24 0 L18 0 L14 12 L20 14 Z" fill={rib} style={{ filter: "brightness(0.8)" }} />
+      <circle cx="16" cy="25" r="13" fill={dark} />
+      <circle cx="16" cy="25" r="11.6" fill={`url(#${id})`} />
+      <circle cx="16" cy="25" r="9" fill="none" stroke={dark} strokeOpacity="0.45" strokeWidth="0.8" strokeDasharray="1.4 1.2" />
+      <text x="16" y="29.5" textAnchor="middle" fontSize="12" fontWeight="800" fill={dark}>{n}</text>
     </svg>
   );
 }
@@ -182,7 +193,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [entered, setEntered] = useState(false); // the entry page is designed last: for now an empty page and a button
 
   const now = new Date();
@@ -220,13 +231,13 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const flip = (k: string, set: (v: boolean) => void) => (v: boolean) => { keep(k, v); set(v); };
 
-  const doShare = async () => {
-    const text = myRank ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: division })} · ${pct(myRank.returnPct)} · Mizan` : `${T(TXT.title)} · Mizan`;
-    try {
-      if (navigator.share) await navigator.share({ text });
-      else { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); }
-    } catch { /* cancelled */ }
-  };
+  const shareText = myRank ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: division })} · ${pct(myRank.returnPct)} · Mizan` : `${T(TXT.title)} · Mizan`;
+  const monthName = new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 1).toLocaleDateString(lang === "ar" ? "ar-TN" : lang === "fr" ? "fr-FR" : "en-US", { month: "long", year: "numeric" });
+  const shareInfo = useMemo(() => mine && {
+    name: mine.name, hero: mine.hero, rank: joined && myRank ? myRank.rank : null, division: `${T(TXT[mine.kind])} ${T(TXT[mine.size])}`, month: monthName,
+    returnPct: mine.returnPct, maxDD: mine.maxDD, winRate: mine.winRate, trades: mine.trades, rtl: lang === "ar",
+    labels: { title: T(TXT.title), notRanked: T(TXT.notRanked), dd: "DD", win: T(TXT.win), trades: T(TXT.trades) },
+  }, [mine, myRank, joined, monthName, lang]);
 
   const needLines = (): string[] => myBreaks.map((b) => {
     if (!mine) return "";
@@ -262,6 +273,8 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
 
   return (
     <div className="flex w-full flex-col gap-4">
+      {sharing && shareInfo && <LeaderboardShare info={shareInfo} face={FACE[shareInfo.hero]} text={shareText} onClose={() => setSharing(false)}
+        words={{ title: T(TXT.shareTitle), download: T(TXT.download), share: T(TXT.share), copy: T(TXT.copyText), copied: T(TXT.copied), close: T(TXT.closeW) }} />}
       {/* every filter in one bar */}
       <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2">
         <Pick label={T(TXT.fTime)} value={time} set={setTime} options={[["now", T(TXT.thisMonth)], ["last", T(TXT.lastMonth)]]} />
@@ -281,9 +294,9 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
               <Toggle on={isProp} set={flip("mizan-lb-prop", setIsProp)} label={T(TXT.isProp)} icon={<ShieldCheck size={14} />} />
             </Menu>
           )}
-          <button type="button" onClick={doShare} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
-            <Share2 size={14} />{T(copied ? TXT.copied : TXT.share)}
-          </button>
+          {shareInfo && <button type="button" onClick={() => setSharing(true)} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
+            <Share2 size={14} />{T(TXT.share)}
+          </button>}
         </span>
       </section>
 
@@ -319,7 +332,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                   <ol className="mt-2 flex flex-col gap-2">
                     {[t3[1], t3[2]].map((e) => (
                       <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5" style={{ background: `color-mix(in srgb, ${MEDAL[e.rank as 2 | 3]} 10%, transparent)` }}>
-                        <Laurel n={e.rank as 2 | 3} />
+                        <Medal n={e.rank as 2 | 3} size={26} />
                         <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} />
                         <span className="min-w-0 flex-1">
                           <bdi dir="ltr" className="block truncate text-sm font-bold text-text">@{e.name}</bdi>
@@ -552,11 +565,15 @@ function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: 
   return (
     <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
-      {/* zoomed past the portrait's own side captions, on the face */}
-      <div className="absolute inset-0" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "auto 175%", backgroundPosition: `${centre(x, 0.5)} ${centre(y + 0.1, 0.57)}` }} />
+      {/* the portrait's side captions stay out: a blurred, dark copy fills the card, and only a band around the
+          face is shown sharp, its edges faded into the blur */}
+      <div className="absolute inset-0 scale-110" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "cover", backgroundPosition: "center", filter: "blur(18px) brightness(0.45) saturate(1.2)" }} />
+      <div className="absolute inset-y-0 left-1/2 w-[62%] -translate-x-1/2" style={{
+        backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: `${100 / BAND}% auto`, backgroundPosition: `${centre(BAND_X[e.hero] ?? x, BAND)} ${centre(y, 0.55)}`,
+        WebkitMaskImage: "linear-gradient(to right, transparent, #000 22%, #000 78%, transparent)", maskImage: "linear-gradient(to right, transparent, #000 22%, #000 78%, transparent)" }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
       <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
-        {first && <Crown size={18} style={{ color: c }} />}<Laurel n={n} />{move && <span className="ps-1">{move}</span>}
+        {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 30 : 26} />{move && <span className="ps-1">{move}</span>}
       </div>
       <div className="relative p-4 text-white">
         <div className="flex items-end justify-between gap-3">
