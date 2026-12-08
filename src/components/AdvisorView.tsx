@@ -7,6 +7,9 @@ import TradeCheck, { type CheckRule } from "./TradeCheck";
 import type { Tone } from "./profileUi";
 import { inputsFor, presetWhatIf } from "./WhatIfTab";
 import { readPsych, psychOf, tradeInfo } from "../lib/advisorPsych";
+import { readMoods, saveMood } from "../lib/tradeMood";
+import { MISTAKES, readMistakes, toggleMistake } from "../lib/tradeMistakes";
+import { MOODS, moodName } from "../lib/dayNotes";
 import { ASK_ADVISOR, COACHES, cleanProfile, PROFILE, readProfile, readSteps, takePendingQuestion, type TraderProfile } from "../lib/advisorExtras";
 import { advise, behaviourOf, weeksOf, journalContext, MIN_TRADES, progressOf, type Advice, type Plan, type Topic } from "../lib/advisor";
 import { curves, NO_RULES, simulate, type Rules, type SimInput } from "../lib/whatif";
@@ -111,6 +114,14 @@ const TXT = {
   qkDayQ: X("Review my last trading day, {d}: {n} trades, {v}. What did I do well and badly, trade by trade?", "راجع آخر يوم تداول لي، {d}: {n} صفقات، {v}. ما الذي فعلته جيداً وما الذي أسأت فيه، صفقة صفقة؟", "Analyse mon dernier jour de trading, {d} : {n} trades, {v}. Qu'ai-je bien et mal fait, trade par trade ?"),
   qkTrade: X("My last trade", "آخر صفقة", "Mon dernier trade"),
   qkTradeQ: X("Review my last trade: {d}, {s} {side}, {v}. Was it a good trade whatever the result, and what should I repeat or change?", "راجع آخر صفقة لي: {d}، {s} {side}، {v}. هل كانت صفقة جيدة بغض النظر عن النتيجة، وماذا أكرّر أو أغيّر؟", "Analyse mon dernier trade : {d}, {s} {side}, {v}. Était-ce un bon trade quel que soit le résultat, et que dois-je répéter ou changer ?"),
+  sideAdvice: X("Advice", "النصائح", "Conseils"),
+  sideMe: X("Me", "أنا", "Moi"),
+  logTitle: X("Log your last trade", "سجّل آخر صفقة لك", "Notez votre dernier trade"),
+  logHint: X("How you felt and what went wrong: the advisor learns from it.", "كيف كنت تشعر وما الذي حدث: المستشار يتعلّم منه.", "Votre humeur et ce qui a cloché : le conseiller en apprend."),
+  logBefore: X("Before the trade I felt", "قبل الصفقة كنت", "Avant le trade, j'étais"),
+  logMistakes: X("Mistakes (if any)", "الأخطاء (إن وُجدت)", "Erreurs (s'il y en a)"),
+  logDone: X("Done", "تم", "Terminé"),
+  logSkip: X("Skip", "تخطَّ", "Passer"),
   pf: X("My trader profile", "ملفّي كمتداول", "Mon profil de trader"),
   pfHint: X("Tell the advisor how you trade: its advice fits you better.", "عرّف المستشار بطريقة تداولك: تصبح نصائحه على مقاسك.", "Dites au conseiller comment vous tradez : ses conseils vous iront mieux."),
   pfEdit: X("Edit", "تعديل", "Modifier"), pfDone: X("Done", "تم", "OK"),
@@ -252,7 +263,10 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   }, []);
   const [editPf, setEditPf] = useState(false);
   const setPf = (p: TraderProfile) => { const c = cleanProfile(p); setProfile(c); try { localStorage.setItem(PROFILE, JSON.stringify(c)); } catch { /* storage full or blocked */ } };
-  const [more, setMore] = useState<string[]>([]); // the advice lists shown in full (else the first three)
+  const [more, setMore] = useState<string[]>([]);
+  const [side, setSide] = useState<"advice" | "me">("advice"); // the right column: the advice, or the trader (profile, log, this week, rules)
+  const [logTick, setLogTick] = useState(0); // redraws the log card after a mood or a mistake is saved
+  const [logKey, setLogKey] = useState<string | null>(null); // the trade being logged (stays until Done or Skip) // the advice lists shown in full (else the first three)
   const [openRow, setOpenRow] = useState<string | null>(null); // the one piece of advice shown in full
   const [weak, setWeak] = useState(false); // weak evidence shown too
   const [checking, setChecking] = useState(false); // "Should I take this trade?" panel
@@ -383,6 +397,44 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       { label: T(TXT.qkTrade), q: plain(ltrNumbers(T(TXT.qkTradeQ).replace("{d}", (last.exitTime ?? "").replace("T", " ").slice(0, 16)).replace("{s}", last.symbol).replace("{side}", last.side).replace("{v}", money(last.pnl as number, true)))) },
     ];
   })();
+  // the last closed trade with nothing logged on it (no mood, no mistake, not skipped): one tap to log how it went
+  const logNext = useMemo(() => {
+    void logTick;
+    const moods = readMoods(), mistakes = readMistakes();
+    let skipped: string[] = [];
+    try { skipped = JSON.parse(localStorage.getItem("mizan-adv-logskip") ?? "[]"); } catch { /* blocked */ }
+    return [...inPeriod].filter((t) => t.status === "closed" && t.pnl != null).sort((a, b) => (b.exitTime ?? "").localeCompare(a.exitTime ?? "")).slice(0, 5)
+      .find((t) => !moods[t.key]?.before && !moods[t.key]?.after && !mistakes[t.key]?.length && !skipped.includes(t.key)) ?? null;
+  }, [inPeriod, logTick]);
+  const logTrade = (logKey && inPeriod.find((t) => t.key === logKey)) || logNext;
+  const logEl = logTrade ? (() => {
+    const t = logTrade, m = readMoods()[t.key] ?? {}, tags = readMistakes()[t.key] ?? [];
+    const skip = () => { try { const v = JSON.parse(localStorage.getItem("mizan-adv-logskip") ?? "[]"); localStorage.setItem("mizan-adv-logskip", JSON.stringify([...(Array.isArray(v) ? v : []), t.key].slice(-50))); } catch { /* blocked */ } setLogKey(null); setLogTick((n) => n + 1); };
+    return (
+      <section className="rounded-2xl border border-[#d4a017]/45 bg-[#d4a017]/5 p-4">
+        <h2 className="text-sm font-semibold text-text">{T(TXT.logTitle)}</h2>
+        <p className="mt-0.5 text-xs text-muted">{T(TXT.logHint)}</p>
+        <p className="mt-2 flex flex-wrap items-center gap-x-2 text-sm"><bdi dir="ltr" className="font-semibold">{t.symbol}</bdi><span className="text-muted">{t.side}</span><span className="text-muted"><bdi dir="ltr">{(t.exitTime ?? "").replace("T", " ").slice(0, 16)}</bdi></span>
+          <bdi dir="ltr" className="ms-auto font-bold tnum" style={{ color: (t.pnl as number) >= 0 ? "var(--profit)" : "var(--loss)" }}>{money(t.pnl as number, true)}</bdi></p>
+        <p className="mt-3 text-xs text-muted">{T(TXT.logBefore)}</p>
+        <div className="mt-1 flex gap-1.5">
+          {MOODS.map((x) => (
+            <button key={x.id} type="button" aria-pressed={m.before === x.id} title={moodName(x.id, lang)} aria-label={moodName(x.id, lang)} onClick={() => { setLogKey(t.key); saveMood(t.key, "before", m.before === x.id ? null : x.id); setLogTick((n) => n + 1); }}
+              className={`grid h-10 w-10 place-items-center rounded-xl border text-lg ${m.before === x.id ? "border-[#d4a017] bg-[#d4a017]/15" : "border-border hover:border-[#d4a017]/60"}`}>{x.emoji}</button>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-muted">{T(TXT.logMistakes)}</p>
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          {MISTAKES.map((x) => { const on = tags.includes(x.id); return (
+            <button key={x.id} type="button" aria-pressed={on} onClick={() => { setLogKey(t.key); toggleMistake(t.key, x.id); setLogTick((n) => n + 1); }}
+              className={`min-h-[32px] rounded-full border px-2.5 text-xs font-semibold ${on ? "border-[var(--loss)] bg-[var(--loss)]/10 text-[var(--loss)]" : "border-border text-muted hover:text-text"}`}>{x.label[lang]}</button>); })}
+        </div>
+        <div className="mt-3 flex justify-end gap-2">
+          <button type="button" onClick={skip} className="min-h-[36px] rounded-lg px-3 text-xs font-semibold text-muted hover:text-text">{T(m.before || tags.length ? TXT.logDone : TXT.logSkip)}</button>
+        </div>
+      </section>
+    );
+  })() : null;
   // what the chat sends: the journal summary, with what the trader logged (moods, mistakes, notes, strategies) and how
   // things stand right now (for the coach's first line)
   const chatContext = () => {
@@ -601,6 +653,15 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             );
             return (
               <div className="flex flex-col gap-4">
+                <div className="flex gap-1 rounded-2xl border border-border bg-surface p-1" role="tablist">
+                  {(["advice", "me"] as const).map((x) => (
+                    <button key={x} type="button" role="tab" aria-selected={side === x} onClick={() => setSide(x)}
+                      className={`flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold ${side === x ? "bg-[#d4a017]/15 text-[#d4a017]" : "text-muted hover:text-text"}`}>
+                      {x === "advice" ? <><Wrench size={14} />{T(TXT.sideAdvice)}<span className="tnum text-xs opacity-70">{res.advice.filter((a) => a.proof !== "weak").length}</span></> : <><UserRound size={14} />{T(TXT.sideMe)}{logTrade && <span className="h-2 w-2 rounded-full bg-[#d4a017]" aria-hidden="true" />}</>}
+                    </button>
+                  ))}
+                </div>
+                {side === "advice" ? <>
                 {kinds.map((x) => {
                   const all = byKind(x), shown = weak ? all : all.filter((a) => a.proof !== "weak"), full = more.includes(x), rows = full ? shown : shown.slice(0, 3);
                   return (
@@ -620,6 +681,14 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                     {weak ? T(TXT.hideWeak) : ltrNumbers(T(TXT.showWeak).replace("{n}", String(hiddenN)))}
                   </button>
                 )}
+                <div className="space-y-2 px-1 text-xs leading-relaxed text-muted">
+                  {res.exitsCovered < MIN_TRADES && (
+                    <p>{T(TXT.exitsHint)} <button type="button" onClick={onOpenPath} className="inline-flex items-center gap-1 font-semibold text-[#d4a017] hover:underline"><Route size={12} />{T(TXT.openPath)}</button></p>
+                  )}
+                  <p className="flex gap-1.5"><Info size={12} className="mt-0.5 shrink-0" />{T(TXT.caveat)}</p>
+                </div>
+                </> : <>
+                {logEl}
                 <section className="rounded-2xl border border-border bg-surface p-4">
                   <div className="flex items-center gap-2">
                     <UserRound size={15} className="text-[#d4a017]" /><h2 className="flex-1 text-sm font-semibold text-text">{T(TXT.pf)}</h2>
@@ -662,12 +731,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 </section>
                 {weekEl}
                 {myRules.length > 0 && <section className="overflow-hidden rounded-2xl border border-border bg-surface">{head(T(TXT.rules), myRules.length)}{rulesEl}</section>}
-                <div className="space-y-2 px-1 text-xs leading-relaxed text-muted">
-                  {res.exitsCovered < MIN_TRADES && (
-                    <p>{T(TXT.exitsHint)} <button type="button" onClick={onOpenPath} className="inline-flex items-center gap-1 font-semibold text-[#d4a017] hover:underline"><Route size={12} />{T(TXT.openPath)}</button></p>
-                  )}
-                  <p className="flex gap-1.5"><Info size={12} className="mt-0.5 shrink-0" />{T(TXT.caveat)}</p>
-                </div>
+                </>}
               </div>
             );
           })()}
