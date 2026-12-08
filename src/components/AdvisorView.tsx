@@ -114,6 +114,8 @@ const TXT = {
   qkDayQ: X("Review my last trading day, {d}: {n} trades, {v}. What did I do well and badly, trade by trade?", "راجع آخر يوم تداول لي، {d}: {n} صفقات، {v}. ما الذي فعلته جيداً وما الذي أسأت فيه، صفقة صفقة؟", "Analyse mon dernier jour de trading, {d} : {n} trades, {v}. Qu'ai-je bien et mal fait, trade par trade ?"),
   qkTrade: X("My last trade", "آخر صفقة", "Mon dernier trade"),
   qkTradeQ: X("Review my last trade: {d}, {s} {side}, {v}. Was it a good trade whatever the result, and what should I repeat or change?", "راجع آخر صفقة لي: {d}، {s} {side}، {v}. هل كانت صفقة جيدة بغض النظر عن النتيجة، وماذا أكرّر أو أغيّر؟", "Analyse mon dernier trade : {d}, {s} {side}, {v}. Était-ce un bon trade quel que soit le résultat, et que dois-je répéter ou changer ?"),
+  tourTitle: X("A quick tour", "جولة سريعة", "Petite visite"),
+  tourNext: X("Next", "التالي", "Suivant"), tourDone: X("Got it", "فهمت", "Compris"), tourSkip: X("Skip", "تخطَّ", "Passer"),
   sideAdvice: X("Advice", "النصائح", "Conseils"),
   sideMe: X("Me", "أنا", "Moi"),
   logTitle: X("Log your last trade", "سجّل آخر صفقة لك", "Notez votre dernier trade"),
@@ -197,6 +199,12 @@ function keptSince(inputs: SimInput[], r: Adopted) {
   return { n: s.rows.length, kept: s.rows.length - broke, cost: s.sim.net - s.actual.net };
 }
 
+const TOUR: { title: L; text: L }[] = [
+  { title: X("Your plan", "خطّتك", "Votre plan"), text: X("The rules that would have changed your results most, the money they add, and how sure that is. Try them in What if.", "القواعد التي كانت ستغيّر نتائجك أكثر، وكم تضيف من المال، ومدى الثقة في ذلك. جرّبها في «ماذا لو».", "Les règles qui auraient le plus changé vos résultats, ce qu'elles ajoutent, et à quel point c'est sûr. Essayez-les dans « Et si ? ».") },
+  { title: X("Your advisor", "مستشارك", "Votre conseiller"), text: X("Ask anything about your trading, or pick one of the four candles: each looks at you from its own side. It answers with your own numbers.", "اسأل أي شيء عن تداولك، أو اختر إحدى الشموع الأربع: كل واحدة تنظر إليك من زاويتها. يجيب بأرقامك أنت.", "Demandez ce que vous voulez sur votre trading, ou choisissez une des quatre bougies : chacune vous regarde sous son angle. Il répond avec vos chiffres.") },
+  { title: X("Advice and you", "النصائح وأنت", "Conseils et vous"), text: X("What to fix, what to watch and what works; in Me, log how your last trade went and set your profile and goals.", "ما يجب إصلاحه وما يجب مراقبته وما ينجح؛ وفي «أنا» سجّل كيف كانت آخر صفقة وحدّد ملفك وأهدافك.", "Ce qu'il faut corriger, surveiller et ce qui marche ; dans « Moi », notez votre dernier trade et réglez profil et objectifs.") },
+];
+
 /** Trading days in a row, newest first, on which every rule adopted by then was kept (0 without adopted rules). */
 function keptStreak(inputs: SimInput[], adopted: Adopted[]) {
   if (!adopted.length) return 0;
@@ -264,6 +272,10 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
   const [editPf, setEditPf] = useState(false);
   const setPf = (p: TraderProfile) => { const c = cleanProfile(p); setProfile(c); try { localStorage.setItem(PROFILE, JSON.stringify(c)); } catch { /* storage full or blocked */ } };
   const [more, setMore] = useState<string[]>([]);
+  // a three-step tour on the first visit: the plan, the chat, the advice (never again once done or skipped)
+  const [tour, setTour] = useState<number | null>(() => { try { return localStorage.getItem("mizan-adv-tour") ? null : 0; } catch { return null; } });
+  const endTour = () => { setTour(null); try { localStorage.setItem("mizan-adv-tour", "1"); } catch { /* blocked */ } };
+  const ring = (i: number) => (tour === i ? "ring-2 ring-[#d4a017] ring-offset-4 ring-offset-[var(--bg)] transition-shadow" : "");
   const [side, setSide] = useState<"advice" | "me">("advice"); // the right column: the advice, or the trader (profile, log, this week, rules)
   const [logTick, setLogTick] = useState(0); // redraws the log card after a mood or a mistake is saved
   const [logKey, setLogKey] = useState<string | null>(null); // the trade being logged (stays until Done or Skip) // the advice lists shown in full (else the first three)
@@ -632,15 +644,27 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
         </div>
       ) : (
         <>
+          {tour != null && (
+            <div role="dialog" aria-label={T(TXT.tourTitle)} className="adv-pop mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#d4a017] bg-[#d4a017]/10 px-4 py-3">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#d4a017] text-sm font-extrabold text-black">{tour + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-text">{T(TOUR[tour].title)}</p>
+                <p className="text-sm text-muted">{T(TOUR[tour].text)}</p>
+              </div>
+              <span dir="ltr" className="inline-block text-xs text-muted tnum">{`${tour + 1} / ${TOUR.length}`}</span>
+              <button type="button" onClick={endTour} className="min-h-[40px] rounded-xl px-3 text-sm font-semibold text-muted hover:text-text">{T(TXT.tourSkip)}</button>
+              <button type="button" onClick={() => (tour + 1 < TOUR.length ? setTour(tour + 1) : endTour())} className="min-h-[40px] rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-black hover:brightness-110">{T(tour + 1 < TOUR.length ? TXT.tourNext : TXT.tourDone)}</button>
+            </div>
+          )}
           <div className="flex flex-wrap items-start gap-5">
-            <div className="w-full lg:w-[340px] lg:shrink-0">
+            <div className={`w-full rounded-3xl lg:w-[340px] lg:shrink-0 ${ring(0)}`}>
               <PlanCard lang={lang} currency={currency} trades={res.trades} test={res.test} share={res.plan ? pctOf(res.plan.impact) : null} shareTip={res.plan && pctOf(res.plan.impact) ? T(TXT.ofBal).replace("{p}", pctOf(res.plan.impact) as string) : undefined} impact={res.plan?.impact ?? null} actual={actual} curve={curve}
                 steps={planned.map((a) => ({ key: a.id, title: text(a, 0), icon: ICON[a.topic], impact: a.impact }))} onTry={() => tryRules(res.plan?.rules ?? null)} />
             </div>
-            <div className="flex min-w-0 flex-[999_1_480px]">
+            <div className={`flex min-w-0 flex-[999_1_480px] rounded-3xl ${ring(1)}`}>
               <AdvisorChat inline lang={lang} mood={face} open onOpen={() => {}} onClose={() => {}} request={request} context={chatContext} persona={persona} onPersona={setPersona} card={candleCard} fab={false} starters={starters} quick={quick} onTryRule={(r) => tryRules(r)} adoptFor={adoptFor} money={(v) => money(v, true)} />
             </div>
-            <div className="w-full xl:w-[380px] xl:shrink-0">
+            <div className={`w-full rounded-2xl xl:w-[380px] xl:shrink-0 ${ring(2)}`}>
           {/* the advice in one column: each kind with its first three, then this week, then the notes */}
           {(() => {
             const kinds = (["fix", "watch", "strength"] as const).filter((x) => byKind(x).length);
