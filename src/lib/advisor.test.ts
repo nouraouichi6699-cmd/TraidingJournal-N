@@ -3,7 +3,7 @@
 import type { Trade } from "../types";
 import type { Path } from "./path";
 import { progressOf, advise, journalContext, nice, behaviourOf, weeksOf } from "./advisor";
-import { splitExtras, cleanRule, nextStepOf, cleanProfile, keepTaste, readTaste } from "./advisorExtras";
+import { splitExtras, cleanRule, nextStepOf, cleanProfile, keepTaste, readTaste, cachedAnswer, keepAnswer, countToday, fingerprint } from "./advisorExtras";
 import { psychOf, tradeInfo, type PsychData } from "./advisorPsych";
 import { glossParts } from "./glossary";
 import type { SimInput } from "./whatif";
@@ -268,6 +268,15 @@ console.log("-- Risk per trade against the balance");
   is("taste: disliked kept", t.disliked.length === 1);
   keepTaste("## Short\nDo **this** now.", null); t = readTaste();
   is("taste: taken back", t.liked.length === 0);
+  // a fresh question answered today comes back from the device; a day later it does not
+  const k = fingerprint("en|null|why do i lose?|{}");
+  keepAnswer(k, "Because…", ["Next?"], 1000);
+  is("cache: same question within a day", cachedAnswer(k, 1000 + 3600e3)?.answer === "Because…");
+  is("cache: gone after a day", cachedAnswer(k, 1000 + 864e5 + 1) === null);
+  is("cache: another question misses", cachedAnswer(fingerprint("other"), 2000) === null);
+  is("fingerprint: stable and different", fingerprint("a") === fingerprint("a") && fingerprint("a") !== fingerprint("b"));
+  countToday(true, "2026-12-08"); countToday(true, "2026-12-08");
+  is("daily count: counts the day", countToday(false, "2026-12-08") === 2 && countToday(false, "2026-12-09") === 0);
 }
 {
   // week by week: Monday to Sunday by entry day, oldest first, weeks before the window left out

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { AlertTriangle, ArrowRight, BookOpen, Youtube, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
-import { keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
+import { cachedAnswer, countToday, DAILY_LIMIT, fingerprint, keepAnswer, keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
 import { glossParts, type Term } from "../lib/glossary";
 import { askAdvisor, COACHES, coachLink, LIBRARY, splitExtras, type CoachId, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
 import type { Rules } from "../lib/whatif";
@@ -38,6 +38,8 @@ const TXT = {
   full: X("Chat full screen", "المحادثة بملء الشاشة", "Chat en plein écran"),
   fullOff: X("Exit full screen", "الخروج من ملء الشاشة", "Quitter le plein écran"),
   notUnderstood: X("Sorry, I did not understand. I can only help with your trading: ask me a question about it.", "عذراً، لم أفهم. أستطيع مساعدتك في تداولك فقط: اسألني سؤالاً عنه.", "Désolé, je n'ai pas compris. Je ne peux vous aider que sur votre trading : posez-moi une question à ce sujet."),
+  limit: X("You have asked {n} questions today, the daily limit of the free AI. Come back tomorrow.", "طرحت {n} سؤالاً اليوم، وهو الحد اليومي للذكاء الاصطناعي المجاني. عد غداً.", "Vous avez posé {n} questions aujourd'hui, la limite du jour de l'IA gratuite. Revenez demain."),
+  retrying: X("The free AI is busy. Trying again in 20 seconds…", "الذكاء الاصطناعي المجاني مشغول. سأحاول مجدداً بعد 20 ثانية…", "L'IA gratuite est occupée. Nouvel essai dans 20 secondes…"),
   mic: X("Speak your question", "قل سؤالك بصوتك", "Dites votre question"),
   micStop: X("Stop listening", "أوقف الاستماع", "Arrêter l'écoute"),
   listen: X("Read aloud", "اقرأ بصوت عالٍ", "Lire à voix haute"),
@@ -404,6 +406,8 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<AskError | null>(null);
   const [errDetail, setErrDetail] = useState<string | undefined>();
+  const [retrying, setRetrying] = useState(false);
+  const [limitHit, setLimitHit] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const sec = useRef<HTMLElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
@@ -437,9 +441,17 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
       return;
     }
     const history = rate == null ? turns : turns.map((x, j): ChatTurn => (j === rate ? { ...x, rating: -1 } : x));
-    setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setBusy(true); setTyping(null);
+    setTurns([...history, { role: "user", content: question }]); setDraft(""); setErr(null); setLimitHit(false); setBusy(true); setTyping(null);
     const ctx = context();
-    const r = await askAdvisor(question, lang, ctx, history, persona, readSaid(), readTaste());
+    // a fresh question already answered today on the same journal: the kept answer, no AI call
+    const key = history.length ? null : fingerprint(JSON.stringify([lang, persona, question.toLowerCase(), ctx]));
+    const hit = key ? cachedAnswer(key) : null;
+    if (!hit && countToday() >= DAILY_LIMIT) { setBusy(false); setTurns((t) => t.slice(0, -1)); setDraft(question); setLimitHit(true); return; }
+    let r = hit ?? await askAdvisor(question, lang, ctx, history, persona, readSaid(), readTaste());
+    if (!hit) countToday(true);
+    // the free quota is busy for the minute: one more try after 20 seconds
+    if ("error" in r && r.error === "busy") { setRetrying(true); await new Promise((ok) => setTimeout(ok, 20000)); setRetrying(false); r = await askAdvisor(question, lang, ctx, history, persona, readSaid(), readTaste()); }
+    if (key && !hit && "answer" in r) keepAnswer(key, r.answer, r.followups);
     setBusy(false);
     if ("answer" in r) {
       const ex = splitExtras(r.answer), chart = chartOf(ctx, ex.chart);
@@ -453,7 +465,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   };
   const asked = useRef(0);
   useEffect(() => { if (request && request.n !== asked.current) { asked.current = request.n; if (inline) sec.current?.scrollIntoView({ block: "nearest", behavior: still() ? "auto" : "smooth" }); void ask(request.q); } }); // eslint-disable-line react-hooks/exhaustive-deps
-  const errText = err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : err === "tooBig" ? TXT.tooBig : TXT.failed) + (errDetail ? ` (${errDetail})` : "");
+  const errText = limitHit ? T(TXT.limit).replace("{n}", String(DAILY_LIMIT)) : err && T(err === "notDeployed" ? TXT.notDeployed : err === "noKey" ? TXT.noKey : err === "signIn" ? TXT.signIn : err === "busy" ? TXT.busy : err === "tooBig" ? TXT.tooBig : TXT.failed) + (errDetail ? ` (${errDetail})` : "");
   const last = turns[turns.length - 1];
   const follow = !busy && typing === null && last?.role === "assistant" ? last.followups ?? [] : [];
   // the advisor as a whole is Mizan's logo (the scales); each candle is itself
@@ -604,7 +616,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
               {avatar(persona)}
               <div className="adv-answer flex items-center gap-3 rounded-2xl rounded-ss-md px-4 py-3" role="status">
                 <span className="flex gap-1" aria-hidden="true">{[0, 1, 2].map((j) => <span key={j} className="adv-dot h-1.5 w-1.5 rounded-full" style={{ background: "var(--tone)", animationDelay: `${j * 160}ms` }} />)}</span>
-                <span className="adv-shimmer text-sm font-medium">{T(TXT.thinking)}</span>
+                <span className="adv-shimmer text-sm font-medium">{T(retrying ? TXT.retrying : TXT.thinking)}</span>
               </div>
             </div>
           )}

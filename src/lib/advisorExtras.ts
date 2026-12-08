@@ -157,3 +157,27 @@ export function keepTaste(answer: string, rating: 1 | -1 | null) {
   if (rating === -1) next.disliked = [...next.disliked, { gist, words }].slice(-6);
   try { localStorage.setItem(TASTE, JSON.stringify(next)); } catch { /* storage full or blocked */ }
 }
+
+/** Answers kept on the device for a day: the same fresh question (no conversation before it) on the same journal gets the
+ *  same answer without calling the AI again, which saves the free quota. `key` is built by the chat. */
+const CACHE = "mizan-adv-cache", DAY_MS = 864e5;
+type Cached = { k: string; at: number; answer: string; followups: string[] };
+const readCache = (): Cached[] => { try { const v = JSON.parse(localStorage.getItem(CACHE) ?? "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.k === "string" && typeof x.answer === "string") : []; } catch { return []; } };
+export function cachedAnswer(key: string, now = Date.now()): { answer: string; followups: string[] } | null {
+  const hit = readCache().find((x) => x.k === key && now - x.at < DAY_MS);
+  return hit ? { answer: hit.answer, followups: Array.isArray(hit.followups) ? hit.followups : [] } : null;
+}
+export function keepAnswer(key: string, answer: string, followups: string[], now = Date.now()) {
+  try { localStorage.setItem(CACHE, JSON.stringify([...readCache().filter((x) => x.k !== key && now - x.at < DAY_MS), { k: key, at: now, answer, followups }].slice(-30))); } catch { /* storage full or blocked */ }
+}
+/** A short, stable fingerprint of a text (for cache keys; not for security). */
+export function fingerprint(s: string) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); }
+
+/** Questions sent today (device-wide), so a runaway day cannot use up the shared free quota. */
+export const DAILY_LIMIT = 40;
+export function countToday(add = false, today = new Date().toISOString().slice(0, 10)): number {
+  let n = 0;
+  try { const v = JSON.parse(localStorage.getItem("mizan-adv-count") ?? "null"); if (v?.day === today && typeof v.n === "number") n = v.n; } catch { /* blocked */ }
+  if (add) { n++; try { localStorage.setItem("mizan-adv-count", JSON.stringify({ day: today, n })); } catch { /* blocked */ } }
+  return n;
+}
