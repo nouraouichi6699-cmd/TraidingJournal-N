@@ -1,0 +1,389 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { BadgeCheck, Check, Crown, EyeOff, Info, Lock, Share2, ShieldCheck, Sparkles, Trophy, UserRound } from "lucide-react";
+import { breaks, DIVISIONS, demoField, entryOf, legends, monthKey, rank, RULES, type Break, type Division, type Entry, type Hero, type Ranked, type Tier } from "../lib/leaderboard";
+import { analyzeMonth } from "../services/gloriaCharacterService";
+import type { Account, Lang, Trade } from "../types";
+
+type L = [string, string, string]; // en, ar, fr
+const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
+const TXT = {
+  title: X("Leaderboard", "الترتيب", "Classement"),
+  sub: X("{n} traders in this month's competition", "{n} متداول في مسابقة هذا الشهر", "{n} traders dans la compétition du mois"),
+  daysLeft: X("{n} days left", "باقي {n} يوم", "{n} jours restants"),
+  preview: X("Preview with sample traders: the live competition opens soon", "معاينة بمتداولين تجريبيين: المسابقة الحقيقية تفتح قريباً", "Aperçu avec des traders fictifs : la vraie compétition ouvre bientôt"),
+  thisMonth: X("This month", "هذا الشهر", "Ce mois"),
+  lastMonth: X("Last month", "الشهر الماضي", "Mois dernier"),
+  legends: X("Legends", "الأساطير", "Légendes"),
+  micro: X("Micro", "ميكرو", "Micro"), small: X("Small", "صغير", "Petit"), medium: X("Medium", "متوسط", "Moyen"),
+  large: X("Large", "كبير", "Grand"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
+  microR: X("under $500", "أقل من 500$", "moins de 500 $"), smallR: X("$500 – 5k", "500$ – 5k", "500 $ – 5k"),
+  mediumR: X("$5k – 50k", "5k – 50k$", "5k – 50k $"), largeR: X("over $50k", "أكثر من 50k$", "plus de 50k $"),
+  propR: X("funded accounts", "حسابات ممولة", "comptes financés"), demoR: X("practice", "تدريب", "entraînement"),
+  you: X("You", "أنت", "Vous"),
+  join: X("Join the competition", "شارك في المسابقة", "Participer"),
+  joined: X("You're in", "أنت مشارك", "Vous participez"),
+  notJoined: X("You're not in the competition. Join to see your rank.", "أنت موش مشارك. شارك باش تشوف ترتيبك.", "Vous ne participez pas. Rejoignez pour voir votre rang."),
+  noAcc: X("Connect an MT5 account to take part.", "اربط حساب MT5 باش تشارك.", "Connectez un compte MT5 pour participer."),
+  rankIs: X("#{n} in {d}", "#{n} في {d}", "#{n} en {d}"),
+  notRanked: X("Not ranked yet", "مازلت ما دخلتش للترتيب", "Pas encore classé"),
+  showMoney: X("Show my $ profit", "ورّي ربحي بالدولار", "Afficher mon gain en $"),
+  isProp: X("Prop / funded account", "حساب Prop / ممول", "Compte prop / financé"),
+  share: X("Share", "شارك", "Partager"),
+  copied: X("Copied", "تنسخ", "Copié"),
+  need: {
+    trades: X("{n} more trades", "ناقصك {n} صفقات", "encore {n} trades"),
+    days: X("{n} more trading days", "ناقصك {n} أيام تداول", "encore {n} jours de trading"),
+    verified: X("an MT5-synced account (not typed by hand)", "حساب متزامن بـ MT5 (موش مكتوب باليد)", "un compte synchronisé MT5 (pas saisi à la main)"),
+    dd: X("Out: drawdown {v}% (max {m}%)", "خارج: drawdown {v}% (الأقصى {m}%)", "Exclu : drawdown {v} % (max {m} %)"),
+    share: X("Out: one trade made {v}% of the profit (max {m}%)", "خارج: صفقة وحدة جابت {v}% من الربح (الأقصى {m}%)", "Exclu : un trade a fait {v} % du gain (max {m} %)"),
+    risk: X("Out: {v}% risked on one trade (max {m}%)", "خارج: خاطرت بـ {v}% في صفقة (الأقصى {m}%)", "Exclu : {v} % risqués sur un trade (max {m} %)"),
+  },
+  stillNeed: X("To get ranked you still need:", "باش تدخل للترتيب ناقصك:", "Pour être classé il vous faut encore :"),
+  rank: X("#", "#", "#"), trader: X("Trader", "المتداول", "Trader"), ret: X("Return", "العائد", "Rendement"),
+  dd: X("Max DD", "أقصى DD", "DD max"), win: X("Win rate", "نسبة الربح", "Réussite"), trades: X("Trades", "الصفقات", "Trades"),
+  curve: X("Curve", "المنحنى", "Courbe"), profit: X("Profit", "الربح", "Gain"), badge: X("Badge", "الشارة", "Badge"),
+  hidden: X("Hidden", "مخفي", "Masqué"),
+  master: X("Master", "Master", "Master"), top3: X("Top 3", "Top 3", "Top 3"), top10: X("Top 10", "Top 10", "Top 10"), top50: X("Top 50", "Top 50", "Top 50"),
+  rulesT: X("How the ranking works", "كيفاش يتحسب الترتيب", "Comment marche le classement"),
+  rulesSub: X("Ranked by return % on your balance, leverage plays no part. Trade as you like: these guards only keep gambling and cheating out.", "الترتيب بالعائد % على رصيدك، و الـ leverage ما يدخلش. تداول كيف تحب: الشروط هذي تمنع المقامرة و الغش برك.", "Classé au rendement % sur votre solde, sans effet de levier. Tradez comme vous voulez : ces règles écartent seulement le jeu et la triche."),
+  r1: X("Max drawdown {m}% in the month", "أقصى drawdown {m}% في الشهر", "Drawdown max {m} % sur le mois"),
+  r2: X("No single trade above {m}% of the month's profit", "حتى صفقة ما تفوت {m}% من ربح الشهر", "Aucun trade au-dessus de {m} % du gain du mois"),
+  r3: X("No more than {m}% of the account risked on one trade", "ما تخاطرش بأكثر من {m}% من الحساب في صفقة", "Pas plus de {m} % du compte risqué sur un trade"),
+  r4: X("At least {t} trades on {d} different days", "على الأقل {t} صفقات في {d} أيام مختلفة", "Au moins {t} trades sur {d} jours différents"),
+  r5: X("MT5-synced accounts only, one per division", "حسابات MT5 متزامنة برك، واحد في كل قسم", "Comptes MT5 synchronisés seulement, un par division"),
+  r6: X("A tie goes to the smaller drawdown", "كي يتعادلو، يغلب اللي الـ drawdown متاعو أقل", "En cas d'égalité, le plus petit drawdown gagne"),
+  privacy: X("Pseudonyms only. Dollar amounts stay hidden unless the trader chooses to show them.", "أسماء مستعارة برك. المبالغ بالدولار مخفية كان ما اختارش المتداول يورّيها.", "Pseudonymes seulement. Les montants restent masqués sauf si le trader choisit de les montrer."),
+  legendsSub: X("Last months' Masters", "Masters الأشهر الماضية", "Les Masters des derniers mois"),
+  final: X("Final ranking", "الترتيب النهائي", "Classement final"),
+  noOne: X("Nobody qualified", "حتى حد ما تأهّل", "Personne de qualifié"),
+  verified: X("MT5 verified", "موثّق MT5", "Vérifié MT5"),
+};
+
+const MEDAL: Record<1 | 2 | 3, string> = { 1: "#e6b84a", 2: "#c3cad4", 3: "#cd8a4b" };
+const tierColor = (t: Tier) => (t === "master" ? MEDAL[1] : t === "top3" ? MEDAL[2] : t === "top10" ? "var(--primary)" : "var(--muted)");
+
+const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+const pct = (n: number, sign = true) => `${sign && n > 0 ? "+" : ""}${n.toFixed(2)}%`;
+const store = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v == null ? d : v === "1"; } catch { return d; } };
+const keep = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* private mode */ } };
+
+function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
+  return (
+    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"
+      style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }}>
+      <img src={`/sprites/${hero}/idle-south.png`} alt="" width={size} height={size} draggable={false}
+        className="h-[118%] w-[118%] max-w-none object-contain" style={{ imageRendering: "pixelated" }} />
+    </span>
+  );
+}
+
+/** The rank number between two laurel branches, in the medal's colour. */
+function Laurel({ n }: { n: 1 | 2 | 3 }) {
+  const c = MEDAL[n];
+  const leaves = (flip: boolean) => (
+    <g transform={flip ? "translate(36 0) scale(-1 1)" : undefined} fill={c}>
+      <path d="M9 4 C3 10 3 20 10 27" stroke={c} strokeWidth="1.4" fill="none" strokeLinecap="round" />
+      {[[7, 8, -50], [5, 13, -25], [5, 18, 0], [7, 23, 25]].map(([x, y, r], i) => (
+        <ellipse key={i} cx={x} cy={y} rx="1.4" ry="2.8" transform={`rotate(${r} ${x} ${y})`} />
+      ))}
+    </g>
+  );
+  return (
+    <svg width="36" height="30" viewBox="0 0 36 30" role="img" aria-label={`#${n}`}>
+      {leaves(false)}{leaves(true)}
+      <text x="18" y="20" textAnchor="middle" fontSize="13" fontWeight="700" fill={c}>{n}</text>
+    </svg>
+  );
+}
+
+function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number }) {
+  if (pts.length < 2) return <span className="text-muted">—</span>;
+  const all = [0, ...pts], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const xy = all.map((v, i) => [(i / (all.length - 1)) * w, h - 2 - ((v - lo) / span) * (h - 4)]);
+  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const col = pts[pts.length - 1] >= 0 ? "var(--profit)" : "var(--loss)";
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="overflow-visible">
+      <polygon points={`0,${h} ${line} ${w},${h}`} fill={col} opacity="0.12" />
+      <polyline points={line} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function Assets({ list }: { list: string[] }) {
+  return (
+    <span className="flex -space-x-1.5 rtl:space-x-reverse">
+      {list.slice(0, 3).map((a) => (
+        <span key={a} title={a} dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">{a.slice(0, 3)}</span>
+      ))}
+    </span>
+  );
+}
+
+interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string }
+
+export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
+  const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
+  const [period, setPeriod] = useState<"now" | "last" | "legends">("now");
+  const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
+  const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
+  const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
+  const [copied, setCopied] = useState(false);
+
+  const now = new Date();
+  const month = period === "last" ? monthKey(now, 1) : monthKey(now);
+  const mt5 = accounts.filter((a) => a.platform === "mt5");
+  const [accId, setAccId] = useState<string>(() => (mt5[0] ?? accounts[0])?.id ?? "");
+  const acc = accounts.find((a) => a.id === accId) ?? mt5[0] ?? accounts[0];
+
+  const hero = useMemo<Hero>(() => (analyzeMonth(trades, month, accounts)?.primary as Hero | undefined) ?? "savage", [trades, month, accounts]);
+  const mine = useMemo<Entry | null>(() => (acc ? entryOf(acc, trades, month, { name: name || T(TXT.you), hero, showMoney, prop: isProp }) : null),
+    [acc, trades, month, name, hero, showMoney, isProp]);
+
+  const [div, setDiv] = useState<Division>(() => mine?.division ?? "small");
+  const field = useMemo(() => {
+    const list = demoField(div, month);
+    return joined && mine && mine.division === div ? [...list, mine] : list;
+  }, [div, month, joined, mine]);
+  const ranked = useMemo(() => rank(field), [field]);
+  const myRank = ranked.find((r) => r.me);
+  const myBreaks: Break[] = mine ? breaks(mine) : [];
+  const top = ranked.slice(0, 3);
+  const rows = ranked.slice(3, 50);
+  if (myRank && myRank.rank > 50) rows.push(myRank);
+
+  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+  const flip = (k: string, set: (v: boolean) => void) => (v: boolean) => { keep(k, v); set(v); };
+
+  const shareText = () => myRank
+    ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: T(TXT[div]) })} · ${pct(myRank.returnPct)} · Mizan`
+    : `${T(TXT.title)} · Mizan`;
+  const doShare = async () => {
+    const text = shareText();
+    try {
+      if (navigator.share) await navigator.share({ text });
+      else { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); }
+    } catch { /* cancelled */ }
+  };
+
+  const needLines = (): string[] => myBreaks.map((b) => {
+    if (!mine) return "";
+    if (b === "trades") return fill(T(TXT.need.trades), { n: RULES.minTrades - mine.trades });
+    if (b === "days") return fill(T(TXT.need.days), { n: RULES.minDays - mine.days });
+    if (b === "verified") return T(TXT.need.verified);
+    if (b === "dd") return fill(T(TXT.need.dd), { v: mine.maxDD.toFixed(1), m: RULES.maxDrawdown });
+    if (b === "share") return fill(T(TXT.need.share), { v: mine.bestShare.toFixed(0), m: RULES.maxTradeShare });
+    return fill(T(TXT.need.risk), { v: (mine.maxRisk ?? 0).toFixed(1), m: RULES.maxRisk });
+  });
+
+  const money = (e: Entry) => e.profit == null
+    ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} />{T(TXT.hidden)}</span>
+    : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>;
+
+  const tierChip = (t: Tier) => t && (
+    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
+      style={{ color: tierColor(t), background: `color-mix(in srgb, ${tierColor(t)} 14%, transparent)` }}>
+      {t === "master" && <Crown size={12} />}{T(TXT[t])}
+    </span>
+  );
+
+  const heroes = ranked.slice(0, 10);
+  const spots = [[7, 28], [20, 70], [28, 20], [72, 20], [80, 70], [93, 30], [13, 55], [87, 55], [5, 80], [95, 80]];
+
+  return (
+    <div className="flex w-full flex-col gap-4">
+      {/* banner */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#e6b84a]/35 px-6 py-10 text-center"
+        style={{ background: "radial-gradient(120% 140% at 50% 0%, color-mix(in srgb, #e6b84a 22%, transparent), transparent 60%), color-mix(in srgb, var(--primary) 8%, var(--surface))" }}>
+        {heroes.map((h, i) => (
+          <span key={h.id} className="absolute hidden -translate-x-1/2 -translate-y-1/2 md:block" style={{ left: `${spots[i][0]}%`, top: `${spots[i][1]}%`, opacity: 1 - i * 0.06 }}>
+            <HeroAvatar hero={h.hero} size={i < 3 ? 60 : 46} ring={i < 3 ? MEDAL[(i + 1) as 1 | 2 | 3] : "color-mix(in srgb, var(--text) 18%, transparent)"} />
+          </span>
+        ))}
+        <div className="relative">
+          <Trophy className="mx-auto mb-2 text-[#e6b84a]" size={34} />
+          <h1 className="text-4xl font-extrabold tracking-tight text-text md:text-5xl">{T(TXT.title)}</h1>
+          <p className="mt-2 text-base text-muted">{fill(T(TXT.sub), { n: field.length })}</p>
+          <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 text-xs">
+            {period === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-3 py-1 font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
+            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface/70 px-3 py-1 text-muted"><Sparkles size={12} />{T(TXT.preview)}</span>
+          </p>
+        </div>
+      </section>
+
+      {/* controls */}
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-2">
+        <div className="flex gap-1" role="tablist">
+          {(["now", "last", "legends"] as const).map((p) => (
+            <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
+              className={`min-h-[38px] rounded-xl px-4 text-sm font-semibold transition-colors ${period === p ? "bg-primary text-on-primary" : "text-muted hover:text-text"}`}>
+              {T(p === "now" ? TXT.thisMonth : p === "last" ? TXT.lastMonth : TXT.legends)}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap gap-1" role="tablist">
+          {DIVISIONS.map((d) => (
+            <button key={d} type="button" role="tab" aria-selected={div === d} onClick={() => setDiv(d)} title={T(TXT[`${d}R` as const])}
+              className={`min-h-[38px] rounded-xl px-3.5 text-sm font-semibold transition-colors ${div === d ? "bg-[#e6b84a] text-black" : "text-muted hover:text-text"}`}>
+              {T(TXT[d])}{mine?.division === d && <span className="ms-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current align-middle" />}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {period === "legends" ? (
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="text-lg font-bold text-text">{T(TXT.legendsSub)} · {T(TXT[div])}</h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+            {legends(div, now).map(({ month: m, master }) => (
+              <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
+                <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
+                {master ? <>
+                  <Crown size={18} className="text-[#e6b84a]" />
+                  <HeroAvatar hero={master.hero} size={64} ring={MEDAL[1]} />
+                  <bdi dir="ltr" className="font-bold text-text">@{master.name}</bdi>
+                  <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{pct(master.returnPct)}</bdi>
+                </> : <span className="text-sm text-muted">{T(TXT.noOne)}</span>}
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : <>
+        {/* you */}
+        <section className="grid gap-4 rounded-2xl border border-border bg-surface p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+          <div className="flex min-w-0 items-center gap-4">
+            {mine ? <HeroAvatar hero={hero} size={56} ring={myRank ? tierColor(myRank.tier) : undefined} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"><UserRound className="text-muted" /></span>}
+            <div className="min-w-0">
+              <p className="text-xs text-muted">{T(TXT.you)} · {T(period === "last" ? TXT.final : TXT.thisMonth)}{mine && <> · {T(TXT[mine.division])}</>}</p>
+              {!mine ? <p className="mt-0.5 text-lg font-bold text-text">{T(TXT.noAcc)}</p>
+                : !joined ? <p className="mt-0.5 text-sm text-text">{T(TXT.notJoined)}</p>
+                : myRank ? <p className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-extrabold text-text">
+                    <bdi dir="ltr">{fill(T(TXT.rankIs), { n: myRank.rank, d: T(TXT[div]) })}</bdi>{tierChip(myRank.tier)}
+                    <bdi dir="ltr" className="text-base tnum" style={{ color: myRank.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(myRank.returnPct)}</bdi>
+                  </p>
+                : <>
+                    <p className="mt-0.5 text-2xl font-extrabold text-text">{T(TXT.notRanked)}</p>
+                    <p className="mt-1 text-xs text-muted">{T(TXT.stillNeed)}</p>
+                    <ul className="mt-1 flex flex-wrap gap-1.5">
+                      {needLines().map((l) => <li key={l} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text">{l}</li>)}
+                    </ul>
+                  </>}
+            </div>
+          </div>
+          {mine && (
+            <div className="flex flex-wrap items-center gap-2">
+              {mt5.length > 1 && (
+                <select value={acc?.id} onChange={(e) => setAccId(e.target.value)} className="min-h-[36px] rounded-lg border border-border bg-surface px-2 text-sm text-text">
+                  {mt5.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
+              <Toggle on={joined} set={flip("mizan-lb-join", setJoined)} label={T(joined ? TXT.joined : TXT.join)} icon={<Check size={14} />} />
+              <Toggle on={showMoney} set={flip("mizan-lb-money", setShowMoney)} label={T(TXT.showMoney)} icon={<EyeOff size={14} />} />
+              <Toggle on={isProp} set={flip("mizan-lb-prop", setIsProp)} label={T(TXT.isProp)} icon={<ShieldCheck size={14} />} />
+              <button type="button" onClick={doShare} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
+                <Share2 size={14} />{T(copied ? TXT.copied : TXT.share)}
+              </button>
+            </div>
+          )}
+        </section>
+
+        {/* podium: 2 · 1 · 3 */}
+        {top.length > 0 && (
+          <section className="grid gap-4 lg:grid-cols-[1fr_1.25fr_1fr] lg:items-end">
+            {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} />)}
+          </section>
+        )}
+
+        {/* table */}
+        <section className="overflow-x-auto rounded-2xl border border-border bg-surface">
+          <table className="w-full min-w-[900px] text-sm">
+            <thead>
+              <tr className="border-b border-border text-start text-xs font-semibold text-muted">
+                {[TXT.rank, TXT.trader, TXT.ret, TXT.dd, TXT.win, TXT.trades, TXT.curve, TXT.profit, TXT.badge].map((h, i) => (
+                  <th key={i} className={`px-4 py-3 font-semibold ${i >= 2 && i <= 4 ? "text-end" : "text-start"}`}>{T(h)}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((e) => (
+                <tr key={e.id} className={`border-b border-border/60 last:border-0 ${e.me ? "bg-[#e6b84a]/10" : "hover:bg-[color-mix(in_srgb,var(--text)_3%,transparent)]"}`}>
+                  <td className="w-16 px-4 py-2.5 font-semibold text-muted tnum"><bdi dir="ltr">{e.rank}.</bdi></td>
+                  <td className="px-4 py-2.5">
+                    <span className="flex items-center gap-3">
+                      <HeroAvatar hero={e.hero} size={36} />
+                      <span className="font-semibold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.me && <span className="ms-1.5 text-xs text-[#e6b84a]">({T(TXT.you)})</span>}</span>
+                      {e.verified && <BadgeCheck size={16} className="text-sky-500" aria-label={T(TXT.verified)} />}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2.5 text-end font-bold tnum"><bdi dir="ltr" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi></td>
+                  <td className="px-4 py-2.5 text-end tnum text-text"><bdi dir="ltr">{e.maxDD.toFixed(1)}%</bdi></td>
+                  <td className="px-4 py-2.5 text-end tnum text-text"><bdi dir="ltr">{e.winRate}%</bdi></td>
+                  <td className="px-4 py-2.5"><span className="flex items-center gap-2"><bdi dir="ltr" className="w-7 text-end font-semibold tnum text-text">{e.trades}</bdi><Assets list={e.assets} /></span></td>
+                  <td className="px-4 py-2.5"><Curve pts={e.curve} /></td>
+                  <td className="px-4 py-2.5">{money(e)}</td>
+                  <td className="px-4 py-2.5">{tierChip(e.tier)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      </>}
+
+      {/* rules */}
+      <section className="grid gap-4 rounded-2xl border border-border bg-surface p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <div>
+          <h2 className="flex items-center gap-2 text-base font-bold text-text"><Info size={16} className="text-[#e6b84a]" />{T(TXT.rulesT)}</h2>
+          <p className="mt-1 text-sm text-muted">{T(TXT.rulesSub)}</p>
+          <p className="mt-2 flex items-start gap-1.5 text-xs text-muted"><Lock size={12} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
+        </div>
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {[fill(T(TXT.r1), { m: RULES.maxDrawdown }), fill(T(TXT.r2), { m: RULES.maxTradeShare }), fill(T(TXT.r3), { m: RULES.maxRisk }),
+            fill(T(TXT.r4), { t: RULES.minTrades, d: RULES.minDays }), T(TXT.r5), T(TXT.r6)].map((r) => (
+            <li key={r} className="flex items-start gap-2 rounded-xl border border-border px-3 py-2 text-sm text-text"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#e6b84a]" />{r}</li>
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
+function Toggle({ on, set, label, icon }: { on: boolean; set: (v: boolean) => void; label: string; icon: ReactNode }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)}
+      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition-colors ${on ? "border-[#e6b84a]/60 bg-[#e6b84a]/12 text-text" : "border-border text-muted hover:text-text"}`}>
+      {icon}{label}
+    </button>
+  );
+}
+
+function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode }) {
+  const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
+  return (
+    <div className={`relative flex flex-col items-center overflow-hidden rounded-3xl border p-5 text-center ${first ? "lg:pb-8 lg:pt-7" : ""}`}
+      style={{ borderColor: `color-mix(in srgb, ${c} 45%, transparent)`, background: `radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, ${c} 20%, transparent), transparent 70%), var(--surface)` }}>
+      {first && <Crown size={30} className="mb-1" style={{ color: c }} />}
+      <Laurel n={n} />
+      <div className="mt-2"><HeroAvatar hero={e.hero} size={first ? 96 : 72} ring={c} /></div>
+      <p className="mt-3 flex items-center gap-1.5 text-lg font-bold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="text-sky-500" />}</p>
+      <bdi dir="ltr" className={`font-extrabold tnum ${first ? "text-3xl" : "text-2xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
+      <div className="mt-3 grid w-full grid-cols-3 gap-2 text-xs">
+        <Stat k="Max DD" v={`${e.maxDD.toFixed(1)}%`} />
+        <Stat k={T(TXT.win)} v={`${e.winRate}%`} />
+        <Stat k={T(TXT.trades)} v={String(e.trades)} />
+      </div>
+      <div className="mt-3 flex w-full items-center justify-between gap-2"><Curve pts={e.curve} w={first ? 200 : 150} h={36} />{money(e)}</div>
+      <span className="mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: c, background: `color-mix(in srgb, ${c} 15%, transparent)` }}>
+        {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
+      </span>
+    </div>
+  );
+}
+
+function Stat({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="rounded-xl bg-[color-mix(in_srgb,var(--text)_5%,transparent)] px-2 py-1.5">
+      <p className="text-muted">{k}</p>
+      <bdi dir="ltr" className="font-bold tnum text-text">{v}</bdi>
+    </div>
+  );
+}

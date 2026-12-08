@@ -41,6 +41,7 @@ const loadProfile = () => import("./components/ProfileView");
 const loadSettingsView = () => import("./components/SettingsView");
 const loadCalculators = () => import("./components/CalculatorsView");
 const loadGloria = () => import("./pages/GloriaPage");
+const loadLeaderboard = () => import("./components/LeaderboardView");
 
 const AccountsList = lazy(loadAccounts);
 const ImportView = lazy(loadImport);
@@ -56,6 +57,7 @@ const ProfileView = lazy(loadProfile);
 const SettingsView = lazy(loadSettingsView);
 const CalculatorsView = lazy(loadCalculators);
 const GloriaPage = lazy(loadGloria);
+const LeaderboardView = lazy(loadLeaderboard);
 const loadAuth = () => import("./components/AuthView"); // signed-out only
 const loadConnect = () => import("./components/ConnectAccountModal"); // only when the modal opens
 const loadDashboard = () => import("./components/DashboardView");
@@ -341,6 +343,7 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
               {view === "dashboard" && <LazyView t={t} lang={lang}><DashboardView tools={<ViewTools lang={lang} t={t} onTheme={handleTheme} />} t={t} lang={lang} accounts={accounts} trades={journal.trades} flows={journal.flows} userId={userId} onOpenDay={(day, hotspot) => { setReportsNav({ tab: "daybyday", day, sub: hotspot ? "hotspot" : undefined }); setView("reports"); }} /></LazyView>}
               {view === "reports" && <LazyView t={t} lang={lang}><ReportsView nav={reportsNav} onNavDone={() => setReportsNav(null)} t={t} lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} onImport={() => setView("import")} flows={journal.flows} onAddFlow={journal.addFlow} onRemoveFlow={journal.removeFlow} /></LazyView>}
               {view === "advisor" && <LazyView t={t} lang={lang}><AdvisorView lang={lang} accounts={accounts} trades={journal.trades} onWhatIf={(acc) => { setReportsNav({ tab: "whatif", acc }); setView("reports"); }} onOpenPath={() => { setReportsNav({ tab: "path" }); setView("reports"); }} /></LazyView>}
+              {view === "leaderboard" && <LazyView t={t} lang={lang}><LeaderboardView lang={lang} accounts={accounts} trades={journal.trades} name={profile.name} /></LazyView>}
               {view === "strategies" && <LazyView t={t} lang={lang}><StrategiesView lang={lang} t={t} trades={journal.trades} accounts={accounts} onOpenJournal={() => setView("journal")} /></LazyView>}
               {view === "challenges" && <LazyView t={t} lang={lang}><ChallengeView lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} onOpenProfile={() => setView("profile")} /></LazyView>}
               {view === "journal" && <LazyView t={t} lang={lang}><JournalView t={t} lang={lang} accounts={accounts} trades={journal.trades} openKey={openTrade} onOpened={tradeOpened} onOpenReport={(tab) => { setReportsNav({ tab }); setView("reports"); }} /></LazyView>}
