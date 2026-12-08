@@ -1,7 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, Check, ChevronDown, ChevronUp, Crown, Minus, Rocket, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, Check, ChevronDown, ChevronUp, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
+import FireBorder from "./FireBorder";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
 
@@ -534,16 +535,16 @@ function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (
 function Row({ e, T, money, chip, low, first, move, climber }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean }) {
   return (<>
     {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
-    <li className={`lb-row grid grid-cols-[2.25rem_2.75rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.75rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
       <bdi dir="ltr" className={`text-center text-sm font-bold tnum ${low ? "" : "text-muted"}`} style={low ? { color: "var(--loss)" } : undefined}>{e.rank}</bdi>
-      <span className="flex justify-center">{move}</span>
+      {climber && <FireBorder />}
+      <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}</span>
       <HeroAvatar hero={e.hero} size={40} />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <bdi dir="ltr" className="truncate">@{e.name}</bdi>
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
           {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
-          {climber && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e6b84a]/15 px-2 py-0.5 text-[11px] font-semibold text-[#e6b84a]"><Rocket size={11} />{T(TXT.climber)}</span>}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
       </div>
