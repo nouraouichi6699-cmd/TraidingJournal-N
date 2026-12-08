@@ -468,7 +468,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
     const won = cur.length ? Math.round((cur.filter((t) => (t.pnl as number) > 0).length / cur.length) * 100) : 0;
     const wk = inputs.filter((x) => dayOf(x.trade) >= from);
     const kept = adopted.map((r) => keptSince(wk, { ...r, at: r.at > from ? r.at : from })).reduce((a, x) => ({ n: a.n + x.n, k: a.k + x.kept }), { n: 0, k: 0 });
-    const stat = (label: string, v: ReactNode) => <div className="min-w-0"><p className="text-[11px] text-muted">{label}</p><p className="truncate text-base font-bold text-text">{v}</p></div>;
+    const stat = (label: string, v: ReactNode) => <div className="min-w-0"><p className="text-xs text-muted">{label}</p><p className="truncate text-base font-bold text-text">{v}</p></div>;
     const signed = (v: number) => <bdi dir="ltr" className="tnum" style={{ color: v > 0 ? "var(--profit)" : v < 0 ? "var(--loss)" : undefined }}>{money(v, true)}</bdi>;
     return (
       <section className="rounded-2xl border border-border bg-surface p-4">
@@ -518,7 +518,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 <span className="tone-tile h-9 w-9 rounded-lg"><Icon size={16} /></span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-text">{text(r, 0)}</p>
-                  <p className="text-[11px] text-muted">{T(TXT.since).replace("{d}", dateOf(r.at))}</p>
+                  <p className="text-xs text-muted">{T(TXT.since).replace("{d}", dateOf(r.at))}</p>
                 </div>
                 <button type="button" onClick={() => setAdopted((xs) => xs.filter((x) => keyOf(x) !== keyOf(r)))} title={T(TXT.drop)} aria-label={T(TXT.drop)} className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-muted transition-colors hover:bg-[var(--surface)] hover:text-text"><Drop size={15} /></button>
               </div>
@@ -531,7 +531,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                   <div className="h-2 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--tone) 15%, var(--border))" }}>
                     <div className="adv-grow h-full rounded-full" style={{ width: `${Math.max(3, pct)}%`, background: "var(--tone)" }} />
                   </div>
-                  <p className="text-[11px]">
+                  <p className="text-xs">
                     {s.kept === s.n ? <span className="tone-emerald tone-text font-semibold">{T(TXT.perfect)}</span>
                       : s.cost > 0.5 ? <span className="text-muted">{tint(ltrNumbers(T(TXT.cost).replace("{v}", money(-s.cost, true))))}</span>
                         : s.cost < -0.5 ? <span className="text-muted">{tint(ltrNumbers(T(TXT.saved).replace("{v}", money(-s.cost, true))))}</span> : null}
@@ -640,7 +640,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                       <div className="col-span-2 flex flex-col gap-1 text-muted">{T(TXT.pfCoaches)}
                         {(["ar", "fr", "en"] as const).map((g) => (
                         <div key={g} className="flex flex-wrap items-center gap-1.5">
-                          <span className="w-full text-[10.5px] font-semibold uppercase tracking-wide text-muted">{g === "ar" ? "العربية" : g === "fr" ? "Français" : "English"}</span>
+                          <span className="w-full text-xs font-semibold uppercase tracking-wide text-muted">{g === "ar" ? "العربية" : g === "fr" ? "Français" : "English"}</span>
                           {COACHES.filter((c) => c.group === g).map((c) => { const on = !!profile.coaches?.includes(c.id); return (
                             <button key={c.id} type="button" aria-pressed={on} onClick={() => setPf({ ...profile, coaches: on ? profile.coaches?.filter((x) => x !== c.id) : [...(profile.coaches ?? []), c.id] })}
                               className={`min-h-[32px] rounded-full border px-2.5 text-xs font-semibold ${on ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-border text-muted hover:text-text"}`}>{c.name}</button>); })}
@@ -662,7 +662,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                 </section>
                 {weekEl}
                 {myRules.length > 0 && <section className="overflow-hidden rounded-2xl border border-border bg-surface">{head(T(TXT.rules), myRules.length)}{rulesEl}</section>}
-                <div className="space-y-2 px-1 text-[11px] leading-relaxed text-muted">
+                <div className="space-y-2 px-1 text-xs leading-relaxed text-muted">
                   {res.exitsCovered < MIN_TRADES && (
                     <p>{T(TXT.exitsHint)} <button type="button" onClick={onOpenPath} className="inline-flex items-center gap-1 font-semibold text-[#d4a017] hover:underline"><Route size={12} />{T(TXT.openPath)}</button></p>
                   )}

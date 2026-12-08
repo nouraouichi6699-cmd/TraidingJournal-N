@@ -20,8 +20,8 @@ const TXT = {
   board: X("Your curve vs. the plan", "منحناك مقابل الخطة", "Votre courbe face au plan"),
   boardSolo: X("Your curve", "منحناك", "Votre courbe"),
   testUp: X("Honest check: rules picked on your first {f} trades added {g} to the next {n}, which they never saw.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة أضافت {g} على الـ{n} صفقة التالية التي لم ترها.", "Test honnête : des règles choisies sur vos {f} premiers trades ont ajouté {g} aux {n} suivants, qu'elles n'avaient jamais vus."),
-  testShortUp: X("On new trades the rules still helped: {g}", "على صفقات جديدة القواعد مازالت تفيد: {g}", "Sur de nouveaux trades, les règles aident encore : {g}"),
-  testShortDown: X("On new trades expect less: {g} in the honest check", "على صفقات جديدة توقّع أقل: {g} في الاختبار الصادق", "Sur de nouveaux trades, attendez moins : {g} au test honnête"),
+  testShortUp: X("That is on your past trades. Tested on newer trades, the same rules still helped ({g}).", "هذا على صفقاتك الماضية. وعند تجربتها على صفقات أحدث، ما زالت القواعد نفسها تفيد ({g}).", "C'est sur vos trades passés. Testées sur des trades plus récents, les mêmes règles aident encore ({g})."),
+  testShortDown: X("That is on your past trades. Tested on newer trades, the same rules did {g}: expect less from here.", "هذا على صفقاتك الماضية. وعند تجربتها على صفقات أحدث، أعطت القواعد نفسها {g}: توقّع أقل من الآن فصاعداً.", "C'est sur vos trades passés. Testées sur des trades plus récents, les mêmes règles ont fait {g} : attendez-vous à moins."),
   testDown: X("Honest check: rules picked on your first {f} trades changed the next {n} by {g}: on new trades, expect less than the figure above.", "اختبار صادق: قواعد اختيرت من أول {f} صفقة غيّرت الـ{n} صفقة التالية بـ{g}: على الصفقات الجديدة توقّع أقل من الرقم أعلاه.", "Test honnête : des règles choisies sur vos {f} premiers trades ont changé les {n} suivants de {g} : sur de nouveaux trades, attendez moins que le chiffre ci-dessus."),
 };
 const dly = (ms: number) => ({ "--d": `${ms}ms`, animationDelay: `${ms}ms` }) as CSSProperties;
@@ -85,10 +85,10 @@ export default function PlanCard({ lang, currency, trades, impact, actual, steps
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="rounded-xl px-3 py-2" style={{ background: "rgba(255, 255, 255, .05)", border: "1px solid rgba(255, 255, 255, .1)" }}>
-                <p className="pc-muted text-[11px]">{T(TXT.actual)}</p><bdi dir="ltr" className="font-heading text-base font-bold tnum" style={{ color: "#c7c9d1" }}>{money(actual, true)}</bdi>
+                <p className="pc-muted text-xs">{T(TXT.actual)}</p><bdi dir="ltr" className="font-heading text-base font-bold tnum" style={{ color: "#c7c9d1" }}>{money(actual, true)}</bdi>
               </div>
               <div className="rounded-xl px-3 py-2" style={{ background: "rgba(245, 184, 61, .1)", border: "1px solid rgba(245, 184, 61, .4)" }}>
-                <p className="pc-muted text-[11px]">{T(TXT.withPlan)}</p><bdi dir="ltr" className="font-heading text-base font-bold tnum" style={{ color: "#ffd36b" }}>{money(withPlan, true)}</bdi>
+                <p className="pc-muted text-xs">{T(TXT.withPlan)}</p><bdi dir="ltr" className="font-heading text-base font-bold tnum" style={{ color: "#ffd36b" }}>{money(withPlan, true)}</bdi>
               </div>
             </div>
           </>
@@ -106,7 +106,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, steps
             <path className="pc-draw" pathLength={1} d={c.a} fill="none" stroke={c.b ? "#8a8f9c" : "#ffd36b"} strokeWidth={2} vectorEffect="non-scaling-stroke" />
             {c.b && <path className="pc-draw" pathLength={1} d={c.b} fill="none" stroke="#ffd36b" strokeWidth={2.4} vectorEffect="non-scaling-stroke" />}
           </svg>
-          <div className="pc-muted mt-1 flex gap-3 text-[11px] font-semibold">
+          <div className="pc-muted mt-1 flex gap-3 text-xs font-semibold">
             <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-3.5 rounded" style={{ background: c.b ? "#8a8f9c" : "#f5b83d" }} />{T(TXT.actual)}</span>
             {c.b && <span className="inline-flex items-center gap-1.5"><i className="inline-block h-[3px] w-3.5 rounded" style={{ background: "#f5b83d" }} />{T(TXT.withPlan)}</span>}
           </div>

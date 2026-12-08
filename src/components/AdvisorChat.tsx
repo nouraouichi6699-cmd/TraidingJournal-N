@@ -197,7 +197,7 @@ function Answer({ text, calm, lang }: { text: string; calm?: boolean; /** set: g
       <List key={k} className="space-y-2">
         {b.items.map((it, i) => (
           <li key={i} dir="auto" className={`${pop} flex items-start gap-2.5`} style={d()}>
-            {b.t === "ol" ? <span className="tone-chip mt-[3px] grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold">{i + 1}</span> : <span aria-hidden="true" className="adv-bullet" />}
+            {b.t === "ol" ? <span className="tone-chip mt-[3px] grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold">{i + 1}</span> : <span aria-hidden="true" className="adv-bullet" />}
             <span className="adv-p min-w-0">{inline(it, `${k}.${i}`, g)}</span>
           </li>
         ))}
@@ -275,7 +275,7 @@ function MiniChart({ rows, title, money }: { rows: ChartRow[]; title: string; mo
             <div className="flex w-full flex-1 flex-col justify-end">{r.net > 0 && <div className="mx-auto w-full max-w-[22px] rounded-t" style={{ height: `${(r.net / max) * 100}%`, background: "var(--profit)" }} />}</div>
             <div className="h-px w-full bg-[var(--border)]" />
             <div className="flex w-full flex-1 flex-col">{r.net < 0 && <div className="mx-auto w-full max-w-[22px] rounded-b" style={{ height: `${(-r.net / max) * 100}%`, background: "var(--loss)" }} />}</div>
-            <span className="mt-1 w-full truncate text-center text-[9.5px] text-muted">{r.k}</span>
+            <span className="mt-1 w-full truncate text-center text-[10.5px] text-muted">{r.k}</span>
           </div>
         ))}
       </div>
@@ -471,7 +471,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             const on = persona === m;
             return (
               <button key={m ?? "all"} type="button" role="radio" aria-checked={on} onClick={() => onPersona?.(m)} title={m ? T(PERSONA[m].name) : T(TXT.me)}
-                className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-[11px] font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
+                className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-xs font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
                 {m ? <Mascot mood={m} bare className="h-11 w-10" /> : <Logo className="h-11 w-11" />}<span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
               </button>
             );
@@ -556,7 +556,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                       <p className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-[#d4a017]"><Youtube size={14} />{T(TXT.coach)}</p>
                       <a dir="ltr" href={coachLink(c, m.coach.topic)} target="_blank" rel="noopener noreferrer" className="inline-block text-sm font-semibold text-text underline decoration-[#d4a017]/50 hover:text-[#d4a017]">{c.name}{m.coach.topic ? <span className="font-normal text-muted"> · {m.coach.topic}</span> : null}</a>
                       <span className="block text-xs text-muted">{c.about[k]}{c.langs ? <> · <span dir="ltr">{c.langs}</span></> : null}</span>
-                      <span className="mt-1 block text-[10.5px] text-muted">{T(TXT.coachNote)}</span>
+                      <span className="mt-1 block text-xs text-muted">{T(TXT.coachNote)}</span>
                     </div>
                   ) : null; })()}
                   {typing !== i && !!m.learn?.length && (
@@ -582,7 +582,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                     );
                   })()}
                 </div>
-                {typing !== i && m.basis && <p className="mt-1.5 text-[10.5px] leading-relaxed text-muted"><bdi>{T(TXT.basis).replace("{n}", String(m.basis.n)).replace("{a}", m.basis.from ?? "—").replace("{b}", m.basis.to ?? "—")}</bdi></p>}
+                {typing !== i && m.basis && <p className="mt-1.5 text-xs leading-relaxed text-muted"><bdi>{T(TXT.basis).replace("{n}", String(m.basis.n)).replace("{a}", m.basis.from ?? "—").replace("{b}", m.basis.to ?? "—")}</bdi></p>}
                 {typing !== i && !m.local && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {i === turns.length - 1 && !busy && <>
@@ -635,7 +635,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
               className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${hearing ? "animate-pulse bg-[var(--loss)] text-white" : "text-muted hover:text-[#d4a017]"}`}>{hearing ? <MicOff size={17} /> : <Mic size={17} />}</button>}
             <button type="submit" disabled={busy || !draft.trim()} aria-label={T(TXT.send)} className="tone-solid adv-send grid h-11 w-11 shrink-0 place-items-center rounded-xl disabled:opacity-40"><SendHorizontal size={17} className="rtl:-scale-x-100" /></button>
           </form>
-          <p className="mt-2.5 flex items-start gap-1.5 text-[10.5px] leading-relaxed text-muted"><Lock size={11} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
+          <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-muted"><Lock size={11} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
         </div>
     </>
   );
