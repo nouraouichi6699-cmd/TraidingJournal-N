@@ -3,7 +3,7 @@ import StyledIcon from "./StyledIcon";
 import GlassIcon from "./GlassIcon";
 import { useIconGlass } from "../useIconGlass";
 import { Globe, Bell, Maximize2, Minimize2, Palette, User, Settings, CalendarDays, Tv, Check } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useHighImpactToday, useHotNews, useNewsCount } from "../useTopBadges";
 import Brand from "./Brand";
 import TradeModeBadge from "./TradeModeBadge";
@@ -34,6 +34,8 @@ interface Props {
   onDashboard: () => void;
   onCharts?: () => void;
   interests: Interests;
+  /** A page that wants the top bar's centre for itself (the leaderboard): shown instead of calendar, sessions, news. */
+  title?: ReactNode;
 }
 
 const GOLD = "#e6b84a", GREY = "#94a3b8";
@@ -65,7 +67,7 @@ function TopLink({ icon: Icon, color, label, count, countTitle, onClick, badgeSt
   );
 }
 
-export default function Header({ lang, t, name, accounts, avatar, onProfile, onNews, onCalendar, onLang, onCharts, interests, onSettings }: Props) {
+export default function Header({ lang, t, name, accounts, avatar, onProfile, onNews, onCalendar, onLang, onCharts, interests, onSettings, title }: Props) {
   const highToday = useHighImpactToday();
   const fresh = useNewsCount();
   const hot = useHotNews();
@@ -89,13 +91,13 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile, onN
       </div>
 
       {/* centre: the economic calendar, the market sessions, the news */}
-      <div className="flex items-center gap-2 justify-self-center">
+      {title ? <div className="flex items-center justify-self-center">{title}</div> : <div className="flex items-center gap-2 justify-self-center">
         <TopLink icon={CalendarDays} color="#22d3ee" label={t("calendar")} count={highToday} onClick={onCalendar} badgeStart
           countTitle={{ en: `${highToday} high-impact events today`, ar: `${highToday} أخبار قوية اليوم`, fr: `${highToday} annonces à fort impact aujourd'hui` }[lang]} />
         <Sessions t={t} />
         <TopLink icon={Tv} color="#e879f9" label={t("news")} count={fresh} onClick={onNews} pulse={hot === "high" ? "var(--impact-high)" : hot === "medium" ? "#f59e0b" : undefined}
           countTitle={{ en: `${fresh} new headlines`, ar: `${fresh} عناوين جديدة`, fr: `${fresh} nouveaux titres` }[lang]} />
-      </div>
+      </div>}
 
       {/* right: language, notifications, settings, then the account */}
       <div className="flex items-center justify-end gap-2">

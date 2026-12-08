@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, Check, Crown, EyeOff, Info, Lock, Share2, ShieldCheck, Sparkles, Trophy, UserRound } from "lucide-react";
-import { breaks, DIVISIONS, demoField, entryOf, legends, monthKey, rank, RULES, type Break, type Division, type Entry, type Hero, type Ranked, type Tier } from "../lib/leaderboard";
+import { BadgeCheck, Check, ChevronDown, Crown, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { breaks, demoField, entryOf, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
 
@@ -16,7 +16,22 @@ const TXT = {
   lastMonth: X("Last month", "الشهر الماضي", "Mois dernier"),
   legends: X("Legends", "الأساطير", "Légendes"),
   micro: X("Micro", "ميكرو", "Micro"), small: X("Small", "صغير", "Petit"), medium: X("Medium", "متوسط", "Moyen"),
-  large: X("Large", "كبير", "Grand"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
+  large: X("Large", "كبير", "Grand"), live: X("Live", "حقيقي", "Réel"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
+  liveR: X("real accounts", "حسابات حقيقية", "comptes réels"),
+  fTime: X("Time", "الوقت", "Période"), fKind: X("Account", "الحساب", "Compte"), fSize: X("Size", "الحجم", "Taille"), fView: X("View", "العرض", "Vue"),
+  vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
+  podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
+  second: X("Second place", "المرتبة الثانية", "Deuxième place"), third: X("Third place", "المرتبة الثالثة", "Troisième place"),
+  worstSub: X("Worst results this month", "أسوأ النتائج في الشهر", "Pires résultats du mois"),
+  stillRanked: X("Still within the rules", "مازال يحترم القواعد", "Toujours dans les règles"),
+  outTag: {
+    dd: X("Drawdown over 20%", "drawdown فوق 20%", "Drawdown > 20 %"), share: X("One-trade month", "شهر بصفقة وحدة", "Mois d'un seul trade"),
+    risk: X("Risk over 10%", "مخاطرة فوق 10%", "Risque > 10 %"), trades: X("Too few trades", "صفقات قليلة", "Trop peu de trades"),
+    days: X("Too few days", "أيّام قليلة", "Trop peu de jours"), verified: X("Not verified", "موش موثّق", "Non vérifié"),
+  } as Record<Break, L>,
+  mySettings: X("My settings", "إعداداتي", "Mes réglages"), account: X("Account", "الحساب", "Compte"),
+  previewShort: X("Sample traders", "متداولين تجريبيين", "Traders fictifs"),
+  otherDiv: X("You compete in {d}. Switch the filters to see your rank.", "أنت تتسابق في {d}. بدّل الفلاتر باش تشوف ترتيبك.", "Vous concourez en {d}. Changez les filtres pour voir votre rang."),
   microR: X("under $500", "أقل من 500$", "moins de 500 $"), smallR: X("$500 – 5k", "500$ – 5k", "500 $ – 5k"),
   mediumR: X("$5k – 50k", "5k – 50k$", "5k – 50k $"), largeR: X("over $50k", "أكثر من 50k$", "plus de 50k $"),
   propR: X("funded accounts", "حسابات ممولة", "comptes financés"), demoR: X("practice", "تدريب", "entraînement"),
@@ -50,7 +65,7 @@ const TXT = {
   why: X("Why", "علاش", "Pourquoi"),
   example: X("Example", "مثال", "Exemple"),
   divT: X("Divisions", "الأقسام", "Divisions"),
-  divSub: X("You race traders with an account of your size. Each division has its own Top 50, Top 10, Top 3 and Master.", "تتسابق مع متداولين حساباتهم قدّ حسابك. كل قسم عندو Top 50 و Top 10 و Top 3 و Master متاعو.", "Vous affrontez des comptes de votre taille. Chaque division a son Top 50, Top 10, Top 3 et Master."),
+  divSub: X("A division is a kind of account and a size: you race traders with the same kind and an account of your size (Prop Medium races Prop Medium). Each division has its own Top 50, Top 10, Top 3 and Master.", "القسم = نوع الحساب + الحجم: تتسابق مع متداولين عندهم نفس النوع و حساب قدّ حسابك (Prop متوسط مع Prop متوسط). كل قسم عندو Top 50 و Top 10 و Top 3 و Master متاعو.", "Une division = un type de compte et une taille : vous affrontez le même type et la même taille (Prop Moyen contre Prop Moyen). Chaque division a son Top 50, Top 10, Top 3 et Master."),
   privT: X("Privacy", "الخصوصية", "Confidentialité"),
   joinRule: X("Taking part is your choice: you can leave the competition at any time from your card.", "المشاركة بإختيارك: تنجّم تخرج من المسابقة وقت ما تحب من الكارت متاعك.", "Participer est votre choix : vous pouvez quitter la compétition à tout moment depuis votre carte."),
   w1: X("A deep drawdown means the account was gambled, even if it came back.", "drawdown كبير معناه الحساب تقامر بيه، حتى كان رجع.", "Un gros drawdown veut dire que le compte a été joué, même s'il est revenu."),
@@ -152,9 +167,12 @@ function Assets({ list }: { list: string[] }) {
 
 interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string }
 
+type View = "ranking" | "podium" | "legends" | "worst" | "rules";
+
 export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
   const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
-  const [period, setPeriod] = useState<"now" | "last" | "legends" | "rules">("now");
+  const [time, setTime] = useState<"now" | "last">("now");
+  const [view, setView] = useState<View>("ranking");
   const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
@@ -162,7 +180,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [entered, setEntered] = useState(false); // the entry page is designed last: for now an empty page and a button
 
   const now = new Date();
-  const month = period === "last" ? monthKey(now, 1) : monthKey(now);
+  const month = time === "last" ? monthKey(now, 1) : monthKey(now);
   const mt5 = accounts.filter((a) => a.platform === "mt5");
   const [accId, setAccId] = useState<string>(() => (mt5[0] ?? accounts[0])?.id ?? "");
   const acc = accounts.find((a) => a.id === accId) ?? mt5[0] ?? accounts[0];
@@ -171,26 +189,25 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const mine = useMemo<Entry | null>(() => (acc ? entryOf(acc, trades, month, { name: name || T(TXT.you), hero, showMoney, prop: isProp }) : null),
     [acc, trades, month, name, hero, showMoney, isProp]);
 
-  const [div, setDiv] = useState<Division>(() => mine?.division ?? "small");
+  const [kind, setKind] = useState<Kind>(() => mine?.kind ?? "live");
+  const [size, setSize] = useState<Size>(() => mine?.size ?? "small");
   const field = useMemo(() => {
-    const list = demoField(div, month);
-    return joined && mine && mine.division === div ? [...list, mine] : list;
-  }, [div, month, joined, mine]);
+    const list = demoField(kind, size, month);
+    return joined && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list;
+  }, [kind, size, month, joined, mine]);
   const ranked = useMemo(() => rank(field), [field]);
   const myRank = ranked.find((r) => r.me);
   const myBreaks: Break[] = mine ? breaks(mine) : [];
   const top = ranked.slice(0, 3);
   const rows = ranked.slice(3, 50);
   if (myRank && myRank.rank > 50) rows.push(myRank);
+  const division = `${T(TXT[kind])} ${T(TXT[size])}`;
 
   const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
   const flip = (k: string, set: (v: boolean) => void) => (v: boolean) => { keep(k, v); set(v); };
 
-  const shareText = () => myRank
-    ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: T(TXT[div]) })} · ${pct(myRank.returnPct)} · Mizan`
-    : `${T(TXT.title)} · Mizan`;
   const doShare = async () => {
-    const text = shareText();
+    const text = myRank ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: division })} · ${pct(myRank.returnPct)} · Mizan` : `${T(TXT.title)} · Mizan`;
     try {
       if (navigator.share) await navigator.share({ text });
       else { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1600); }
@@ -218,7 +235,6 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     </span>
   );
 
-
   if (!entered) return (
     <div className="flex min-h-[70vh] w-full items-center justify-center rounded-3xl border border-border bg-surface">
       <button type="button" onClick={() => setEntered(true)}
@@ -228,41 +244,47 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     </div>
   );
 
+  const past = view === "podium" || view === "legends" ? pastPodiums(kind, size, now) : [];
+
   return (
     <div className="flex w-full flex-col gap-4">
-      {/* title line: slim, so the ranking keeps the screen */}
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <h1 className="flex items-center gap-2 text-xl font-extrabold text-text"><Trophy size={20} className="text-[#e6b84a]" />{T(TXT.title)}</h1>
-        <span className="text-sm text-muted">{fill(T(TXT.sub), { n: field.length })}</span>
-        {period === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-2.5 py-0.5 text-xs font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
-        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted"><Sparkles size={12} />{T(TXT.preview)}</span>
-      </header>
-
-      {/* controls */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-2">
-        <div className="flex gap-1" role="tablist">
-          {(["now", "last", "legends", "rules"] as const).map((p) => (
-            <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
-              className={`min-h-[38px] rounded-xl px-4 text-sm font-semibold transition-colors ${period === p ? "bg-primary text-on-primary" : "text-muted hover:text-text"}`}>
-              {T(p === "now" ? TXT.thisMonth : p === "last" ? TXT.lastMonth : p === "legends" ? TXT.legends : TXT.rulesTab)}
-            </button>
-          ))}
-        </div>
-        {period !== "rules" && <div className="flex flex-wrap gap-1" role="tablist">
-          {DIVISIONS.map((d) => (
-            <button key={d} type="button" role="tab" aria-selected={div === d} onClick={() => setDiv(d)} title={T(TXT[`${d}R` as const])}
-              className={`min-h-[38px] rounded-xl px-3.5 text-sm font-semibold transition-colors ${div === d ? "bg-[#e6b84a] text-black" : "text-muted hover:text-text"}`}>
-              {T(TXT[d])}{mine?.division === d && <span className="ms-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current align-middle" />}
-            </button>
-          ))}
-        </div>}
+      {/* every filter in one bar */}
+      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2">
+        <Pick label={T(TXT.fTime)} value={time} set={setTime} options={[["now", T(TXT.thisMonth)], ["last", T(TXT.lastMonth)]]} />
+        <Pick label={T(TXT.fKind)} value={kind} set={setKind} options={KINDS.map((k) => [k, T(TXT[k]), T(TXT[`${k}R` as const]), mine?.kind === k] as const)} />
+        <Pick label={T(TXT.fSize)} value={size} set={setSize} options={SIZES.map((z) => [z, T(TXT[z]), T(TXT[`${z}R` as const]), mine?.size === z] as const)} />
+        <Pick label={T(TXT.fView)} value={view} set={setView} options={[["ranking", T(TXT.vRanking)], ["podium", T(TXT.vPodium)], ["legends", T(TXT.legends)], ["worst", T(TXT.vWorst)], ["rules", T(TXT.rulesTab)]]} />
+        <span className="ms-auto hidden items-center gap-2 text-xs xl:flex">
+          <span className="text-muted">{fill(T(TXT.sub), { n: field.length })}</span>
+          {time === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-2.5 py-0.5 font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
+          <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-muted" title={T(TXT.preview)}><Sparkles size={12} />{T(TXT.previewShort)}</span>
+        </span>
+        <span className="ms-auto flex items-center gap-2 xl:ms-0">
+          {mine && (
+            <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
+              {mt5.length > 1 && (
+                <select value={acc?.id} onChange={(e) => setAccId(e.target.value)} aria-label={T(TXT.account)} className="min-h-[36px] w-full rounded-lg border border-border bg-surface px-2 text-sm text-text">
+                  {mt5.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              )}
+              <Toggle on={joined} set={flip("mizan-lb-join", setJoined)} label={T(joined ? TXT.joined : TXT.join)} icon={<Check size={14} />} />
+              <Toggle on={showMoney} set={flip("mizan-lb-money", setShowMoney)} label={T(TXT.showMoney)} icon={<EyeOff size={14} />} />
+              <Toggle on={isProp} set={flip("mizan-lb-prop", setIsProp)} label={T(TXT.isProp)} icon={<ShieldCheck size={14} />} />
+            </Menu>
+          )}
+          <button type="button" onClick={doShare} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
+            <Share2 size={14} />{T(copied ? TXT.copied : TXT.share)}
+          </button>
+        </span>
       </section>
 
-      {period === "rules" ? <RulesPage T={T} /> : period === "legends" ? (
+      {view === "rules" ? <RulesPage T={T} />
+
+      : view === "legends" ? (
         <section className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="text-lg font-bold text-text">{T(TXT.legendsSub)} · {T(TXT[div])}</h2>
+          <h2 className="text-lg font-bold text-text">{T(TXT.legendsSub)} · {division}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-            {legends(div, now).map(({ month: m, master }) => (
+            {past.map(({ month: m, top: [master] }) => (
               <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
                 <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
                 {master ? <>
@@ -275,44 +297,84 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
             ))}
           </div>
         </section>
-      ) : <>
-        {/* you */}
-        <section className="grid gap-4 rounded-2xl border border-border bg-surface p-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-          <div className="flex min-w-0 items-center gap-4">
-            {mine ? <HeroAvatar hero={hero} size={56} ring={myRank ? tierColor(myRank.tier) : undefined} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"><UserRound className="text-muted" /></span>}
-            <div className="min-w-0">
-              <p className="text-xs text-muted">{T(TXT.you)} · {T(period === "last" ? TXT.final : TXT.thisMonth)}{mine && <> · {T(TXT[mine.division])}</>}</p>
-              {!mine ? <p className="mt-0.5 text-lg font-bold text-text">{T(TXT.noAcc)}</p>
-                : !joined ? <p className="mt-0.5 text-sm text-text">{T(TXT.notJoined)}</p>
-                : myRank ? <p className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-extrabold text-text">
-                    <bdi dir="ltr">{fill(T(TXT.rankIs), { n: myRank.rank, d: T(TXT[div]) })}</bdi>{tierChip(myRank.tier)}
-                    <bdi dir="ltr" className="text-base tnum" style={{ color: myRank.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(myRank.returnPct)}</bdi>
-                  </p>
-                : <>
-                    <p className="mt-0.5 text-2xl font-extrabold text-text">{T(TXT.notRanked)}</p>
-                    <p className="mt-1 text-xs text-muted">{T(TXT.stillNeed)}</p>
-                    <ul className="mt-1 flex flex-wrap gap-1.5">
-                      {needLines().map((l) => <li key={l} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text">{l}</li>)}
-                      <li><button type="button" onClick={() => setPeriod("rules")} className="px-1 text-xs font-semibold text-[#e6b84a] hover:underline">{T(TXT.seeRules)}</button></li>
-                    </ul>
-                  </>}
-            </div>
+      )
+
+      : view === "podium" ? (
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="text-lg font-bold text-text">{T(TXT.podiumSub)} · {division}</h2>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {past.map(({ month: m, top: t3 }) => (
+              <div key={m} className="rounded-2xl border border-border p-3">
+                <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
+                {t3.length < 3 ? <p className="mt-2 text-sm text-muted">{T(TXT.noOne)}</p> : (
+                  <ol className="mt-2 flex flex-col gap-2">
+                    {[t3[1], t3[2]].map((e) => (
+                      <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5" style={{ background: `color-mix(in srgb, ${MEDAL[e.rank as 2 | 3]} 10%, transparent)` }}>
+                        <Laurel n={e.rank as 2 | 3} />
+                        <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} />
+                        <span className="min-w-0 flex-1">
+                          <bdi dir="ltr" className="block truncate text-sm font-bold text-text">@{e.name}</bdi>
+                          <span className="text-xs text-muted">{T(e.rank === 2 ? TXT.second : TXT.third)}</span>
+                        </span>
+                        <bdi dir="ltr" className="font-extrabold tnum" style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            ))}
           </div>
-          {mine && (
-            <div className="flex flex-wrap items-center gap-2">
-              {mt5.length > 1 && (
-                <select value={acc?.id} onChange={(e) => setAccId(e.target.value)} className="min-h-[36px] rounded-lg border border-border bg-surface px-2 text-sm text-text">
-                  {mt5.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                </select>
-              )}
-              <Toggle on={joined} set={flip("mizan-lb-join", setJoined)} label={T(joined ? TXT.joined : TXT.join)} icon={<Check size={14} />} />
-              <Toggle on={showMoney} set={flip("mizan-lb-money", setShowMoney)} label={T(TXT.showMoney)} icon={<EyeOff size={14} />} />
-              <Toggle on={isProp} set={flip("mizan-lb-prop", setIsProp)} label={T(TXT.isProp)} icon={<ShieldCheck size={14} />} />
-              <button type="button" onClick={doShare} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
-                <Share2 size={14} />{T(copied ? TXT.copied : TXT.share)}
-              </button>
-            </div>
-          )}
+        </section>
+      )
+
+      : view === "worst" ? (
+        <section className="flex flex-col gap-1.5">
+          <h2 className="px-1 text-lg font-bold text-text">{T(TXT.worstSub)} · {division}</h2>
+          <ol className="grid gap-x-4 gap-y-1.5 xl:grid-cols-2">
+            {worst(field).map((e, i) => (
+              <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
+                <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
+                <HeroAvatar hero={e.hero} size={40} />
+                <div className="min-w-0">
+                  <bdi dir="ltr" className="block truncate text-sm font-semibold text-text">@{e.name}</bdi>
+                  <p className="mt-0.5 flex flex-wrap gap-1">
+                    {e.out.length ? e.out.map((b) => <span key={b} className="rounded-full bg-[color-mix(in_srgb,var(--loss)_14%,transparent)] px-2 text-[11px] font-semibold" style={{ color: "var(--loss)" }}>{T(TXT.outTag[b])}</span>)
+                      : <span className="text-[11px] text-muted">{T(TXT.stillRanked)}</span>}
+                  </p>
+                </div>
+                <div className="text-end">
+                  <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
+                  <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
+                </div>
+                <span className="hidden sm:block"><Curve pts={e.curve} w={112} h={30} /></span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )
+
+      : <>
+        {/* you */}
+        <section className="flex min-w-0 items-center gap-4 rounded-2xl border border-border bg-surface p-4">
+          {mine ? <HeroAvatar hero={hero} size={56} ring={myRank ? tierColor(myRank.tier) : undefined} /> : <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"><UserRound className="text-muted" /></span>}
+          <div className="min-w-0">
+            <p className="text-xs text-muted">{T(TXT.you)} · {T(time === "last" ? TXT.final : TXT.thisMonth)}{mine && <> · {T(TXT[mine.kind])} {T(TXT[mine.size])}</>}</p>
+            {!mine ? <p className="mt-0.5 text-lg font-bold text-text">{T(TXT.noAcc)}</p>
+              : !joined ? <p className="mt-0.5 text-sm text-text">{T(TXT.notJoined)}</p>
+              : myRank ? <p className="mt-0.5 flex flex-wrap items-center gap-2 text-2xl font-extrabold text-text">
+                  <bdi dir="ltr">{fill(T(TXT.rankIs), { n: myRank.rank, d: division })}</bdi>{tierChip(myRank.tier)}
+                  <bdi dir="ltr" className="text-base tnum" style={{ color: myRank.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(myRank.returnPct)}</bdi>
+                </p>
+              : mine.kind !== kind || mine.size !== size ? <p className="mt-0.5 text-sm text-text">{fill(T(TXT.otherDiv), { d: `${T(TXT[mine.kind])} ${T(TXT[mine.size])}` })}</p>
+              : <>
+                  <p className="mt-0.5 text-2xl font-extrabold text-text">{T(TXT.notRanked)}</p>
+                  <ul className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <li className="text-xs text-muted">{T(TXT.stillNeed)}</li>
+                    {needLines().map((l) => <li key={l} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text">{l}</li>)}
+                    <li><button type="button" onClick={() => setView("rules")} className="px-1 text-xs font-semibold text-[#e6b84a] hover:underline">{T(TXT.seeRules)}</button></li>
+                  </ul>
+                </>}
+          </div>
         </section>
 
         {/* podium: 2 · 1 · 3 */}
@@ -331,8 +393,57 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
           ))}
         </section>
       </>}
-
     </div>
+  );
+}
+
+/** A filter: a small button that shows its label and current choice, and opens the choices under it. */
+function Pick<V extends string>({ label, value, set, options }: { label: string; value: V; set: (v: V) => void; options: readonly (readonly [V, string, string?, boolean?])[] }) {
+  const [open, setOpen] = useState(false);
+  const cur = options.find((o) => o[0] === value);
+  return (
+    <span className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}
+        className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 text-sm transition-colors ${open ? "border-[#e6b84a]/60" : "border-border hover:border-[color-mix(in_srgb,var(--text)_25%,transparent)]"}`}>
+        <span className="text-muted">{label}</span>
+        <span className="font-semibold text-text">{cur?.[1]}</span>
+        <ChevronDown size={14} className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && <>
+        <span className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+        <ul role="listbox" className="absolute start-0 top-full z-40 mt-1 min-w-[200px] rounded-xl border border-border bg-surface p-1 shadow-xl">
+          {options.map(([v, text, hint, mineHere]) => (
+            <li key={v}>
+              <button type="button" role="option" aria-selected={v === value} onClick={() => { set(v); setOpen(false); }}
+                className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-start text-sm ${v === value ? "bg-[#e6b84a]/15 font-semibold text-text" : "text-text hover:bg-primary-tint"}`}>
+                <span className="flex-1">{text}{hint && <span className="block text-xs font-normal text-muted">{hint}</span>}</span>
+                {mineHere && <span className="h-1.5 w-1.5 rounded-full bg-[#e6b84a]" title="You" />}
+                {v === value && <Check size={14} className="text-[#e6b84a]" />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>}
+    </span>
+  );
+}
+
+/** The trader's own settings, folded into one button. */
+function Menu({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
+        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold text-text ${open ? "border-[#e6b84a]/60" : "border-border hover:bg-primary-tint"}`}>
+        {icon}{label}<ChevronDown size={14} className="text-muted" />
+      </button>
+      {open && <>
+        <span className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+        <div role="menu" className="absolute end-0 top-full z-40 mt-1 flex w-[260px] flex-col gap-1.5 rounded-xl border border-border bg-surface p-2 shadow-xl [&>button]:w-full">
+          {children}
+        </div>
+      </>}
+    </span>
   );
 }
 
@@ -366,8 +477,8 @@ function RulesPage({ T }: { T: (l: L) => string }) {
         <div className="rounded-2xl border border-border bg-surface p-4">
           <h3 className="text-base font-bold text-text">{T(TXT.divT)}</h3>
           <p className="mt-1 text-sm text-muted">{T(TXT.divSub)}</p>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {DIVISIONS.map((d) => (
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[...KINDS, ...SIZES].map((d) => (
               <div key={d} className="rounded-xl border border-border px-3 py-2">
                 <p className="text-sm font-bold text-text">{T(TXT[d])}</p>
                 <p className="text-xs text-muted">{T(TXT[`${d}R` as const])}</p>

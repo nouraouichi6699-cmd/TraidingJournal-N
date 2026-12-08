@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { breaks, demoField, divisionOf, entryOf, rank, tierOf, type Entry } from "./leaderboard";
+import { breaks, demoField, entryOf, kindOf, pastPodiums, rank, sizeOf, tierOf, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -7,7 +7,7 @@ const is = (name: string, c: boolean, d = "") => { c ? pass++ : fail++; console.
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 const base: Entry = {
-  id: "a", name: "A", hero: "elf", verified: true, division: "small", returnPct: 10, maxDD: 5, winRate: 60,
+  id: "a", name: "A", hero: "elf", verified: true, kind: "live", size: "small", returnPct: 10, maxDD: 5, winRate: 60,
   trades: 20, days: 8, bestShare: 20, maxRisk: 2, assets: [], curve: [], profit: null,
 };
 
@@ -29,10 +29,15 @@ const r = rank([
 is("by return, tie to the smaller drawdown, gambler dropped", same(r.map((e) => e.id), ["z", "y", "x"]));
 is("first is the Master", r[0].tier === "master");
 is("tiers", same([1, 2, 3, 4, 10, 11, 50, 51].map(tierOf), ["master", "top3", "top3", "top10", "top10", "top50", "top50", null]));
-is("divisions by size", divisionOf(100) === "micro" && divisionOf(500) === "small" && divisionOf(5000) === "medium" && divisionOf(50000) === "large");
-is("demo and prop apart", divisionOf(100000, "demo") === "demo" && divisionOf(100, "real", true) === "prop");
-is("demo field stable per division and month", same(demoField("small", "2026-12"), demoField("small", "2026-12")));
-is("demo field ranks more than 10", rank(demoField("small", "2026-12")).length > 10);
+is("sizes", sizeOf(100) === "micro" && sizeOf(500) === "small" && sizeOf(5000) === "medium" && sizeOf(50000) === "large");
+is("kinds: demo, prop, live", kindOf("demo") === "demo" && kindOf("real", true) === "prop" && kindOf("real") === "live" && kindOf("demo", true) === "demo");
+is("demo field stable per kind, size and month", same(demoField("prop", "small", "2026-12"), demoField("prop", "small", "2026-12")));
+is("kinds get different fields", !same(demoField("live", "small", "2026-12"), demoField("prop", "small", "2026-12")));
+is("demo field ranks more than 10", rank(demoField("live", "small", "2026-12")).length > 10);
+const pp = pastPodiums("live", "small", new Date(2026, 11, 8), 3);
+is("past podiums: last 3 months, 3 places each", same(pp.map((p) => p.month), ["2026-11", "2026-10", "2026-09"]) && pp.every((p) => p.top.length === 3 && p.top[1].rank === 2));
+const w = worst([{ ...base, id: "a", returnPct: 5 }, { ...base, id: "b", returnPct: -12, maxDD: 25 }, { ...base, id: "c", returnPct: -3 }], 5);
+is("worst: losers only, lowest first, with the broken rules", same(w.map((e) => e.id), ["b", "c"]) && same(w[0].out, ["dd"]));
 
 const acc: Account = { id: "acc", platform: "mt5", name: "A", currency: "USD", startBalance: 1000, tradeMode: "real", createdAt: 0 };
 const tr = (no: number, pnl: number, day: string): Trade => ({
@@ -44,7 +49,7 @@ is("return on the month's starting balance (+200 on 2000)", e.returnPct === 10, 
 is("trades, days, win rate", e.trades === 3 && e.days === 3 && e.winRate === 67);
 is("best trade share of the profit", e.bestShare === 75, String(e.bestShare));
 is("dollars hidden unless shown", e.profit === null && entryOf(acc, [tr(2, 100, "2026-12-01T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: true }).profit === 100);
-is("division from the month's balance, MT5 verified", e.division === "small" && e.verified);
+is("size from the month's balance, live, MT5 verified", e.size === "small" && e.kind === "live" && e.verified);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

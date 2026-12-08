@@ -1,3 +1,4 @@
+import { Trophy } from "lucide-react";
 import { brokenAtEntry, readAdoptedRules } from "./lib/ruleBreak";
 import { ASK_ADVISOR } from "./lib/advisorExtras";
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -270,7 +271,8 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
       {/* The light sits over the page colour and under everything else; the wrapper below keeps content on top. */}
       <AmbientErrorBoundary theme={theme} />
       <div className="relative z-10">
-      <Header lang={lang} t={t} theme={theme} name={profile.name} avatar={profile.avatar} onLang={setLang} onTheme={handleTheme} onProfile={() => setView("profile")} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onDashboard={() => setView("dashboard")} onCharts={() => setView("charts")} interests={interests} accounts={accounts} />
+      <Header lang={lang} t={t} theme={theme} name={profile.name} avatar={profile.avatar} onLang={setLang} onTheme={handleTheme} onProfile={() => setView("profile")} onSettings={() => { setSettingsAt(null); setView("settings"); }} onNews={() => setView("news")} onCalendar={() => setView("calendar")} onDashboard={() => setView("dashboard")} onCharts={() => setView("charts")} interests={interests} accounts={accounts}
+        title={view === "leaderboard" ? <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-text"><Trophy size={24} className="text-[#e6b84a]" />{t("leaderboard")}</h1> : undefined} />
       <div className="flex">
         <Sidebar t={t} lang={lang} view={view} onView={(v) => { if (v === "calculators") setCalcNav({ key: null }); setView(v); }} />
         <main className="min-w-0 flex-1 p-4">
