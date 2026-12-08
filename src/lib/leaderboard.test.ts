@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { breaks, demoField, entryOf, kindOf, pastPodiums, rank, sizeOf, tierOf, worst, type Entry } from "./leaderboard";
+import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -50,6 +50,17 @@ is("trades, days, win rate", e.trades === 3 && e.days === 3 && e.winRate === 67)
 is("best trade share of the profit", e.bestShare === 75, String(e.bestShare));
 is("dollars hidden unless shown", e.profit === null && entryOf(acc, [tr(2, 100, "2026-12-01T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: true }).profit === 100);
 is("size from the month's balance, live, MT5 verified", e.size === "small" && e.kind === "live" && e.verified);
+
+is("week starts on Monday", weekStart(new Date(2026, 11, 9)) === "2026-12-07" && weekStart(new Date(2026, 11, 7)) === "2026-12-07" && weekStart(new Date(2026, 11, 13)) === "2026-12-07");
+const nowR = rank([{ ...base, id: "a", returnPct: 20 }, { ...base, id: "b", returnPct: 15 }, { ...base, id: "c", returnPct: 10 }, { ...base, id: "n", returnPct: 5 }]);
+const wasR = rank([{ ...base, id: "c", returnPct: 9 }, { ...base, id: "b", returnPct: 8 }, { ...base, id: "a", returnPct: 7 }, { ...base, id: "n", returnPct: 5, trades: 3 }]);
+const mv = movesOf(nowR, wasR);
+is("climbed, fell, new", mv.get("a")!.by === 2 && mv.get("c")!.by === -2 && mv.get("b")!.by === 0 && mv.get("n")!.from === null);
+is("biggest climber", biggestClimber(mv, ["a", "b", "c", "n"]) === "a" && biggestClimber(movesOf(wasR, wasR), ["a", "b", "c"]) === null);
+const f = demoField("live", "small", "2026-12");
+is("last week's sample is stable and moves people", same(demoLastWeek(f, "2026-12-07"), demoLastWeek(f, "2026-12-07")) && [...movesOf(rank(f), rank(demoLastWeek(f, "2026-12-07"))).values()].some((m) => m.by !== 0));
+const ew = entryOf(acc, [tr(2, 100, "2026-12-01T10:00"), tr(3, 50, "2026-12-08T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: false, until: "2026-12-07" });
+is("my month until the week began", ew.trades === 1 && ew.returnPct === 10);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

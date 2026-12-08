@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, Check, ChevronDown, Crown, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { breaks, demoField, entryOf, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { BadgeCheck, Check, ChevronDown, ChevronUp, Crown, Minus, Rocket, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
 
@@ -19,6 +19,9 @@ const TXT = {
   large: X("Large", "كبير", "Grand"), live: X("Live", "حقيقي", "Réel"), prop: X("Prop", "Prop", "Prop"), demo: X("Demo", "تجريبي", "Démo"),
   liveR: X("real accounts", "حسابات حقيقية", "comptes réels"),
   fTime: X("Time", "الوقت", "Période"), fKind: X("Account", "الحساب", "Compte"), fSize: X("Size", "الحجم", "Taille"), fView: X("View", "العرض", "Vue"),
+  isNew: X("NEW", "جديد", "NOUV."),
+  moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
+  climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
   podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
@@ -199,6 +202,14 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     return joined && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list;
   }, [kind, size, month, joined, mine]);
   const ranked = useMemo(() => rank(field), [field]);
+  // where the table stood when the week began (for last month: its final week)
+  const week = weekStart(time === "now" ? now : new Date(now.getFullYear(), now.getMonth(), 0));
+  const moves = useMemo(() => {
+    const before = demoLastWeek(demoField(kind, size, month), week);
+    if (joined && acc && mine && mine.kind === kind && mine.size === size) before.push(entryOf(acc, trades, month, { name: mine.name, hero: mine.hero, showMoney, prop: isProp, until: week }));
+    return movesOf(ranked, rank(before));
+  }, [kind, size, month, week, joined, acc, mine, ranked, trades, showMoney, isProp]);
+  const climber = useMemo(() => biggestClimber(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const myRank = ranked.find((r) => r.me);
   const myBreaks: Break[] = mine ? breaks(mine) : [];
   const top = ranked.slice(0, 3);
@@ -355,7 +366,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         {/* podium: 2 · 1 · 3 */}
         {top.length > 0 && (
           <section className="grid gap-4 lg:grid-cols-[1fr_1.25fr_1fr] lg:items-end">
-            {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} />)}
+            {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
           </section>
         )}
 
@@ -366,6 +377,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
               {col.map((e) => {
                 const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
                 return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
+                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber}
                   chip={low ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: "var(--loss)", background: "color-mix(in srgb, var(--loss) 14%, transparent)" }}>{T(TXT.bottom3)}</span> : e.tier === "top50" ? null : tierChip(e.tier)} />;
               })}
             </ol>
@@ -486,17 +498,39 @@ function Toggle({ on, set, label, icon }: { on: boolean; set: (v: boolean) => vo
 
 /** One rank in the list: rank, face, name with trades and assets under it, return with DD and win rate under it,
  *  curve, profit, badge. Everything sits close so a row reads in one glance. */
-function Row({ e, T, money, chip, low, first }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean }) {
+/** This week's move: arrows (one for 1-2 places, two pressed together for 3+), how many places, NEW or a dash.
+ *  Hovering shows where the trader stood when the week began. */
+function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (l: L) => string; light?: boolean }) {
+  if (!m) return null;
+  if (m.from == null) return <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-400">{T(TXT.isNew)}</span>;
+  const tip = fill(T(TXT.moveTip), { a: m.from, b: now });
+  if (m.by === 0) return <span title={tip} className={light ? "text-white/60" : "text-muted"}><Minus size={14} /></span>;
+  const up = m.by > 0, n = Math.abs(m.by), Icon = up ? ChevronUp : ChevronDown;
+  return (
+    <span className="group/mv relative inline-flex items-center gap-0.5" style={{ color: up ? "var(--profit)" : "var(--loss)" }}>
+      <span className={`flex flex-col items-center leading-none ${up ? "lb-up" : "lb-down"}`}>
+        <Icon size={15} strokeWidth={3} />
+        {n >= 3 && <Icon size={15} strokeWidth={3} className="-mt-[9px]" />}
+      </span>
+      <bdi dir="ltr" className="text-xs font-bold tnum">{n}</bdi>
+      <span role="tooltip" className="pointer-events-none absolute bottom-full start-0 z-20 mb-1 hidden whitespace-nowrap rounded-lg border border-border bg-surface px-2 py-1 text-xs font-medium text-text shadow-lg group-hover/mv:block">{tip}</span>
+    </span>
+  );
+}
+
+function Row({ e, T, money, chip, low, first, move, climber }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean }) {
   return (<>
     {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
-    <li className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+    <li className={`lb-row grid grid-cols-[2.25rem_2.75rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.75rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
       <bdi dir="ltr" className={`text-center text-sm font-bold tnum ${low ? "" : "text-muted"}`} style={low ? { color: "var(--loss)" } : undefined}>{e.rank}</bdi>
+      <span className="flex justify-center">{move}</span>
       <HeroAvatar hero={e.hero} size={40} />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <bdi dir="ltr" className="truncate">@{e.name}</bdi>
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
           {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
+          {climber && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e6b84a]/15 px-2 py-0.5 text-[11px] font-semibold text-[#e6b84a]"><Rocket size={11} />{T(TXT.climber)}</span>}
         </p>
         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
       </div>
@@ -512,7 +546,7 @@ function Row({ e, T, money, chip, low, first }: { e: Ranked; T: (l: L) => string
 }
 
 /** A Top 3 card: the hero's Gloria portrait is the picture, the result sits on a dark fade at the bottom. */
-function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode }) {
+function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [x, y] = FACE[e.hero];
   return (
@@ -522,7 +556,7 @@ function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: En
       <div className="absolute inset-0" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "auto 175%", backgroundPosition: `${centre(x, 0.5)} ${centre(y + 0.1, 0.57)}` }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
       <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
-        {first && <Crown size={18} style={{ color: c }} />}<Laurel n={n} />
+        {first && <Crown size={18} style={{ color: c }} />}<Laurel n={n} />{move && <span className="ps-1">{move}</span>}
       </div>
       <div className="relative p-4 text-white">
         <div className="flex items-end justify-between gap-3">

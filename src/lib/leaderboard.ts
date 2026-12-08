@@ -87,9 +87,9 @@ export function monthKey(d = new Date(), back = 0): string {
 }
 
 /** The account's own entry for a month: return on the balance it started the month with. */
-export function entryOf(acc: Account, trades: Trade[], month: string, opts: { name: string; hero: Hero; showMoney: boolean; prop?: boolean }): Entry {
+export function entryOf(acc: Account, trades: Trade[], month: string, opts: { name: string; hero: Hero; showMoney: boolean; prop?: boolean; until?: string }): Entry {
   const closed = trades
-    .filter((t) => t.accountId === acc.id && t.status === "closed" && t.pnl != null && t.exitTime)
+    .filter((t) => t.accountId === acc.id && t.status === "closed" && t.pnl != null && t.exitTime && (!opts.until || (t.exitTime as string).slice(0, 10) < opts.until))
     .sort((a, b) => (a.exitTime as string).localeCompare(b.exitTime as string));
   const before = closed.filter((t) => monthOf(t.exitTime) < month).reduce((s, t) => s + (t.pnlOwn ?? t.pnl ?? 0), 0);
   const inMonth = closed.filter((t) => monthOf(t.exitTime) === month);
@@ -171,4 +171,41 @@ export function pastPodiums(kind: Kind, size: Size, now = new Date(), months = 6
 /** Worst results of the month, by name: every losing trader in the field, eligible or not, lowest return first. */
 export function worst(list: Entry[], n = 20): (Entry & { out: Break[] })[] {
   return list.filter((e) => e.returnPct < 0).sort((a, b) => a.returnPct - b.returnPct || b.maxDD - a.maxDD).slice(0, n).map((e) => ({ ...e, out: breaks(e) }));
+}
+
+// ---- weekly movement: the table is compared with where it stood when this week began ----
+
+/** The Monday that starts the week of d, as YYYY-MM-DD. */
+export function weekStart(d = new Date()): string {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+}
+
+/** Sample field as it stood a week ago: each trader a little behind (or ahead), and some not yet in. */
+export function demoLastWeek(list: Entry[], week: string): Entry[] {
+  return list.map((e) => {
+    const r = rng(hash(e.id + week));
+    const delta = (r() - 0.35) * 9; // most traders gained this week, some lost
+    const fresh = r() < 0.08; // joined the table this week
+    return { ...e, returnPct: round(e.returnPct - delta), trades: fresh ? Math.min(e.trades, RULES.minTrades - 1) : e.trades };
+  });
+}
+
+export interface Move { from: number | null; by: number } // from: last week's place (null: new in the table)
+
+/** How each ranked trader moved since last week: by > 0 climbed, by < 0 fell. */
+export function movesOf(now: Ranked[], before: Ranked[]): Map<string, Move> {
+  const was = new Map(before.map((e) => [e.id, e.rank]));
+  return new Map(now.map((e) => {
+    const from = was.get(e.id) ?? null;
+    return [e.id, { from, by: from == null ? 0 : from - e.rank }];
+  }));
+}
+
+/** The trader who climbed the most places this week (none when nobody climbed). */
+export function biggestClimber(moves: Map<string, Move>, among: string[]): string | null {
+  let best: string | null = null, by = 0;
+  for (const id of among) { const m = moves.get(id); if (m && m.by > by) { by = m.by; best = id; } }
+  return best;
 }

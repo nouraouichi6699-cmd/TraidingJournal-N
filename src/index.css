@@ -1271,3 +1271,11 @@ h6 {
 .adv-inline:fullscreen { height: 100vh; max-height: none; border-radius: 0; background: var(--surface); }
 .adv-inline:fullscreen > * { width: 100%; max-width: 1100px; margin-inline: auto; }
 .adv-inline:fullscreen::backdrop { background: var(--bg); }
+
+/* leaderboard: this week's move, a short bounce on load, again while the row is hovered */
+@keyframes lb-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes lb-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(3px); } }
+.lb-up { animation: lb-up 1s ease-in-out 3; }
+.lb-down { animation: lb-down 1s ease-in-out 3; }
+.lb-row:hover .lb-up, .lb-row:hover .lb-down { animation-iteration-count: infinite; }
+@media (prefers-reduced-motion: reduce) { .lb-up, .lb-down { animation: none; } }
