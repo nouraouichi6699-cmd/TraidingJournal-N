@@ -45,6 +45,26 @@ const TXT = {
   curve: X("Curve", "المنحنى", "Courbe"), profit: X("Profit", "الربح", "Gain"), badge: X("Badge", "الشارة", "Badge"),
   hidden: X("Hidden", "مخفي", "Masqué"),
   master: X("Master", "Master", "Master"), top3: X("Top 3", "Top 3", "Top 3"), top10: X("Top 10", "Top 10", "Top 10"), top50: X("Top 50", "Top 50", "Top 50"),
+  rulesTab: X("Rules", "القواعد", "Règles"),
+  seeRules: X("See the rules", "شوف القواعد", "Voir les règles"),
+  why: X("Why", "علاش", "Pourquoi"),
+  example: X("Example", "مثال", "Exemple"),
+  divT: X("Divisions", "الأقسام", "Divisions"),
+  divSub: X("You race traders with an account of your size. Each division has its own Top 50, Top 10, Top 3 and Master.", "تتسابق مع متداولين حساباتهم قدّ حسابك. كل قسم عندو Top 50 و Top 10 و Top 3 و Master متاعو.", "Vous affrontez des comptes de votre taille. Chaque division a son Top 50, Top 10, Top 3 et Master."),
+  privT: X("Privacy", "الخصوصية", "Confidentialité"),
+  joinRule: X("Taking part is your choice: you can leave the competition at any time from your card.", "المشاركة بإختيارك: تنجّم تخرج من المسابقة وقت ما تحب من الكارت متاعك.", "Participer est votre choix : vous pouvez quitter la compétition à tout moment depuis votre carte."),
+  w1: X("A deep drawdown means the account was gambled, even if it came back.", "drawdown كبير معناه الحساب تقامر بيه، حتى كان رجع.", "Un gros drawdown veut dire que le compte a été joué, même s'il est revenu."),
+  e1: X("+30% with a 25% drop on the way: out.", "+30% أما طاح 25% في الطريق: خارج.", "+30 % avec une chute de 25 % en route : exclu."),
+  w2: X("One lucky trade shouldn't win a whole month.", "صفقة وحدة بالحظ ما لازمهاش تربّح شهر كامل.", "Un seul trade chanceux ne doit pas gagner tout un mois."),
+  e2: X("$60 of a $100 month from one trade = 60%: out.", "60$ من ربح 100$ جات من صفقة وحدة = 60%: خارج.", "60 $ d'un mois à 100 $ sur un trade = 60 % : exclu."),
+  w3: X("Risking a big part of the account on one trade is a bet, not trading.", "تخاطر بجزء كبير من الحساب في صفقة وحدة، هذا رهان موش تداول.", "Risquer une grosse part du compte sur un trade, c'est un pari."),
+  e3: X("$150 at risk on a $1,000 account = 15%: out.", "150$ في خطر على حساب 1,000$ = 15%: خارج.", "150 $ en risque sur un compte de 1 000 $ = 15 % : exclu."),
+  w4: X("Enough trades and days to show real skill, not one good afternoon.", "صفقات و أيّام كافية باش تبان المهارة، موش عشية وحدة باهية.", "Assez de trades et de jours pour montrer un vrai savoir-faire."),
+  e4: X("12 trades all on 3 days: not ranked yet.", "12 صفقة الكل في 3 أيّام: مازلت ما دخلتش.", "12 trades sur 3 jours : pas encore classé."),
+  w5: X("Numbers come from the broker, so nobody can type a fake month.", "الأرقام جاية من الـ broker، يعني حتى حد ما ينجّم يكتب شهر مزوّر.", "Les chiffres viennent du courtier : personne ne peut inventer un mois."),
+  e5: X("A hand-typed account can journal, but not compete.", "حساب مكتوب باليد ينجّم يستعمل الجورنال، أما ما يشاركش.", "Un compte saisi à la main peut tenir un journal, pas concourir."),
+  w6: X("The same return with less risk is the better trading.", "نفس العائد بمخاطرة أقل، هذاكا التداول الأحسن.", "Le même rendement avec moins de risque, c'est mieux trader."),
+  e6: X("Two at +12%: 3% DD beats 9% DD.", "زوز بـ +12%: اللي DD متاعو 3% يغلب اللي 9%.", "Deux à +12 % : 3 % de DD bat 9 %."),
   rulesT: X("How the ranking works", "كيفاش يتحسب الترتيب", "Comment marche le classement"),
   rulesSub: X("Ranked by return % on your balance, leverage plays no part. Trade as you like: these guards only keep gambling and cheating out.", "الترتيب بالعائد % على رصيدك، و الـ leverage ما يدخلش. تداول كيف تحب: الشروط هذي تمنع المقامرة و الغش برك.", "Classé au rendement % sur votre solde, sans effet de levier. Tradez comme vous voulez : ces règles écartent seulement le jeu et la triche."),
   r1: X("Max drawdown {m}% in the month", "أقصى drawdown {m}% في الشهر", "Drawdown max {m} % sur le mois"),
@@ -134,7 +154,7 @@ interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string
 
 export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
   const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
-  const [period, setPeriod] = useState<"now" | "last" | "legends">("now");
+  const [period, setPeriod] = useState<"now" | "last" | "legends" | "rules">("now");
   const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
@@ -221,24 +241,24 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       {/* controls */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-2">
         <div className="flex gap-1" role="tablist">
-          {(["now", "last", "legends"] as const).map((p) => (
+          {(["now", "last", "legends", "rules"] as const).map((p) => (
             <button key={p} type="button" role="tab" aria-selected={period === p} onClick={() => setPeriod(p)}
               className={`min-h-[38px] rounded-xl px-4 text-sm font-semibold transition-colors ${period === p ? "bg-primary text-on-primary" : "text-muted hover:text-text"}`}>
-              {T(p === "now" ? TXT.thisMonth : p === "last" ? TXT.lastMonth : TXT.legends)}
+              {T(p === "now" ? TXT.thisMonth : p === "last" ? TXT.lastMonth : p === "legends" ? TXT.legends : TXT.rulesTab)}
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap gap-1" role="tablist">
+        {period !== "rules" && <div className="flex flex-wrap gap-1" role="tablist">
           {DIVISIONS.map((d) => (
             <button key={d} type="button" role="tab" aria-selected={div === d} onClick={() => setDiv(d)} title={T(TXT[`${d}R` as const])}
               className={`min-h-[38px] rounded-xl px-3.5 text-sm font-semibold transition-colors ${div === d ? "bg-[#e6b84a] text-black" : "text-muted hover:text-text"}`}>
               {T(TXT[d])}{mine?.division === d && <span className="ms-1.5 inline-block h-1.5 w-1.5 rounded-full bg-current align-middle" />}
             </button>
           ))}
-        </div>
+        </div>}
       </section>
 
-      {period === "legends" ? (
+      {period === "rules" ? <RulesPage T={T} /> : period === "legends" ? (
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="text-lg font-bold text-text">{T(TXT.legendsSub)} · {T(TXT[div])}</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
@@ -273,6 +293,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                     <p className="mt-1 text-xs text-muted">{T(TXT.stillNeed)}</p>
                     <ul className="mt-1 flex flex-wrap gap-1.5">
                       {needLines().map((l) => <li key={l} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text">{l}</li>)}
+                      <li><button type="button" onClick={() => setPeriod("rules")} className="px-1 text-xs font-semibold text-[#e6b84a] hover:underline">{T(TXT.seeRules)}</button></li>
                     </ul>
                   </>}
             </div>
@@ -311,19 +332,54 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         </section>
       </>}
 
-      {/* rules */}
-      <section className="grid gap-4 rounded-2xl border border-border bg-surface p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-text"><Info size={16} className="text-[#e6b84a]" />{T(TXT.rulesT)}</h2>
-          <p className="mt-1 text-sm text-muted">{T(TXT.rulesSub)}</p>
-          <p className="mt-2 flex items-start gap-1.5 text-xs text-muted"><Lock size={12} className="mt-0.5 shrink-0" />{T(TXT.privacy)}</p>
+    </div>
+  );
+}
+
+function RulesPage({ T }: { T: (l: L) => string }) {
+  const rules: [string, L, L][] = [
+    [fill(T(TXT.r1), { m: RULES.maxDrawdown }), TXT.w1, TXT.e1],
+    [fill(T(TXT.r2), { m: RULES.maxTradeShare }), TXT.w2, TXT.e2],
+    [fill(T(TXT.r3), { m: RULES.maxRisk }), TXT.w3, TXT.e3],
+    [fill(T(TXT.r4), { t: RULES.minTrades, d: RULES.minDays }), TXT.w4, TXT.e4],
+    [T(TXT.r5), TXT.w5, TXT.e5],
+    [T(TXT.r6), TXT.w6, TXT.e6],
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="rounded-2xl border border-[#e6b84a]/35 bg-[#e6b84a]/5 p-5">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-text"><Info size={18} className="text-[#e6b84a]" />{T(TXT.rulesT)}</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">{T(TXT.rulesSub)}</p>
+      </section>
+      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {rules.map(([title, why, ex], i) => (
+          <article key={i} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
+            <h3 className="flex items-start gap-2 text-base font-bold text-text">
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e6b84a]/15 text-xs text-[#e6b84a]">{i + 1}</span>{title}
+            </h3>
+            <p className="text-sm text-muted"><span className="font-semibold text-text">{T(TXT.why)}: </span>{T(why)}</p>
+            <p className="mt-auto rounded-xl bg-[color-mix(in_srgb,var(--text)_5%,transparent)] px-3 py-2 text-sm text-text"><span className="font-semibold text-[#e6b84a]">{T(TXT.example)}: </span>{T(ex)}</p>
+          </article>
+        ))}
+      </section>
+      <section className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <h3 className="text-base font-bold text-text">{T(TXT.divT)}</h3>
+          <p className="mt-1 text-sm text-muted">{T(TXT.divSub)}</p>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {DIVISIONS.map((d) => (
+              <div key={d} className="rounded-xl border border-border px-3 py-2">
+                <p className="text-sm font-bold text-text">{T(TXT[d])}</p>
+                <p className="text-xs text-muted">{T(TXT[`${d}R` as const])}</p>
+              </div>
+            ))}
+          </div>
         </div>
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {[fill(T(TXT.r1), { m: RULES.maxDrawdown }), fill(T(TXT.r2), { m: RULES.maxTradeShare }), fill(T(TXT.r3), { m: RULES.maxRisk }),
-            fill(T(TXT.r4), { t: RULES.minTrades, d: RULES.minDays }), T(TXT.r5), T(TXT.r6)].map((r) => (
-            <li key={r} className="flex items-start gap-2 rounded-xl border border-border px-3 py-2 text-sm text-text"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-[#e6b84a]" />{r}</li>
-          ))}
-        </ul>
+        <div className="rounded-2xl border border-border bg-surface p-4">
+          <h3 className="flex items-center gap-2 text-base font-bold text-text"><Lock size={15} className="text-[#e6b84a]" />{T(TXT.privT)}</h3>
+          <p className="mt-2 text-sm text-text">{T(TXT.privacy)}</p>
+          <p className="mt-2 text-sm text-muted">{T(TXT.joinRule)}</p>
+        </div>
       </section>
     </div>
   );
