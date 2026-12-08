@@ -8,6 +8,7 @@ type L = [string, string, string]; // en, ar, fr
 const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
 const TXT = {
   title: X("Leaderboard", "الترتيب", "Classement"),
+  enter: X("Enter", "ادخل", "Entrer"),
   sub: X("{n} traders in this month's competition", "{n} متداول في مسابقة هذا الشهر", "{n} traders dans la compétition du mois"),
   daysLeft: X("{n} days left", "باقي {n} يوم", "{n} jours restants"),
   preview: X("Preview with sample traders: the live competition opens soon", "معاينة بمتداولين تجريبيين: المسابقة الحقيقية تفتح قريباً", "Aperçu avec des traders fictifs : la vraie compétition ouvre bientôt"),
@@ -67,13 +68,22 @@ const pct = (n: number, sign = true) => `${sign && n > 0 ? "+" : ""}${n.toFixed(
 const store = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v == null ? d : v === "1"; } catch { return d; } };
 const keep = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* private mode */ } };
 
+/** Where each Gloria portrait's face sits, as a share of the picture (x, y). */
+const FACE: Record<Hero, [number, number]> = {
+  assassin: [0.34, 0.24], elf: [0.58, 0.26], healer: [0.56, 0.23], mage: [0.57, 0.32], rogue: [0.53, 0.32],
+  savage: [0.55, 0.26], sniper: [0.55, 0.27], tank: [0.49, 0.19], warrior: [0.55, 0.23],
+};
+const PORTRAIT = (h: Hero) => `/gloria-portraits/${h}-portrait.jpg`;
+/** background-position that centres the point c when a fraction v of the picture shows */
+const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
+
 function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
+  const [x, y] = FACE[hero], v = 0.36; // a third of the picture's height: the head and shoulders
   return (
-    <span className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]"
-      style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined }}>
-      <img src={`/sprites/${hero}/idle-south.png`} alt="" width={size} height={size} draggable={false}
-        className="h-[118%] w-[118%] max-w-none object-contain" style={{ imageRendering: "pixelated" }} />
-    </span>
+    <span className="relative inline-block shrink-0 rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]" role="img" aria-hidden="true"
+      style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
+        backgroundImage: `url(${PORTRAIT(hero)})`, backgroundSize: `auto ${100 / v}%`,
+        backgroundPosition: `${centre(x, v / 1.5)} ${centre(y, v)}` }} />
   );
 }
 
@@ -129,6 +139,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
   const [copied, setCopied] = useState(false);
+  const [entered, setEntered] = useState(false); // the entry page is designed last: for now an empty page and a button
 
   const now = new Date();
   const month = period === "last" ? monthKey(now, 1) : monthKey(now);
@@ -187,29 +198,25 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     </span>
   );
 
-  const heroes = ranked.slice(0, 10);
-  const spots = [[7, 28], [20, 70], [28, 20], [72, 20], [80, 70], [93, 30], [13, 55], [87, 55], [5, 80], [95, 80]];
+
+  if (!entered) return (
+    <div className="flex min-h-[70vh] w-full items-center justify-center rounded-3xl border border-border bg-surface">
+      <button type="button" onClick={() => setEntered(true)}
+        className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#e6b84a] px-8 text-base font-bold text-black hover:brightness-110">
+        <Crown size={18} />{T(TXT.enter)}
+      </button>
+    </div>
+  );
 
   return (
     <div className="flex w-full flex-col gap-4">
-      {/* banner */}
-      <section className="relative overflow-hidden rounded-3xl border border-[#e6b84a]/35 px-6 py-10 text-center"
-        style={{ background: "radial-gradient(120% 140% at 50% 0%, color-mix(in srgb, #e6b84a 22%, transparent), transparent 60%), color-mix(in srgb, var(--primary) 8%, var(--surface))" }}>
-        {heroes.map((h, i) => (
-          <span key={h.id} className="absolute hidden -translate-x-1/2 -translate-y-1/2 md:block" style={{ left: `${spots[i][0]}%`, top: `${spots[i][1]}%`, opacity: 1 - i * 0.06 }}>
-            <HeroAvatar hero={h.hero} size={i < 3 ? 60 : 46} ring={i < 3 ? MEDAL[(i + 1) as 1 | 2 | 3] : "color-mix(in srgb, var(--text) 18%, transparent)"} />
-          </span>
-        ))}
-        <div className="relative">
-          <Trophy className="mx-auto mb-2 text-[#e6b84a]" size={34} />
-          <h1 className="text-4xl font-extrabold tracking-tight text-text md:text-5xl">{T(TXT.title)}</h1>
-          <p className="mt-2 text-base text-muted">{fill(T(TXT.sub), { n: field.length })}</p>
-          <p className="mt-3 inline-flex flex-wrap items-center justify-center gap-2 text-xs">
-            {period === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-3 py-1 font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
-            <span className="inline-flex items-center gap-1 rounded-full border border-border bg-surface/70 px-3 py-1 text-muted"><Sparkles size={12} />{T(TXT.preview)}</span>
-          </p>
-        </div>
-      </section>
+      {/* title line: slim, so the ranking keeps the screen */}
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <h1 className="flex items-center gap-2 text-xl font-extrabold text-text"><Trophy size={20} className="text-[#e6b84a]" />{T(TXT.title)}</h1>
+        <span className="text-sm text-muted">{fill(T(TXT.sub), { n: field.length })}</span>
+        {period === "now" && <span className="rounded-full bg-[#e6b84a]/15 px-2.5 py-0.5 text-xs font-semibold text-[#e6b84a]">{fill(T(TXT.daysLeft), { n: daysLeft })}</span>}
+        <span className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted"><Sparkles size={12} />{T(TXT.preview)}</span>
+      </header>
 
       {/* controls */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-2">
@@ -294,38 +301,13 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
           </section>
         )}
 
-        {/* table */}
-        <section className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[900px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-start text-xs font-semibold text-muted">
-                {[TXT.rank, TXT.trader, TXT.ret, TXT.dd, TXT.win, TXT.trades, TXT.curve, TXT.profit, TXT.badge].map((h, i) => (
-                  <th key={i} className={`px-4 py-3 font-semibold ${i >= 2 && i <= 4 ? "text-end" : "text-start"}`}>{T(h)}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((e) => (
-                <tr key={e.id} className={`border-b border-border/60 last:border-0 ${e.me ? "bg-[#e6b84a]/10" : "hover:bg-[color-mix(in_srgb,var(--text)_3%,transparent)]"}`}>
-                  <td className="w-16 px-4 py-2.5 font-semibold text-muted tnum"><bdi dir="ltr">{e.rank}.</bdi></td>
-                  <td className="px-4 py-2.5">
-                    <span className="flex items-center gap-3">
-                      <HeroAvatar hero={e.hero} size={36} />
-                      <span className="font-semibold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.me && <span className="ms-1.5 text-xs text-[#e6b84a]">({T(TXT.you)})</span>}</span>
-                      {e.verified && <BadgeCheck size={16} className="text-sky-500" aria-label={T(TXT.verified)} />}
-                    </span>
-                  </td>
-                  <td className="px-4 py-2.5 text-end font-bold tnum"><bdi dir="ltr" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi></td>
-                  <td className="px-4 py-2.5 text-end tnum text-text"><bdi dir="ltr">{e.maxDD.toFixed(1)}%</bdi></td>
-                  <td className="px-4 py-2.5 text-end tnum text-text"><bdi dir="ltr">{e.winRate}%</bdi></td>
-                  <td className="px-4 py-2.5"><span className="flex items-center gap-2"><bdi dir="ltr" className="w-7 text-end font-semibold tnum text-text">{e.trades}</bdi><Assets list={e.assets} /></span></td>
-                  <td className="px-4 py-2.5"><Curve pts={e.curve} /></td>
-                  <td className="px-4 py-2.5">{money(e)}</td>
-                  <td className="px-4 py-2.5">{tierChip(e.tier)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* list: compact rows, two columns on wide screens */}
+        <section className="grid gap-x-4 gap-y-1.5 xl:grid-cols-2">
+          {[rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((col, ci) => (
+            <ol key={ci} className="flex flex-col gap-1.5">
+              {col.map((e) => <Row key={e.id} e={e} T={T} money={money} chip={tierChip(e.tier)} />)}
+            </ol>
+          ))}
         </section>
       </>}
 
@@ -356,34 +338,62 @@ function Toggle({ on, set, label, icon }: { on: boolean; set: (v: boolean) => vo
   );
 }
 
-function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode }) {
-  const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
+/** One rank in the list: rank, face, name with trades and assets under it, return with DD and win rate under it,
+ *  curve, profit, badge. Everything sits close so a row reads in one glance. */
+function Row({ e, T, money, chip }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode }) {
   return (
-    <div className={`relative flex flex-col items-center overflow-hidden rounded-3xl border p-5 text-center ${first ? "lg:pb-8 lg:pt-7" : ""}`}
-      style={{ borderColor: `color-mix(in srgb, ${c} 45%, transparent)`, background: `radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, ${c} 20%, transparent), transparent 70%), var(--surface)` }}>
-      {first && <Crown size={30} className="mb-1" style={{ color: c }} />}
-      <Laurel n={n} />
-      <div className="mt-2"><HeroAvatar hero={e.hero} size={first ? 96 : 72} ring={c} /></div>
-      <p className="mt-3 flex items-center gap-1.5 text-lg font-bold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="text-sky-500" />}</p>
-      <bdi dir="ltr" className={`font-extrabold tnum ${first ? "text-3xl" : "text-2xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
-      <div className="mt-3 grid w-full grid-cols-3 gap-2 text-xs">
-        <Stat k="Max DD" v={`${e.maxDD.toFixed(1)}%`} />
-        <Stat k={T(TXT.win)} v={`${e.winRate}%`} />
-        <Stat k={T(TXT.trades)} v={String(e.trades)} />
+    <li className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+      <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{e.rank}</bdi>
+      <HeroAvatar hero={e.hero} size={40} />
+      <div className="min-w-0">
+        <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
+          <bdi dir="ltr" className="truncate">@{e.name}</bdi>
+          {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
+          {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
       </div>
-      <div className="mt-3 flex w-full items-center justify-between gap-2"><Curve pts={e.curve} w={first ? 200 : 150} h={36} />{money(e)}</div>
-      <span className="mt-3 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: c, background: `color-mix(in srgb, ${c} 15%, transparent)` }}>
-        {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
-      </span>
-    </div>
+      <div className="text-end">
+        <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
+        <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
+      </div>
+      <span className="hidden sm:block"><Curve pts={e.curve} w={112} h={30} /></span>
+      <span className="hidden text-end text-sm sm:block">{money(e)}</span>
+      <span className="justify-self-end">{chip}</span>
+    </li>
   );
 }
 
-function Stat({ k, v }: { k: string; v: string }) {
+/** A Top 3 card: the hero's Gloria portrait is the picture, the result sits on a dark fade at the bottom. */
+function Podium({ e, T, money }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode }) {
+  const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
+  const [x, y] = FACE[e.hero];
   return (
-    <div className="rounded-xl bg-[color-mix(in_srgb,var(--text)_5%,transparent)] px-2 py-1.5">
-      <p className="text-muted">{k}</p>
-      <bdi dir="ltr" className="font-bold tnum text-text">{v}</bdi>
+    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 ${first ? "min-h-[400px]" : "min-h-[340px]"}`}
+      style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
+      {/* zoomed past the portrait's own side captions, on the face */}
+      <div className="absolute inset-0" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "auto 150%", backgroundPosition: `${centre(x, 0.6)} ${centre(y + 0.12, 0.67)}` }} />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
+      <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
+        {first && <Crown size={18} style={{ color: c }} />}<Laurel n={n} />
+      </div>
+      <div className="relative p-4 text-white">
+        <div className="flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 truncate text-lg font-bold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}</p>
+            <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: c, background: "rgba(0,0,0,0.5)", boxShadow: `inset 0 0 0 1px ${c}` }}>
+              {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
+            </span>
+          </div>
+          <bdi dir="ltr" className={`shrink-0 font-extrabold tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "#4ade80" }}>{pct(e.returnPct)}</bdi>
+        </div>
+        <div className="mt-3 flex items-center gap-3 text-xs text-white/75">
+          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.maxDD.toFixed(1)}%</bdi> DD</span>
+          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.winRate}%</bdi> {T(TXT.win)}</span>
+          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.trades}</bdi> {T(TXT.trades)}</span>
+          <span className="ms-auto">{money(e)}</span>
+        </div>
+      </div>
     </div>
   );
 }
