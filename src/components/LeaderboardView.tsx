@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, CandlestickChart, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, CalendarDays, CandlestickChart, Check, LayoutList, PieChart, Wallet, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -327,11 +327,14 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       {sharing && shareInfo && <LeaderboardShare info={shareInfo} face={FACE[shareInfo.hero]} text={shareText} onClose={() => setSharing(false)}
         words={{ title: T(TXT.shareTitle), download: T(TXT.download), share: T(TXT.share), copy: T(TXT.copyText), copied: T(TXT.copied), close: T(TXT.closeW) }} />}
       {/* every filter in one bar */}
-      <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-surface p-2">
-        <Pick label={T(TXT.fTime)} value={time} set={setTime} options={[["now", T(TXT.thisMonth)], ["last", T(TXT.lastMonth)]]} />
-        <Pick label={T(TXT.fKind)} value={kind} set={setKind} options={KINDS.map((k) => [k, T(TXT[k]), T(TXT[`${k}R` as const]), mine?.kind === k] as const)} />
-        <Pick label={T(TXT.fSize)} value={size} set={setSize} options={SIZES.map((z) => [z, T(TXT[z]), T(TXT[`${z}R` as const]), mine?.size === z] as const)} />
-        <Pick label={T(TXT.fView)} value={view} set={setView} options={[["ranking", T(TXT.vRanking)], ["podium", T(TXT.vPodium)], ["legends", T(TXT.legends)], ["worst", T(TXT.vWorst)], ["rules", T(TXT.rulesTab)]]} />
+      <section className="flex flex-wrap items-center gap-2">
+        {/* one command bar: the filters split by thin lines; a gold dot marks a filter moved off its default */}
+        <div className="flex flex-wrap items-stretch rounded-2xl border border-border bg-surface [&>*+*]:border-s [&>*+*]:border-border [&>*:first-child>button]:rounded-s-2xl [&>*:last-child>button]:rounded-e-2xl">
+          <Pick icon={<CalendarDays size={15} />} label={T(TXT.fTime)} value={time} set={setTime} changed={time !== "now"} options={[["now", T(TXT.thisMonth)], ["last", T(TXT.lastMonth)]]} />
+          <Pick icon={<Wallet size={15} />} label={T(TXT.fKind)} value={kind} set={setKind} changed={kind !== (mine?.kind ?? "live")} options={KINDS.map((k) => [k, T(TXT[k]), T(TXT[`${k}R` as const]), mine?.kind === k] as const)} />
+          <Pick icon={<PieChart size={15} />} label={T(TXT.fSize)} value={size} set={setSize} changed={size !== (mine?.size ?? "small")} options={SIZES.map((z) => [z, T(TXT[z]), T(TXT[`${z}R` as const]), mine?.size === z] as const)} />
+          <Pick icon={<LayoutList size={15} />} label={T(TXT.fView)} value={view} set={setView} changed={view !== "ranking"} options={[["ranking", T(TXT.vRanking)], ["podium", T(TXT.vPodium)], ["legends", T(TXT.legends)], ["worst", T(TXT.vWorst)], ["rules", T(TXT.rulesTab)]]} />
+        </div>
         <span className="ms-auto flex items-center gap-2">
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
@@ -345,7 +348,8 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
               <Toggle on={isProp} set={flip("mizan-lb-prop", setIsProp)} label={T(TXT.isProp)} icon={<ShieldCheck size={14} />} />
             </Menu>
           )}
-          {shareInfo && <button type="button" onClick={() => setSharing(true)} className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-semibold text-text hover:bg-primary-tint">
+          {shareInfo && <button type="button" onClick={() => setSharing(true)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold text-[#1a1205] shadow-[0_0_14px_-6px_#e6b84a] transition hover:brightness-110"
+            style={{ background: "linear-gradient(135deg, #f3d27a, #e6b84a 50%, #b98a22)" }}>
             <Share2 size={14} />{T(TXT.share)}
           </button>}
         </span>
@@ -452,16 +456,18 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
 }
 
 /** A filter: a small button that shows its label and current choice, and opens the choices under it. */
-function Pick<V extends string>({ label, value, set, options }: { label: string; value: V; set: (v: V) => void; options: readonly (readonly [V, string, string?, boolean?])[] }) {
+function Pick<V extends string>({ label, value, set, options, icon, changed }: { label: string; value: V; set: (v: V) => void; options: readonly (readonly [V, string, string?, boolean?])[]; icon?: ReactNode; changed?: boolean }) {
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o[0] === value);
   return (
-    <span className="relative">
+    <span className="relative flex">
       <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}
-        className={`inline-flex min-h-[38px] items-center gap-2 rounded-xl border px-3 text-sm transition-colors ${open ? "border-[#e6b84a]/60" : "border-border hover:border-[color-mix(in_srgb,var(--text)_25%,transparent)]"}`}>
+        className="group/pick relative inline-flex min-h-[42px] items-center gap-2 px-4 text-sm transition-colors hover:bg-[color-mix(in_srgb,var(--text)_4%,transparent)]">
+        {changed ? <span className="h-[7px] w-[7px] rounded-full bg-[#e6b84a] shadow-[0_0_8px_#e6b84a]" /> : <span className="text-muted">{icon}</span>}
         <span className="text-muted">{label}</span>
         <span className="font-semibold text-text">{cur?.[1]}</span>
         <ChevronDown size={14} className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+        <span className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#e6b84a] transition-opacity ${open ? "opacity-100" : "opacity-0 group-hover/pick:opacity-100"}`} />
       </button>
       {open && <>
         <span className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
@@ -488,12 +494,14 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   return (
     <span className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}
-        className={`inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border px-3 text-sm font-semibold text-text ${open ? "border-[#e6b84a]/60" : "border-border hover:bg-primary-tint"}`}>
-        {icon}{label}<ChevronDown size={14} className="text-muted" />
+        aria-label={label} title={label}
+        className={`inline-flex h-[42px] w-[42px] items-center justify-center rounded-xl border bg-surface text-text transition-colors ${open ? "border-[#e6b84a]/70" : "border-border hover:border-[#e6b84a]/50"}`}>
+        {icon}
       </button>
       {open && <>
         <span className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
         <div role="menu" className="absolute end-0 top-full z-40 mt-1 flex w-[260px] flex-col gap-1.5 rounded-xl border border-border bg-surface p-2 shadow-xl [&>button]:w-full">
+          <p className="px-1 text-xs font-semibold text-muted">{label}</p>
           {children}
         </div>
       </>}
