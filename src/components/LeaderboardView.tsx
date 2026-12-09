@@ -656,9 +656,10 @@ function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: 
   return (
     <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 bg-black ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
-      {/* the hero as made, on its own black: head to waist, the face near the top, centred on the card */}
-      <img src={PORTRAIT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[170%] max-w-none"
-        style={{ aspectRatio: "1 / 1", left: "50%", top: `calc(14% - ${y * 170}%)`, transform: `translateX(calc(-50% - ${(x - 0.5) * 100}%))` }} />
+      {/* the hero as made, on its own black: head to waist, the top of the head (about 0.13 above the face) a little
+          under the card's top edge, so the hair is never cut */}
+      <img src={PORTRAIT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[150%] max-w-none"
+        style={{ aspectRatio: "1 / 1", left: "50%", top: `calc(5% - ${Math.max(0, y - 0.13) * 150}%)`, transform: `translateX(calc(-50% - ${(x - 0.5) * 100}%))` }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
       <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
         {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 30 : 26} />{move && <span className="ps-1">{move}</span>}
