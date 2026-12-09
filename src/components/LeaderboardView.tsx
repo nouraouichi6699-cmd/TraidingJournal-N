@@ -177,7 +177,7 @@ function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number
   );
 }
 
-/** The two most traded symbols, then "+n". Clicking them opens every symbol of the month: badge, name, trades and
+/** The most traded symbol (badge and name), then "+n". Clicking it opens every symbol of the month: badge, name, trades and
  *  share. The list is placed on the page itself (fixed), so the row's clipping never cuts it. */
 function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
   const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
@@ -188,7 +188,7 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
     return () => { removeEventListener("keydown", key); removeEventListener("scroll", close, true); removeEventListener("resize", close); };
   }, [at]);
   if (!list.length) return null;
-  const shown = list.slice(0, 2), more = list.length - shown.length;
+  const main = list[0], more = list.length - 1;
   const total = list.reduce((a, b) => a + b.trades, 0) || 1;
   const open = (el: HTMLElement) => {
     const r = el.getBoundingClientRect(), up = r.bottom + 260 > innerHeight;
@@ -197,9 +197,10 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
   return (
     <>
       <button type="button" onClick={(ev) => (at ? setAt(null) : open(ev.currentTarget))} aria-expanded={!!at} aria-label={T(TXT.symbols)}
-        className="flex shrink-0 items-center -space-x-1 rounded-full rtl:space-x-reverse hover:brightness-110">
-        {shown.map((a) => <span key={a.symbol} className="rounded-full ring-2 ring-surface"><SymbolDot symbol={a.symbol} size={22} /></span>)}
-        {more > 0 && <span dir="ltr" className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text ring-2 ring-surface">+{more}</span>}
+        className="flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pe-1 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]">
+        <SymbolDot symbol={main.symbol} size={20} />
+        <bdi dir="ltr" className="text-xs font-semibold text-text">{main.symbol}</bdi>
+        {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
       </button>
       {at && <>
         <span className="fixed inset-0 z-40" onClick={() => setAt(null)} />
