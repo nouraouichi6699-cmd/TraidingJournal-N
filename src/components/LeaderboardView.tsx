@@ -126,15 +126,17 @@ const FACE: Record<Hero, [number, number]> = {
   savage: [0.48, 0.18], sniper: [0.5, 0.17], tank: [0.45, 0.13], warrior: [0.55, 0.17],
 };
 const PORTRAIT = (h: Hero) => `/heroes/${h}.jpg`;
+/** The same hero cut out of its black (transparent WebP), so the card can take the theme's colour. */
+const CUTOUT = (h: Hero) => `/heroes/cut/${h}.webp`;
 /** background-position that centres the point c when a fraction v of the picture shows */
 const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
 
 function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
   const [x, y] = FACE[hero], v = 0.3; // under a third of the picture: the head and shoulders
   return (
-    <span className="relative inline-block shrink-0 rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]" role="img" aria-hidden="true"
+    <span className={`lb-hero lb-hero-${hero} relative inline-block shrink-0 rounded-full`} role="img" aria-hidden="true"
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
-        backgroundImage: `url(${PORTRAIT(hero)})`, backgroundSize: `auto ${100 / v}%`,
+        backgroundImage: `url(${CUTOUT(hero)})`, backgroundSize: `auto ${100 / v}%`, backgroundRepeat: "no-repeat",
         backgroundPosition: `${centre(x, v)} ${centre(y + 0.04, v)}` }} />
   );
 }
@@ -652,34 +654,31 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
 /** A Top 3 card: the hero's picture on its own black, the result on a dark fade at the bottom. */
 function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
-  const [x, y] = FACE[e.hero];
+  const [, y] = FACE[e.hero];
   return (
-    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 bg-black ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
+    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[290px]" : "h-[250px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
-      {/* the hero as made, on its own black: head to waist, the top of the head (about 0.13 above the face) a little
-          under the card's top edge, so the hair is never cut */}
-      <img src={PORTRAIT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[150%] max-w-none"
-        style={{ aspectRatio: "1 / 1", left: "50%", top: `calc(5% - ${Math.max(0, y - 0.13) * 150}%)`, transform: `translateX(calc(-50% - ${(x - 0.5) * 100}%))` }} />
-      <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
-      <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
-        {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 30 : 26} />{move && <span className="ps-1">{move}</span>}
-      </div>
-      <div className="relative p-4 text-white">
-        <div className="flex items-end justify-between gap-3">
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 truncate text-lg font-bold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-400" />}</p>
-            <span className="mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: c, background: "rgba(0,0,0,0.5)", boxShadow: `inset 0 0 0 1px ${c}` }}>
-              {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
-            </span>
-          </div>
-          <bdi dir="ltr" className={`shrink-0 font-extrabold tnum ${first ? "text-3xl" : "text-2xl"}`} style={{ color: "#4ade80" }}>{pct(e.returnPct)}</bdi>
+      {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
+          the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
+          off the card */}
+      <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[150%] max-w-none rtl:-scale-x-100"
+        style={{ aspectRatio: "1 / 1", insetInlineEnd: "-24%", top: `calc(5% - ${Math.max(0, y - 0.13) * 150}%)` }} />
+      {/* the player's data in the empty half */}
+      <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
+        <div className="flex items-center gap-1.5">
+          {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 28 : 24} />{move && <span className="ps-1">{move}</span>}
         </div>
-        <div className="mt-3 flex items-center gap-3 text-xs text-white/75">
-          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.maxDD.toFixed(1)}%</bdi> DD</span>
-          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.winRate}%</bdi> {T(TXT.win)}</span>
-          <span><bdi dir="ltr" className="font-bold text-white tnum">{e.trades}</bdi> {T(TXT.trades)}</span>
-          <span className="ms-auto">{money(e)}</span>
+        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
+        <span className="inline-flex items-center gap-1 self-start rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: `color-mix(in srgb, ${c} 75%, currentColor)`, boxShadow: `inset 0 0 0 1px ${c}` }}>
+          {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
+        </span>
+        <bdi dir="ltr" className={`mt-auto font-black tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
+        <div className="flex items-start gap-4 text-[11px] opacity-75">
+          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.maxDD.toFixed(1)}%</bdi>DD</span>
+          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.winRate}%</bdi>{T(TXT.win)}</span>
+          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.trades}</bdi>{T(TXT.trades)}</span>
         </div>
+        <span className="text-xs">{money(e)}</span>
       </div>
     </div>
   );
