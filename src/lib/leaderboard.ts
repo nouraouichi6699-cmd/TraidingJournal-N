@@ -35,11 +35,13 @@ export interface Entry {
   days: number;
   bestShare: number; // % of the month's profit from the best trade
   maxRisk: number | null; // % of the account; null when no stop loss was set
-  assets: string[];
+  assets: Asset[]; // every symbol traded in the month, most traded first
   curve: number[]; // cumulative return % after each trade
   profit: number | null; // in dollars, only when the trader chose to show it
   me?: boolean;
 }
+
+export interface Asset { symbol: string; trades: number }
 
 export type Break = "dd" | "share" | "risk" | "trades" | "days" | "verified";
 
@@ -118,7 +120,7 @@ export function entryOf(acc: Account, trades: Trade[], month: string, opts: { na
     trades: inMonth.length, days: days.size,
     bestShare: run > 0 ? round((best / run) * 100) : 0,
     maxRisk: null, // stop distance alone can't give account risk without the contract size: not judged yet
-    assets: [...assets.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s).slice(0, 3),
+    assets: [...assets.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([symbol, n]) => ({ symbol, trades: n })),
     curve: curve.map(round), profit: opts.showMoney ? Math.round(run * 100) / 100 : null,
   };
 }
@@ -128,7 +130,20 @@ const round = (n: number) => Math.round(n * 100) / 100;
 // ---- demo data until the live competition opens ----
 
 const NAMES = ["FalconX", "NightOwl", "Zen_Trader", "GoldRanger", "PipHunter", "SilentWolf", "AtlasFX", "Nomad", "LastHope", "Kairos", "BlueLion", "Sahara", "Medina", "Carthage", "Orion", "Vega", "Rook", "Tide", "Ember", "Echo", "Saber", "Jasmine", "Hannibal", "Olive", "Djerba", "Kelibia", "Sirocco", "Phoenix", "Granite", "Maple", "Cobalt", "Onyx", "Quartz", "Raven", "Summit", "Delta", "Monk", "Comet", "Nova", "Harbor", "Lynx", "Pine", "Storm", "Ivory", "Atlas2", "Bishop", "Cedar", "Dune", "Flint", "Gale", "Haze", "Iris", "Jade", "Karma", "Lotus", "Mirage", "Nile", "Opal", "Prism", "Quill"];
-const ASSETS = ["XAUUSD", "NAS100", "EURUSD", "GBPUSD", "US30", "BTCUSD", "USDJPY", "GBPJPY"];
+const ASSETS = ["XAUUSD", "NAS100", "EURUSD", "GBPUSD", "US30", "BTCUSD", "USDJPY", "GBPJPY", "ETHUSD", "XAGUSD", "AUDUSD", "GER40", "USOIL", "EURJPY"];
+
+/** A sample trader's symbols: one main market and a tail of others, the month's trades shared out between them. */
+function demoAssets(id: string, trades: number): Asset[] {
+  const r = rng(hash(id + "assets"));
+  const n = Math.min(trades, 1 + Math.floor(r() ** 2 * 8));
+  const picked = new Set<string>([ASSETS[Math.floor(r() * 3)]]);
+  while (picked.size < n) picked.add(ASSETS[Math.floor(r() * ASSETS.length)]);
+  const w = [...picked].map((_, i) => (i === 0 ? 3 + r() * 4 : 0.4 + r()));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const out = [...picked].map((symbol, i) => ({ symbol, trades: Math.max(1, Math.round((w[i] / sum) * trades)) }));
+  out[0].trades += trades - out.reduce((a, b) => a + b.trades, 0); // the counts add up to the trades
+  return out.sort((a, b) => b.trades - a.trades);
+}
 
 function rng(seed: number) {
   let s = seed >>> 0 || 1;
@@ -148,14 +163,14 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
     const steps = Math.min(trades, 24);
     let v = 0;
     for (let k = 1; k <= steps; k++) { v += (ret / steps) * (0.4 + r() * 1.2) + (r() - 0.5) * dd * 0.3; curve.push(round(k === steps ? ret : v)); }
-    const a = Array.from(new Set([ASSETS[Math.floor(r() * 3)], ASSETS[Math.floor(r() * ASSETS.length)], ASSETS[Math.floor(r() * ASSETS.length)]])).slice(0, 1 + Math.floor(r() * 3));
+    r(); r(); r(); r(); // the old asset draws, kept so the rest of the sample stays the same
     const bal = { micro: 300, small: 2500, medium: 20000, large: 120000 }[size];
     return {
       id: `${kind}-${size}-${i}`, name: NAMES[(i + hash(month)) % NAMES.length] + (i >= NAMES.length ? `_${i}` : ""), hero: HEROES[Math.floor(r() * HEROES.length)],
       verified: r() > 0.04, kind, size, returnPct: round(ret), maxDD: round(dd),
       winRate: Math.round(35 + r() * 55), trades, days: Math.min(22, 3 + Math.floor(r() * 20)),
       bestShare: round(r() < 0.08 ? 55 + r() * 40 : 8 + r() * 35), maxRisk: round(0.5 + r() * (r() < 0.05 ? 14 : 4)),
-      assets: a, curve, profit: r() > 0.6 ? Math.round((ret / 100) * bal * 100) / 100 : null,
+      assets: demoAssets(`${kind}-${size}-${i}-${month}`, trades), curve, profit: r() > 0.6 ? Math.round((ret / 100) * bal * 100) / 100 : null,
     };
   });
 }

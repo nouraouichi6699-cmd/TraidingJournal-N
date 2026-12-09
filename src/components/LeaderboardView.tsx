@@ -1,6 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
@@ -27,6 +27,7 @@ const TXT = {
   download: X("Download", "تحميل", "Télécharger"),
   copyText: X("Copy text", "انسخ النص", "Copier le texte"),
   closeW: X("Close", "سكّر", "Fermer"),
+  symbols: X("Symbols traded", "الرموز المتداولة", "Symboles tradés"),
   isNew: X("NEW", "جديد", "NOUV."),
   moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
@@ -176,14 +177,57 @@ function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number
   );
 }
 
-/** Up to three symbol badges, overlapping, then "+n"; each names its symbol on hover. */
-function Assets({ list }: { list: string[] }) {
-  const shown = list.slice(0, 3), more = list.length - shown.length;
+/** The two most traded symbols, then "+n". Clicking them opens every symbol of the month: badge, name, trades and
+ *  share. The list is placed on the page itself (fixed), so the row's clipping never cuts it. */
+function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
+  const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
+  useEffect(() => {
+    if (!at) return;
+    const close = () => setAt(null), key = (e: KeyboardEvent) => e.key === "Escape" && close();
+    addEventListener("keydown", key); addEventListener("scroll", close, true); addEventListener("resize", close);
+    return () => { removeEventListener("keydown", key); removeEventListener("scroll", close, true); removeEventListener("resize", close); };
+  }, [at]);
+  if (!list.length) return null;
+  const shown = list.slice(0, 2), more = list.length - shown.length;
+  const total = list.reduce((a, b) => a + b.trades, 0) || 1;
+  const open = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect(), up = r.bottom + 260 > innerHeight;
+    setAt({ x: Math.min(r.left, innerWidth - 260), y: up ? r.top - 6 : r.bottom + 6, up });
+  };
   return (
-    <span className="flex shrink-0 items-center -space-x-1 rtl:space-x-reverse" title={list.join(", ")}>
-      {shown.map((a) => <span key={a} className="rounded-full ring-2 ring-surface"><SymbolDot symbol={a} size={22} /></span>)}
-      {more > 0 && <span dir="ltr" className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_12%,transparent)] px-1 text-[9px] font-bold text-muted ring-2 ring-surface">+{more}</span>}
-    </span>
+    <>
+      <button type="button" onClick={(ev) => (at ? setAt(null) : open(ev.currentTarget))} aria-expanded={!!at} aria-label={T(TXT.symbols)}
+        className="flex shrink-0 items-center -space-x-1 rounded-full rtl:space-x-reverse hover:brightness-110">
+        {shown.map((a) => <span key={a.symbol} className="rounded-full ring-2 ring-surface"><SymbolDot symbol={a.symbol} size={22} /></span>)}
+        {more > 0 && <span dir="ltr" className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text ring-2 ring-surface">+{more}</span>}
+      </button>
+      {at && <>
+        <span className="fixed inset-0 z-40" onClick={() => setAt(null)} />
+        <div role="dialog" aria-label={T(TXT.symbols)} className="fixed z-50 w-[250px] rounded-xl border border-border bg-surface p-2 shadow-2xl"
+          style={{ left: at.x, top: at.up ? undefined : at.y, bottom: at.up ? innerHeight - at.y : undefined }}>
+          <p className="px-1 pb-1.5 text-xs font-semibold text-muted">{T(TXT.symbols)} · <bdi dir="ltr">{list.length}</bdi></p>
+          <ul className="flex max-h-[220px] flex-col gap-1 overflow-y-auto">
+            {list.map((a) => {
+              const share = Math.round((a.trades / total) * 100);
+              return (
+                <li key={a.symbol} className="flex items-center gap-2 rounded-lg px-1 py-1">
+                  <SymbolDot symbol={a.symbol} size={24} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2 text-sm">
+                      <bdi dir="ltr" className="font-semibold text-text">{a.symbol}</bdi>
+                      <span className="text-xs text-muted"><bdi dir="ltr" className="tnum">{a.trades}</bdi> · <bdi dir="ltr" className="tnum">{share}%</bdi></span>
+                    </span>
+                    <span className="mt-1 block h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]">
+                      <span className="block h-full rounded-full bg-[#e6b84a]" style={{ width: `${share}%` }} />
+                    </span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </>}
+    </>
   );
 }
 
@@ -552,7 +596,7 @@ function Row({ e, T, money, chip, low, first, move, climber, faller }: { e: Rank
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
           {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
         </p>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} /></p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} T={T} /></p>
       </div>
       <div className="text-end">
         <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>

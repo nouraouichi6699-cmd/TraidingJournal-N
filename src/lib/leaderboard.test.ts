@@ -61,6 +61,8 @@ is("biggest faller", biggestFaller(mv, ["a", "b", "c", "n"]) === "c" && biggestF
 const f = demoField("live", "small", "2026-12");
 is("last week's sample is stable and moves people", same(demoLastWeek(f, "2026-12-07"), demoLastWeek(f, "2026-12-07")) && [...movesOf(rank(f), rank(demoLastWeek(f, "2026-12-07"))).values()].some((m) => m.by !== 0));
 const ew = entryOf(acc, [tr(2, 100, "2026-12-01T10:00"), tr(3, 50, "2026-12-08T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: false, until: "2026-12-07" });
+is("my symbols, most traded first, with counts", same(entryOf(acc, [tr(2, 1, "2026-12-01T10:00"), { ...tr(3, 1, "2026-12-02T10:00"), symbol: "EURUSD" }, tr(4, 1, "2026-12-03T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: false }).assets, [{ symbol: "XAUUSD", trades: 2 }, { symbol: "EURUSD", trades: 1 }]));
+is("sample symbols add up to the trades", demoField("live", "small", "2026-12").every((e) => e.assets.reduce((a, b) => a + b.trades, 0) === e.trades && e.assets.every((x, i, l) => !i || l[i - 1].trades >= x.trades)));
 is("my month until the week began", ew.trades === 1 && ew.returnPct === 10);
 
 console.log(`\n${pass} passed, ${fail} failed`);
