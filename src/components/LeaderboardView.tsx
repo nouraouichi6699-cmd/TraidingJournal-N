@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, CalendarDays, CandlestickChart, Check, LayoutList, PieChart, Wallet, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, BookOpen, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -33,6 +33,7 @@ const TXT = {
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
+  history: X("History", "التاريخ", "Historique"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
   podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
   second: X("Second place", "المرتبة الثانية", "Deuxième place"), third: X("Third place", "المرتبة الثالثة", "Troisième place"),
@@ -234,12 +235,13 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
 
 interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string }
 
-type View = "ranking" | "podium" | "legends" | "worst" | "rules";
+/** What the side drawer shows: a page of the history, or the rules. This month's ranking never leaves the screen. */
+type Panel = "last" | "legends" | "podium" | "worst" | "rules";
+const HISTORY: Panel[] = ["last", "legends", "podium", "worst"];
 
 export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
   const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
-  const [time, setTime] = useState<"now" | "last">("now");
-  const [view, setView] = useState<View>("ranking");
+  const [panel, setPanel] = useState<Panel | null>(null);
   const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
@@ -247,7 +249,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [entered, setEntered] = useState(false); // the entry page is designed last: for now an empty page and a button
 
   const now = new Date();
-  const month = time === "last" ? monthKey(now, 1) : monthKey(now);
+  const month = monthKey(now), lastMonth = monthKey(now, 1);
   const mt5 = accounts.filter((a) => a.platform === "mt5");
   const [accId, setAccId] = useState<string>(() => (mt5[0] ?? accounts[0])?.id ?? "");
   const acc = accounts.find((a) => a.id === accId) ?? mt5[0] ?? accounts[0];
@@ -263,8 +265,8 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     return joined && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list;
   }, [kind, size, month, joined, mine]);
   const ranked = useMemo(() => rank(field), [field]);
-  // where the table stood when the week began (for last month: its final week)
-  const week = weekStart(time === "now" ? now : new Date(now.getFullYear(), now.getMonth(), 0));
+  // where the table stood when the week began
+  const week = weekStart(now);
   const moves = useMemo(() => {
     const before = demoLastWeek(demoField(kind, size, month), week);
     if (joined && acc && mine && mine.kind === kind && mine.size === size) before.push(entryOf(acc, trades, month, { name: mine.name, hero: mine.hero, showMoney, prop: isProp, until: week }));
@@ -273,13 +275,22 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const climber = useMemo(() => biggestClimber(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const faller = useMemo(() => biggestFaller(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const myRank = ranked.find((r) => r.me);
-  const myBreaks: Break[] = mine ? breaks(mine) : [];
   const top = ranked.slice(0, 3);
   const rows = ranked.slice(3, PLACES);
   if (myRank && myRank.rank > PLACES) rows.push(myRank); // still shown when outside the table, under it
   const division = `${T(TXT[kind])} ${T(TXT[size])}`;
 
-  const daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+  // last month, for the history drawer: the final table, your own month included
+  const lastRanked = useMemo(() => {
+    if (panel !== "last") return [];
+    const list = demoField(kind, size, lastMonth);
+    if (joined && acc) {
+      const m = entryOf(acc, trades, lastMonth, { name: name || T(TXT.you), hero, showMoney, prop: isProp });
+      if (m.kind === kind && m.size === size) list.push(m);
+    }
+    return rank(list).slice(0, PLACES);
+  }, [panel, kind, size, lastMonth, joined, acc, trades, name, hero, showMoney, isProp]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const flip = (k: string, set: (v: boolean) => void) => (v: boolean) => { keep(k, v); set(v); };
 
   const shareText = myRank ? `${fill(T(TXT.rankIs), { n: myRank.rank, d: division })} · ${pct(myRank.returnPct)} · Mizan` : `${T(TXT.title)} · Mizan`;
@@ -288,28 +299,18 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     name: mine.name, hero: mine.hero, rank: joined && myRank ? myRank.rank : null, division: `${T(TXT[mine.kind])} ${T(TXT[mine.size])}`, month: monthName,
     returnPct: mine.returnPct, maxDD: mine.maxDD, winRate: mine.winRate, trades: mine.trades, rtl: lang === "ar",
     labels: { title: T(TXT.title), notRanked: T(TXT.notRanked), dd: "DD", win: T(TXT.win), trades: T(TXT.trades) },
-  }, [mine, myRank, joined, monthName, lang]);
+  }, [mine, myRank, joined, monthName, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const needLines = (): string[] => myBreaks.map((b) => {
-    if (!mine) return "";
-    if (b === "trades") return fill(T(TXT.need.trades), { n: RULES.minTrades - mine.trades });
-    if (b === "days") return fill(T(TXT.need.days), { n: RULES.minDays - mine.days });
-    if (b === "verified") return T(TXT.need.verified);
-    if (b === "dd") return fill(T(TXT.need.dd), { v: mine.maxDD.toFixed(1), m: RULES.maxDrawdown });
-    if (b === "share") return fill(T(TXT.need.share), { v: mine.bestShare.toFixed(0), m: RULES.maxTradeShare });
-    return fill(T(TXT.need.risk), { v: (mine.maxRisk ?? 0).toFixed(1), m: RULES.maxRisk });
-  });
+  useEffect(() => {
+    if (!panel) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && setPanel(null);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [panel]);
 
   const money = (e: Entry) => e.profit == null
     ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} />{T(TXT.hidden)}</span>
     : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>;
-
-  const tierChip = (t: Tier) => t && (
-    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold"
-      style={{ color: tierColor(t), background: `color-mix(in srgb, ${tierColor(t)} 14%, transparent)` }}>
-      {t === "master" && <Crown size={12} />}{T(TXT[t])}
-    </span>
-  );
 
   if (!entered) return (
     <div className="flex min-h-[70vh] w-full items-center justify-center rounded-3xl border border-border bg-surface">
@@ -320,20 +321,30 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     </div>
   );
 
-  const past = view === "podium" || view === "legends" ? pastPodiums(kind, size, now) : [];
+  const past = panel === "podium" || panel === "legends" ? pastPodiums(kind, size, now) : [];
+  const histName = (p: Panel) => T(p === "last" ? TXT.lastMonth : p === "legends" ? TXT.legends : p === "podium" ? TXT.vPodium : p === "worst" ? TXT.vWorst : TXT.rulesTab);
+  const inHistory = !!panel && panel !== "rules";
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    <div className={`flex w-full flex-col gap-4 transition-[padding] duration-300 ${panel ? "lg:pe-[min(40vw,760px)]" : ""}`}>
       {sharing && shareInfo && <LeaderboardShare info={shareInfo} face={FACE[shareInfo.hero]} text={shareText} onClose={() => setSharing(false)}
         words={{ title: T(TXT.shareTitle), download: T(TXT.download), share: T(TXT.share), copy: T(TXT.copyText), copied: T(TXT.copied), close: T(TXT.closeW) }} />}
       {/* every filter in one bar */}
       <section className="flex flex-wrap items-center gap-2">
         {/* one command bar: the filters split by thin lines; a gold dot marks a filter moved off its default */}
         <div className="flex flex-wrap items-stretch rounded-2xl border border-border bg-surface [&>*+*]:border-s [&>*+*]:border-border [&>*:first-child>button]:rounded-s-2xl [&>*:last-child>button]:rounded-e-2xl">
-          <Pick icon={<CalendarDays size={15} />} label={T(TXT.fTime)} value={time} set={setTime} changed={time !== "now"} options={[["now", T(TXT.thisMonth)], ["last", T(TXT.lastMonth)]]} />
           <Pick icon={<Wallet size={15} />} label={T(TXT.fKind)} value={kind} set={setKind} changed={kind !== (mine?.kind ?? "live")} options={KINDS.map((k) => [k, T(TXT[k]), T(TXT[`${k}R` as const]), mine?.kind === k] as const)} />
           <Pick icon={<PieChart size={15} />} label={T(TXT.fSize)} value={size} set={setSize} changed={size !== (mine?.size ?? "small")} options={SIZES.map((z) => [z, T(TXT[z]), T(TXT[`${z}R` as const]), mine?.size === z] as const)} />
-          <Pick icon={<LayoutList size={15} />} label={T(TXT.fView)} value={view} set={setView} changed={view !== "ranking"} options={[["ranking", T(TXT.vRanking)], ["podium", T(TXT.vPodium)], ["legends", T(TXT.legends)], ["worst", T(TXT.vWorst)], ["rules", T(TXT.rulesTab)]]} />
+          <Pick icon={<History size={15} />} label={T(TXT.history)} value={(inHistory ? panel : "") as Panel | ""} set={(v) => v && setPanel(v)} changed={inHistory} empty="—"
+            options={HISTORY.map((p) => [p, histName(p)] as const)} />
+          <span className="relative flex">
+            <button type="button" onClick={() => setPanel(panel === "rules" ? null : "rules")} aria-pressed={panel === "rules"}
+              className="group/pick relative inline-flex min-h-[42px] items-center gap-2 px-4 text-sm transition-colors hover:bg-[color-mix(in_srgb,var(--text)_4%,transparent)]">
+              {panel === "rules" ? <span className="h-[7px] w-[7px] rounded-full bg-[#e6b84a] shadow-[0_0_8px_#e6b84a]" /> : <BookOpen size={15} className="text-muted" />}
+              <span className="font-semibold text-text">{T(TXT.rulesTab)}</span>
+              <span className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#e6b84a] transition-opacity ${panel === "rules" ? "opacity-100" : "opacity-0 group-hover/pick:opacity-100"}`} />
+            </button>
+          </span>
         </div>
         <span className="ms-auto flex items-center gap-2">
           {mine && (
@@ -355,108 +366,128 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         </span>
       </section>
 
-      {view === "rules" ? <RulesPage T={T} />
-
-      : view === "legends" ? (
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="text-lg font-bold text-text">{T(TXT.legendsSub)} · {division}</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
-            {past.map(({ month: m, top: [master] }) => (
-              <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
-                <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
-                {master ? <>
-                  <Crown size={18} className="text-[#e6b84a]" />
-                  <HeroAvatar hero={master.hero} size={64} ring={MEDAL[1]} />
-                  <bdi dir="ltr" className="font-bold text-text">@{master.name}</bdi>
-                  <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{pct(master.returnPct)}</bdi>
-                </> : <span className="text-sm text-muted">{T(TXT.noOne)}</span>}
-              </div>
-            ))}
-          </div>
+      {/* this month: always on screen */}
+      {top.length > 0 && (
+        <section className={`grid gap-4 lg:items-end ${panel ? "xl:grid-cols-[1fr_1.25fr_1fr]" : "lg:grid-cols-[1fr_1.25fr_1fr]"}`}>
+          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
         </section>
-      )
+      )}
 
-      : view === "podium" ? (
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="text-lg font-bold text-text">{T(TXT.podiumSub)} · {division}</h2>
-          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {past.map(({ month: m, top: t3 }) => (
-              <div key={m} className="rounded-2xl border border-border p-3">
-                <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
-                {t3.length < 3 ? <p className="mt-2 text-sm text-muted">{T(TXT.noOne)}</p> : (
-                  <ol className="mt-2 flex flex-col gap-2">
-                    {[t3[1], t3[2]].map((e) => (
-                      <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5" style={{ background: `color-mix(in srgb, ${MEDAL[e.rank as 2 | 3]} 10%, transparent)` }}>
-                        <Medal n={e.rank as 2 | 3} size={26} />
-                        <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} />
-                        <span className="min-w-0 flex-1">
-                          <bdi dir="ltr" className="block truncate text-sm font-bold text-text">@{e.name}</bdi>
-                          <span className="text-xs text-muted">{T(e.rank === 2 ? TXT.second : TXT.third)}</span>
-                        </span>
-                        <bdi dir="ltr" className="font-extrabold tnum" style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
-      )
-
-      : view === "worst" ? (
-        <section className="flex flex-col gap-1.5">
-          <h2 className="px-1 text-lg font-bold text-text">{T(TXT.worstSub)} · {division}</h2>
-          <ol className="grid gap-x-4 gap-y-1.5 min-[1680px]:grid-cols-2">
-            {worst(field).map((e, i) => (
-              <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
-                <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
-                <HeroAvatar hero={e.hero} size={40} />
-                <div className="min-w-0">
-                  <bdi dir="ltr" className="block truncate text-sm font-semibold text-text">@{e.name}</bdi>
-                  <p className="mt-0.5 flex flex-wrap gap-1">
-                    {e.out.length ? e.out.map((b) => <span key={b} className="rounded-full bg-[color-mix(in_srgb,var(--loss)_14%,transparent)] px-2 text-[11px] font-semibold" style={{ color: "var(--loss)" }}>{T(TXT.outTag[b])}</span>)
-                      : <span className="text-[11px] text-muted">{T(TXT.stillRanked)}</span>}
-                  </p>
-                </div>
-                <div className="text-end">
-                  <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
-                  <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
-                </div>
-                <span className="hidden sm:block"><Curve pts={e.curve} w={112} h={30} /></span>
-              </li>
-            ))}
+      {/* list: compact rows, two columns only when each row still has room (1680px and up, drawer closed) */}
+      <section className={`grid gap-x-4 gap-y-1.5 ${panel ? "" : "min-[1680px]:grid-cols-2"}`}>
+        {(panel ? [rows] : [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))]).map((col, ci) => (
+          <ol key={ci} className="flex flex-col gap-1.5">
+            {col.map((e) => {
+              const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
+              return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
+                move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />;
+            })}
           </ol>
-        </section>
-      )
+        ))}
+      </section>
 
-      : <>
-        {/* podium: 2 · 1 · 3 */}
-        {top.length > 0 && (
-          <section className="grid gap-4 lg:grid-cols-[1fr_1.25fr_1fr] lg:items-end">
-            {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
-          </section>
-        )}
+      {/* the side drawer: history or rules, beside the ranking */}
+      {panel && <>
+        <span className="fixed inset-0 z-40" onClick={() => setPanel(null)} aria-hidden="true" />
+        <aside role="dialog" aria-label={histName(panel)}
+          className="lb-drawer fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-border bg-surface shadow-2xl sm:w-[min(40vw,760px)] sm:min-w-[440px]">
+          <header className="flex items-center gap-2 border-b border-border px-4 py-3">
+            {panel === "rules" ? <BookOpen size={18} className="text-[#e6b84a]" /> : <History size={18} className="text-[#e6b84a]" />}
+            <h2 className="text-base font-bold text-text">{panel === "rules" ? T(TXT.rulesTab) : T(TXT.history)}</h2>
+            <span className="text-sm text-muted">· {division}</span>
+            <button type="button" onClick={() => setPanel(null)} aria-label={T(TXT.closeW)} className="ms-auto rounded-lg p-1.5 text-muted hover:text-text"><Close size={18} /></button>
+          </header>
+          {inHistory && (
+            <nav className="flex gap-1 border-b border-border px-3 py-2" role="tablist">
+              {HISTORY.map((p) => (
+                <button key={p} type="button" role="tab" aria-selected={panel === p} onClick={() => setPanel(p)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors ${panel === p ? "bg-[#e6b84a]/15 text-[#e6b84a]" : "text-muted hover:text-text"}`}>{histName(p)}</button>
+              ))}
+            </nav>
+          )}
+          <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            {panel === "rules" ? <RulesPage T={T} narrow />
 
-        {/* list: compact rows, two columns only when each row still has room (1680px and up) */}
-        <section className="grid gap-x-4 gap-y-1.5 min-[1680px]:grid-cols-2">
-          {[rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((col, ci) => (
-            <ol key={ci} className="flex flex-col gap-1.5">
-              {col.map((e) => {
-                const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
-                return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
-                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />;
-              })}
-            </ol>
-          ))}
-        </section>
+            : panel === "last" ? (
+              <ol className="flex flex-col gap-1.5">
+                <p className="px-1 pb-1 text-sm text-muted">{T(TXT.final)} · <bdi dir="ltr">{lastMonth}</bdi></p>
+                {lastRanked.map((e) => <Row key={e.id} e={e} T={T} money={money} low={e.rank > PLACES - BOTTOM} first={e.rank === PLACES - BOTTOM + 1} />)}
+              </ol>
+            )
+
+            : panel === "legends" ? (
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-3">
+                {past.map(({ month: m, top: [master] }) => (
+                  <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
+                    <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
+                    {master ? <>
+                      <Crown size={18} className="text-[#e6b84a]" />
+                      <HeroAvatar hero={master.hero} size={64} ring={MEDAL[1]} />
+                      <bdi dir="ltr" className="font-bold text-text">@{master.name}</bdi>
+                      <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{pct(master.returnPct)}</bdi>
+                    </> : <span className="text-sm text-muted">{T(TXT.noOne)}</span>}
+                  </div>
+                ))}
+              </div>
+            )
+
+            : panel === "podium" ? (
+              <div className="grid gap-3 xl:grid-cols-2">
+                {past.map(({ month: m, top: t3 }) => (
+                  <div key={m} className="rounded-2xl border border-border p-3">
+                    <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
+                    {t3.length < 3 ? <p className="mt-2 text-sm text-muted">{T(TXT.noOne)}</p> : (
+                      <ol className="mt-2 flex flex-col gap-2">
+                        {[t3[1], t3[2]].map((e) => (
+                          <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5" style={{ background: `color-mix(in srgb, ${MEDAL[e.rank as 2 | 3]} 10%, transparent)` }}>
+                            <Medal n={e.rank as 2 | 3} size={26} />
+                            <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} />
+                            <span className="min-w-0 flex-1">
+                              <bdi dir="ltr" className="block truncate text-sm font-bold text-text">@{e.name}</bdi>
+                              <span className="text-xs text-muted">{T(e.rank === 2 ? TXT.second : TXT.third)}</span>
+                            </span>
+                            <bdi dir="ltr" className="font-extrabold tnum" style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )
+
+            : (
+              <ol className="flex flex-col gap-1.5">
+                <p className="px-1 pb-1 text-sm text-muted">{T(TXT.worstSub)}</p>
+                {worst(field).map((e, i) => (
+                  <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_90px] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
+                    <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
+                    <HeroAvatar hero={e.hero} size={40} />
+                    <div className="min-w-0">
+                      <bdi dir="ltr" className="block truncate text-sm font-semibold text-text">@{e.name}</bdi>
+                      <p className="mt-0.5 flex flex-wrap gap-1">
+                        {e.out.length ? e.out.map((b) => <span key={b} className="rounded-full bg-[color-mix(in_srgb,var(--loss)_14%,transparent)] px-2 text-[11px] font-semibold" style={{ color: "var(--loss)" }}>{T(TXT.outTag[b])}</span>)
+                          : <span className="text-[11px] text-muted">{T(TXT.stillRanked)}</span>}
+                      </p>
+                    </div>
+                    <div className="text-end">
+                      <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
+                      <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
+                    </div>
+                    <span className="hidden sm:block"><Curve pts={e.curve} w={90} h={30} /></span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </aside>
       </>}
     </div>
   );
 }
 
 /** A filter: a small button that shows its label and current choice, and opens the choices under it. */
-function Pick<V extends string>({ label, value, set, options, icon, changed }: { label: string; value: V; set: (v: V) => void; options: readonly (readonly [V, string, string?, boolean?])[]; icon?: ReactNode; changed?: boolean }) {
+function Pick<V extends string>({ label, value, set, options, icon, changed, empty }: { label: string; value: V | ""; set: (v: V) => void; options: readonly (readonly [V, string, string?, boolean?])[]; icon?: ReactNode; changed?: boolean; empty?: string }) {
   const [open, setOpen] = useState(false);
   const cur = options.find((o) => o[0] === value);
   return (
@@ -465,7 +496,7 @@ function Pick<V extends string>({ label, value, set, options, icon, changed }: {
         className="group/pick relative inline-flex min-h-[42px] items-center gap-2 px-4 text-sm transition-colors hover:bg-[color-mix(in_srgb,var(--text)_4%,transparent)]">
         {changed ? <span className="h-[7px] w-[7px] rounded-full bg-[#e6b84a] shadow-[0_0_8px_#e6b84a]" /> : <span className="text-muted">{icon}</span>}
         <span className="text-muted">{label}</span>
-        <span className="font-semibold text-text">{cur?.[1]}</span>
+        <span className="font-semibold text-text">{cur?.[1] ?? empty}</span>
         <ChevronDown size={14} className={`text-muted transition-transform ${open ? "rotate-180" : ""}`} />
         <span className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full bg-[#e6b84a] transition-opacity ${open ? "opacity-100" : "opacity-0 group-hover/pick:opacity-100"}`} />
       </button>
@@ -509,7 +540,7 @@ function Menu({ label, icon, children }: { label: string; icon: ReactNode; child
   );
 }
 
-function RulesPage({ T }: { T: (l: L) => string }) {
+function RulesPage({ T, narrow }: { T: (l: L) => string; narrow?: boolean }) {
   const rules: [string, L, L][] = [
     [fill(T(TXT.r1), { m: RULES.maxDrawdown }), TXT.w1, TXT.e1],
     [fill(T(TXT.r2), { m: RULES.maxTradeShare }), TXT.w2, TXT.e2],
@@ -524,7 +555,7 @@ function RulesPage({ T }: { T: (l: L) => string }) {
         <h2 className="flex items-center gap-2 text-lg font-bold text-text"><Info size={18} className="text-[#e6b84a]" />{T(TXT.rulesT)}</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted">{T(TXT.rulesSub)}</p>
       </section>
-      <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <section className={`grid gap-3 ${narrow ? "xl:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3"}`}>
         {rules.map(([title, why, ex], i) => (
           <article key={i} className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
             <h3 className="flex items-start gap-2 text-base font-bold text-text">
@@ -535,7 +566,7 @@ function RulesPage({ T }: { T: (l: L) => string }) {
           </article>
         ))}
       </section>
-      <section className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <section className={`grid gap-3 ${narrow ? "" : "lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"}`}>
         <div className="rounded-2xl border border-border bg-surface p-4">
           <h3 className="text-base font-bold text-text">{T(TXT.divT)}</h3>
           <p className="mt-1 text-sm text-muted">{T(TXT.divSub)}</p>
