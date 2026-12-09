@@ -120,25 +120,22 @@ const pct = (n: number, sign = true) => `${sign && n > 0 ? "+" : ""}${n.toFixed(
 const store = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v == null ? d : v === "1"; } catch { return d; } };
 const keep = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* private mode */ } };
 
-/** Where each Gloria portrait's face sits, as a share of the picture (x, y). */
+/** Where each hero's face sits in its picture (public/heroes, square, black background), as a share of it (x, y). */
 const FACE: Record<Hero, [number, number]> = {
-  assassin: [0.34, 0.24], elf: [0.58, 0.26], healer: [0.56, 0.23], mage: [0.57, 0.32], rogue: [0.53, 0.32],
-  savage: [0.55, 0.26], sniper: [0.55, 0.27], tank: [0.49, 0.19], warrior: [0.55, 0.23],
+  assassin: [0.53, 0.17], elf: [0.5, 0.2], healer: [0.5, 0.17], mage: [0.45, 0.19], rogue: [0.5, 0.2],
+  savage: [0.48, 0.18], sniper: [0.5, 0.17], tank: [0.45, 0.13], warrior: [0.55, 0.17],
 };
-/** where a podium band centres when the face sits too close to a caption (the assassin's is on the left) */
-const BAND_X: Partial<Record<Hero, number>> = { assassin: 0.46 };
-const BAND = 0.4; // share of a portrait's width shown sharp on a podium card: the face, never the side captions
-const PORTRAIT = (h: Hero) => `/gloria-portraits/${h}-portrait.jpg`;
+const PORTRAIT = (h: Hero) => `/heroes/${h}.jpg`;
 /** background-position that centres the point c when a fraction v of the picture shows */
 const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
 
 function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
-  const [x, y] = FACE[hero], v = 0.36; // a third of the picture's height: the head and shoulders
+  const [x, y] = FACE[hero], v = 0.3; // under a third of the picture: the head and shoulders
   return (
     <span className="relative inline-block shrink-0 rounded-full bg-[color-mix(in_srgb,var(--text)_6%,transparent)]" role="img" aria-hidden="true"
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
         backgroundImage: `url(${PORTRAIT(hero)})`, backgroundSize: `auto ${100 / v}%`,
-        backgroundPosition: `${centre(x, v / 1.5)} ${centre(y, v)}` }} />
+        backgroundPosition: `${centre(x, v)} ${centre(y + 0.04, v)}` }} />
   );
 }
 
@@ -652,20 +649,16 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
     </li>
   </>);
 }
-
-/** A Top 3 card: the hero's Gloria portrait is the picture, the result sits on a dark fade at the bottom. */
+/** A Top 3 card: the hero's picture on its own black, the result on a dark fade at the bottom. */
 function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [x, y] = FACE[e.hero];
   return (
-    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
+    <div className={`relative flex flex-col justify-end overflow-hidden rounded-3xl border-2 bg-black ${first ? "min-h-[290px]" : "min-h-[250px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
-      {/* the portrait's side captions stay out: a blurred, dark copy fills the card, and only a band around the
-          face is shown sharp, its edges faded into the blur */}
-      <div className="absolute inset-0 scale-110" style={{ backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: "cover", backgroundPosition: "center", filter: "blur(18px) brightness(0.45) saturate(1.2)" }} />
-      <div className="absolute inset-y-0 left-1/2 w-[62%] -translate-x-1/2" style={{
-        backgroundImage: `url(${PORTRAIT(e.hero)})`, backgroundSize: `${100 / BAND}% auto`, backgroundPosition: `${centre(BAND_X[e.hero] ?? x, BAND)} ${centre(y, 0.55)}`,
-        WebkitMaskImage: "linear-gradient(to right, transparent, #000 22%, #000 78%, transparent)", maskImage: "linear-gradient(to right, transparent, #000 22%, #000 78%, transparent)" }} />
+      {/* the hero as made, on its own black: head to waist, the face near the top, centred on the card */}
+      <img src={PORTRAIT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[170%] max-w-none"
+        style={{ aspectRatio: "1 / 1", left: "50%", top: `calc(14% - ${y * 170}%)`, transform: `translateX(calc(-50% - ${(x - 0.5) * 100}%))` }} />
       <div className="absolute inset-0" style={{ background: "linear-gradient(to top, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.75) 38%, rgba(0,0,0,0.1) 70%, transparent 100%)" }} />
       <div className="absolute start-3 top-3 flex items-center gap-1.5 rounded-full bg-black/55 px-2 py-1 backdrop-blur-sm">
         {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 30 : 26} />{move && <span className="ps-1">{move}</span>}

@@ -31,7 +31,7 @@ export async function drawShareCard(s: ShareInfo, face: [number, number]): Promi
   c.width = W; c.height = H;
   const g = c.getContext("2d");
   if (!g) return null;
-  const [art, logo] = await Promise.all([load(`/gloria-portraits/${s.hero}-portrait.jpg`), load("/logo.png")]);
+  const [art, logo] = await Promise.all([load(`/heroes/${s.hero}.jpg`), load("/logo.png")]);
   await document.fonts?.ready;
 
   g.fillStyle = "#070b16"; g.fillRect(0, 0, W, H);
