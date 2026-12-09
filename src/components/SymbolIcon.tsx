@@ -92,12 +92,19 @@ function FlagDisc({ code, size }: { code: string; size: number }) {
     className={`${disc} object-cover`} style={{ width: size, height: size }} />;
 }
 
+/** Half of a flag for a split coin: the flag fills the whole coin's height, and the side shown is its centre. */
+function FlagHalf({ code, size, side }: { code: string; size: number; side: "left" | "right" }) {
+  const [bad, setBad] = useState(false);
+  if (bad) return <span className="grid h-full w-full place-items-center bg-[color-mix(in_srgb,var(--text)_12%,transparent)] font-bold uppercase text-muted" style={{ fontSize: size * 0.28 }}>{code}</span>;
+  return <img src={`https://flagcdn.com/w80/${code}.png`} alt="" loading="lazy" onError={() => setBad(true)}
+    className="h-full max-w-none object-cover" style={{ width: size, marginLeft: side === "left" ? -size * 0.25 : -size * 0.25 }} />;
+}
+
 /** A round symbol badge in the TradingView manner: two overlapping flags for a currency pair, a gold or silver
  *  coin, a crypto logo, an index's country flag; otherwise the symbol's first letters. The full symbol shows on
  *  hover. */
 export function SymbolDot({ symbol, size = 24 }: { symbol: string; size?: number }) {
   const s = symbol.replace(/^[^:]+:/, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const small = Math.round(size * 0.68);
   let inner: React.ReactNode;
   const index = INDEX_DOT.find(([r]) => r.test(s));
   if (index) {
@@ -124,10 +131,12 @@ export function SymbolDot({ symbol, size = 24 }: { symbol: string; size?: number
     const c = CRYPTO.find((k) => s.startsWith(k));
     if (c) inner = <span className={`${disc} grid place-items-center bg-white`} style={{ width: size, height: size }}><CryptoIcon sym={c} /></span>;
     else if (s.length >= 6 && CUR[s.slice(0, 3)] && CUR[s.slice(3, 6)])
+      // one coin split down the middle: the base currency's flag on the left half, the quote's on the right
       inner = (
-        <span className="relative block" style={{ width: size, height: size }}>
-          <span className="absolute start-0 top-0"><FlagDisc code={CUR[s.slice(0, 3)]} size={small} /></span>
-          <span className="absolute bottom-0 end-0 rounded-full ring-2 ring-surface"><FlagDisc code={CUR[s.slice(3, 6)]} size={small} /></span>
+        <span className={`${disc} relative flex`} style={{ width: size, height: size }}>
+          <span className="h-full w-1/2 overflow-hidden"><FlagHalf code={CUR[s.slice(0, 3)]} size={size} side="left" /></span>
+          <span className="h-full w-1/2 overflow-hidden"><FlagHalf code={CUR[s.slice(3, 6)]} size={size} side="right" /></span>
+          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-black/40" />
         </span>
       );
     else {
