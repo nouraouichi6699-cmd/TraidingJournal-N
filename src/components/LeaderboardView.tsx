@@ -3,6 +3,7 @@ import { BadgeCheck, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Min
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
+import { SymbolDot } from "./SymbolIcon";
 import StormBorder from "./StormBorder";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
@@ -175,15 +176,13 @@ function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number
   );
 }
 
-/** Up to two asset chips, then "+n": the chips never run into the next column. */
+/** Up to three symbol badges, overlapping, then "+n"; each names its symbol on hover. */
 function Assets({ list }: { list: string[] }) {
-  const shown = list.slice(0, 2), more = list.length - shown.length;
+  const shown = list.slice(0, 3), more = list.length - shown.length;
   return (
-    <span className="flex shrink-0 -space-x-1.5 rtl:space-x-reverse" title={list.join(", ")}>
-      {shown.map((a) => (
-        <span key={a} dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">{a.slice(0, 3)}</span>
-      ))}
-      {more > 0 && <span dir="ltr" className="flex h-6 min-w-6 items-center justify-center rounded-full border border-border bg-surface px-1 text-[9px] font-bold text-muted">+{more}</span>}
+    <span className="flex shrink-0 items-center -space-x-1 rtl:space-x-reverse" title={list.join(", ")}>
+      {shown.map((a) => <span key={a} className="rounded-full ring-2 ring-surface"><SymbolDot symbol={a} size={22} /></span>)}
+      {more > 0 && <span dir="ltr" className="grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_12%,transparent)] px-1 text-[9px] font-bold text-muted ring-2 ring-surface">+{more}</span>}
     </span>
   );
 }
