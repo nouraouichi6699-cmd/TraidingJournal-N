@@ -74,6 +74,17 @@ export default function SymbolIcon({ symbol }: { symbol: string }) {
 }
 
 const disc = "block overflow-hidden rounded-full ring-1 ring-black/25";
+/** Indices as coloured discs with their number, the way trading platforms show them (a flag would read as a currency). */
+const INDEX_DOT: [RegExp, string, string, string][] = [
+  [/^(NAS|NDX|US100|USTEC|NQ)/, "100", "#1e88e5", "#fff"],
+  [/^(US30|DJI|DJ30|DOW|YM|WS30)/, "30", "#0d47a1", "#fff"],
+  [/^(SPX|US500|SP500|ES)/, "500", "#c62828", "#fff"],
+  [/^(GER|DE40|DE30|DAX)/, "40", "#1f1f1f", "#f5c542"],
+  [/^(UK100|FTSE)/, "100", "#5e2b97", "#fff"],
+  [/^(JP225|JPN225|NIK)/, "225", "#b71c1c", "#fff"],
+  [/^(FRA40|CAC)/, "40", "#1a3d8f", "#fff"],
+  [/^(AUS200|ASX)/, "200", "#00695c", "#fff"],
+];
 function FlagDisc({ code, size }: { code: string; size: number }) {
   const [bad, setBad] = useState(false); // offline or blocked: the country code instead of a broken image
   if (bad) return <span className={`${disc} grid place-items-center bg-[color-mix(in_srgb,var(--text)_12%,transparent)] font-bold uppercase text-muted`} style={{ width: size, height: size, fontSize: size * 0.36 }}>{code}</span>;
@@ -88,7 +99,21 @@ export function SymbolDot({ symbol, size = 24 }: { symbol: string; size?: number
   const s = symbol.replace(/^[^:]+:/, "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   const small = Math.round(size * 0.68);
   let inner: React.ReactNode;
-  if (/^(XAU|GOLD)/.test(s) || /^(XAG|SILVER)/.test(s)) {
+  const index = INDEX_DOT.find(([r]) => r.test(s));
+  if (index) {
+    const [, label, bg, fg] = index;
+    inner = (
+      <span className={`${disc} grid place-items-center`} style={{ width: size, height: size, background: bg }}>
+        <span style={{ fontSize: size * (label.length > 2 ? 0.3 : 0.4), fontWeight: 800, color: fg, letterSpacing: "-0.02em" }}>{label}</span>
+      </span>
+    );
+  } else if (/OIL|WTI|BRENT|^XTI|^XBR|^USO|^UKO/.test(s)) {
+    inner = (
+      <span className={`${disc} grid place-items-center bg-[#151515]`} style={{ width: size, height: size }}>
+        <svg width={size * 0.5} height={size * 0.6} viewBox="0 0 10 12" aria-hidden><path d="M5 0.5C7.6 4 9 6 9 7.9A4 4 0 0 1 1 7.9C1 6 2.4 4 5 0.5z" fill="#f5b83d" /></svg>
+      </span>
+    );
+  } else if (/^(XAU|GOLD)/.test(s) || /^(XAG|SILVER)/.test(s)) {
     const gold = /^(XAU|GOLD)/.test(s);
     inner = (
       <span className={`${disc} grid place-items-center`} style={{ width: size, height: size, background: gold ? "radial-gradient(circle at 35% 30%, #ffe9a8, #f5b83d 55%, #a86f0c)" : "radial-gradient(circle at 35% 30%, #ffffff, #cfd4dc 55%, #7b8492)" }}>

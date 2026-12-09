@@ -199,7 +199,7 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
       <button type="button" onClick={(ev) => (at ? setAt(null) : open(ev.currentTarget))} aria-expanded={!!at} aria-label={T(TXT.symbols)}
         className="flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pe-1 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]">
         <SymbolDot symbol={main.symbol} size={20} />
-        <bdi dir="ltr" className="text-xs font-semibold text-text">{main.symbol}</bdi>
+        <bdi dir="ltr" className="lb-symname text-xs font-semibold text-text">{main.symbol}</bdi>
         {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
       </button>
       {at && <>
@@ -403,7 +403,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       : view === "worst" ? (
         <section className="flex flex-col gap-1.5">
           <h2 className="px-1 text-lg font-bold text-text">{T(TXT.worstSub)} · {division}</h2>
-          <ol className="grid gap-x-4 gap-y-1.5 xl:grid-cols-2">
+          <ol className="grid gap-x-4 gap-y-1.5 min-[1680px]:grid-cols-2">
             {worst(field).map((e, i) => (
               <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_7rem] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
                 <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
@@ -434,8 +434,8 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
           </section>
         )}
 
-        {/* list: compact rows, two columns on wide screens */}
-        <section className="grid gap-x-4 gap-y-1.5 xl:grid-cols-2">
+        {/* list: compact rows, two columns only when each row still has room (1680px and up) */}
+        <section className="grid gap-x-4 gap-y-1.5 min-[1680px]:grid-cols-2">
           {[rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))].map((col, ci) => (
             <ol key={ci} className="flex flex-col gap-1.5">
               {col.map((e) => {
@@ -591,7 +591,7 @@ function Row({ e, T, money, chip, low, first, move, climber, faller }: { e: Rank
       {faller && <StormBorder />}
       <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
       <HeroAvatar hero={e.hero} size={40} />
-      <div className="min-w-0">
+      <div className="lb-name min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <bdi dir="ltr" className="truncate">@{e.name}</bdi>
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}

@@ -1279,3 +1279,7 @@ h6 {
 .lb-down { animation: lb-down 1s ease-in-out 3; }
 .lb-row:hover .lb-up, .lb-row:hover .lb-down { animation-iteration-count: infinite; }
 @media (prefers-reduced-motion: reduce) { .lb-up, .lb-down { animation: none; } }
+
+/* leaderboard: the symbol's name hides when the name column is too narrow, so it is never cut */
+.lb-name { container-type: inline-size; }
+@container (max-width: 200px) { .lb-symname { display: none; } }
