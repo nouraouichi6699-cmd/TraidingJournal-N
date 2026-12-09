@@ -188,43 +188,13 @@ function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?
   );
 }
 
-/** The hall of legends' frame: a royal crown over a laurel wreath whose two branches cross at the bottom, in gold,
- *  round the month's Master. Our own drawing, in the manner of engraved crests. */
+/** The hall of legends' frame: the crowned laurel crest the user chose (public/heroes/legend-frame.webp, turned to
+ *  gold on a clear background), round the month's Master. */
 function LegendFrame({ children, width = 168 }: { children: ReactNode; width?: number }) {
-  // leaves along each branch, from the crossing at the bottom up to the open top
-  const leaf = (i: number) => {
-    const a = ((100 + i * 22) * Math.PI) / 180, x = 100 + 74 * Math.cos(a), y = 140 + 72 * Math.sin(a), r = 100 + i * 22 + 90;
-    const len = 24 - i * 1.2;
-    return (
-      <g key={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r})`}>
-        <path d={`M0 0 C-9 -${len * 0.35} -8 -${len * 0.9} 0 -${len * 1.15} C6 -${len * 0.9} 6 -${len * 0.35} 0 0Z`} transform="rotate(-52)" />
-        <path d={`M0 0 C-6 -${len * 0.35} -6 -${len * 0.9} 0 -${len * 1.1} C9 -${len * 0.9} 9 -${len * 0.35} 0 0Z`} transform="rotate(44)" />
-      </g>
-    );
-  };
-  const branch = (flip: boolean) => (
-    <g transform={flip ? "translate(200 0) scale(-1 1)" : undefined}>
-      <path d="M122 232 C110 222 96 216 80 210 C48 196 26 168 26 130 C26 106 32 88 42 74" stroke="url(#lb-legend)" strokeWidth="3" fill="none" strokeLinecap="round" />
-      <g fill="url(#lb-legend)" stroke="#5a3f0a" strokeWidth="0.6">{Array.from({ length: 7 }, (_, i) => leaf(i))}</g>
-    </g>
-  );
   return (
     <span className="relative inline-block shrink-0" style={{ width, height: width * 1.19 }}>
-      <svg viewBox="0 0 200 238" width={width} height={width * 1.19} className="absolute inset-0" aria-hidden="true">
-        <defs>
-          <linearGradient id="lb-legend" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset="0.45" stopColor="#e6b84a" /><stop offset="1" stopColor="#8a6414" /></linearGradient>
-        </defs>
-        {branch(false)}{branch(true)}
-        {/* the crown */}
-        <g fill="url(#lb-legend)" stroke="#5a3f0a" strokeWidth="0.8" strokeLinejoin="round">
-          <path d="M58 58 L52 26 L70 42 L80 18 L92 38 L100 8 L108 38 L120 18 L130 42 L148 26 L142 58 Z" />
-          <ellipse cx="100" cy="60" rx="44" ry="7" />
-          {[52, 80, 100, 120, 148].map((x, i) => <circle key={x} cx={x} cy={[26, 18, 8, 18, 26][i]} r="3.4" />)}
-          <circle cx="100" cy="48" r="4" fill="#b3261e" />
-          <circle cx="80" cy="50" r="2.6" fill="#1e4fb3" /><circle cx="120" cy="50" r="2.6" fill="#1e4fb3" />
-        </g>
-      </svg>
-      <span className="absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2">{children}</span>
+      <img src="/heroes/legend-frame.webp" alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
+      <span className="absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2">{children}</span>
     </span>
   );
 }
