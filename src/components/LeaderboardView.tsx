@@ -127,6 +127,8 @@ const FACE: Record<Hero, [number, number]> = {
 };
 const PORTRAIT = (h: Hero) => `/heroes/${h}.jpg`;
 /** The same hero cut out of its black (transparent WebP), so the card can take the theme's colour. */
+/** Heroes drawn looking to the right, away from the data beside them on a podium card. */
+const FACES_AWAY = new Set<Hero>(["tank", "assassin"]);
 const CUTOUT = (h: Hero) => `/heroes/cut/${h}.webp`;
 /** background-position that centres the point c when a fraction v of the picture shows */
 const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
@@ -661,9 +663,12 @@ function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: 
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
           off the card */}
-      <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[128%] max-w-none rtl:-scale-x-100"
+      <div className="pointer-events-none absolute h-[128%] rtl:-scale-x-100"
         style={{ aspectRatio: "1 / 1", insetInlineEnd: "-10%", top: `calc(10% - ${Math.max(0, y - 0.13) * 128}%)`,
-          WebkitMaskImage: "linear-gradient(to right, transparent, #000 14%)", maskImage: "linear-gradient(to right, transparent, #000 14%)" }} />
+          WebkitMaskImage: "linear-gradient(to right, transparent, #000 14%)", maskImage: "linear-gradient(to right, transparent, #000 14%)" }}>
+        {/* every hero looks toward the data or forward: the ones drawn looking away are turned round */}
+        <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className={`h-full w-full ${FACES_AWAY.has(e.hero) ? "-scale-x-100" : ""}`} />
+      </div>
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
         <div className="flex items-center gap-1.5">
