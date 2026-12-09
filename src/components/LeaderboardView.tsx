@@ -661,8 +661,9 @@ function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: 
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
           off the card */}
-      <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[150%] max-w-none rtl:-scale-x-100"
-        style={{ aspectRatio: "1 / 1", insetInlineEnd: "-24%", top: `calc(5% - ${Math.max(0, y - 0.13) * 150}%)` }} />
+      <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute h-[128%] max-w-none rtl:-scale-x-100"
+        style={{ aspectRatio: "1 / 1", insetInlineEnd: "-10%", top: `calc(10% - ${Math.max(0, y - 0.13) * 128}%)`,
+          WebkitMaskImage: "linear-gradient(to right, transparent, #000 14%)", maskImage: "linear-gradient(to right, transparent, #000 14%)" }} />
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
         <div className="flex items-center gap-1.5">
