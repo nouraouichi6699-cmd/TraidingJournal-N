@@ -188,6 +188,47 @@ function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?
   );
 }
 
+/** The hall of legends' frame: a royal crown over a laurel wreath whose two branches cross at the bottom, in gold,
+ *  round the month's Master. Our own drawing, in the manner of engraved crests. */
+function LegendFrame({ children, width = 168 }: { children: ReactNode; width?: number }) {
+  // leaves along each branch, from the crossing at the bottom up to the open top
+  const leaf = (i: number) => {
+    const a = ((100 + i * 22) * Math.PI) / 180, x = 100 + 74 * Math.cos(a), y = 140 + 72 * Math.sin(a), r = 100 + i * 22 + 90;
+    const len = 24 - i * 1.2;
+    return (
+      <g key={i} transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${r})`}>
+        <path d={`M0 0 C-9 -${len * 0.35} -8 -${len * 0.9} 0 -${len * 1.15} C6 -${len * 0.9} 6 -${len * 0.35} 0 0Z`} transform="rotate(-52)" />
+        <path d={`M0 0 C-6 -${len * 0.35} -6 -${len * 0.9} 0 -${len * 1.1} C9 -${len * 0.9} 9 -${len * 0.35} 0 0Z`} transform="rotate(44)" />
+      </g>
+    );
+  };
+  const branch = (flip: boolean) => (
+    <g transform={flip ? "translate(200 0) scale(-1 1)" : undefined}>
+      <path d="M122 232 C110 222 96 216 80 210 C48 196 26 168 26 130 C26 106 32 88 42 74" stroke="url(#lb-legend)" strokeWidth="3" fill="none" strokeLinecap="round" />
+      <g fill="url(#lb-legend)" stroke="#5a3f0a" strokeWidth="0.6">{Array.from({ length: 7 }, (_, i) => leaf(i))}</g>
+    </g>
+  );
+  return (
+    <span className="relative inline-block shrink-0" style={{ width, height: width * 1.19 }}>
+      <svg viewBox="0 0 200 238" width={width} height={width * 1.19} className="absolute inset-0" aria-hidden="true">
+        <defs>
+          <linearGradient id="lb-legend" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset="0.45" stopColor="#e6b84a" /><stop offset="1" stopColor="#8a6414" /></linearGradient>
+        </defs>
+        {branch(false)}{branch(true)}
+        {/* the crown */}
+        <g fill="url(#lb-legend)" stroke="#5a3f0a" strokeWidth="0.8" strokeLinejoin="round">
+          <path d="M58 58 L52 26 L70 42 L80 18 L92 38 L100 8 L108 38 L120 18 L130 42 L148 26 L142 58 Z" />
+          <ellipse cx="100" cy="60" rx="44" ry="7" />
+          {[52, 80, 100, 120, 148].map((x, i) => <circle key={x} cx={x} cy={[26, 18, 8, 18, 26][i]} r="3.4" />)}
+          <circle cx="100" cy="48" r="4" fill="#b3261e" />
+          <circle cx="80" cy="50" r="2.6" fill="#1e4fb3" /><circle cx="120" cy="50" r="2.6" fill="#1e4fb3" />
+        </g>
+      </svg>
+      <span className="absolute left-1/2 top-[54%] -translate-x-1/2 -translate-y-1/2">{children}</span>
+    </span>
+  );
+}
+
 function Medal({ n, size = 30 }: { n: 1 | 2 | 3; size?: number }) {
   const [hi, base, dark, rib] = METAL[n], id = `lb-medal-${n}`;
   return (
@@ -461,8 +502,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                   <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
                     <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
                     {master ? <>
-                      <Crown size={18} className="text-[#e6b84a]" />
-                      <HeroAvatar hero={master.hero} size={64} ring={MEDAL[1]} />
+                      <LegendFrame><HeroAvatar hero={master.hero} size={92} ring={MEDAL[1]} /></LegendFrame>
                       <bdi dir="ltr" className="font-bold text-text">@{master.name}</bdi>
                       <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{pct(master.returnPct)}</bdi>
                     </> : <span className="text-sm text-muted">{T(TXT.noOne)}</span>}
@@ -711,7 +751,8 @@ function Podium({ e, T, money, move, lang = "en" }: { e: Ranked; T: (l: L) => st
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
         <div className="flex items-center gap-1.5">
-          <WinnerBadge n={n} lang={lang} width={first ? 100 : 88} />{move && <span className="ps-1">{move}</span>}
+          {first ? <LegendFrame width={78}><span className="text-3xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
+            : <WinnerBadge n={n} lang={lang} width={88} />}{move && <span className="ps-1">{move}</span>}
         </div>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         <bdi dir="ltr" className={`mt-auto font-black tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
