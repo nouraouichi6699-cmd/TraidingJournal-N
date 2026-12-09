@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, CandlestickChart, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -197,10 +197,10 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
   return (
     <>
       <button type="button" onClick={(ev) => (at ? setAt(null) : open(ev.currentTarget))} aria-expanded={!!at} aria-label={T(TXT.symbols)}
-        className="flex shrink-0 items-center gap-1.5 rounded-full py-0.5 pe-1 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]">
-        <SymbolDot symbol={main.symbol} size={20} />
-        <bdi dir="ltr" className="lb-symname text-xs font-semibold text-text">{main.symbol}</bdi>
-        {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
+        className="flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]">
+        <span className="shrink-0"><SymbolDot symbol={main.symbol} size={20} /></span>
+        <bdi dir="ltr" className="lb-symname min-w-0 truncate text-xs font-semibold text-text">{main.symbol}</bdi>
+        {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
       </button>
       {at && <>
         <span className="fixed inset-0 z-40" onClick={() => setAt(null)} />
@@ -441,8 +441,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
               {col.map((e) => {
                 const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
                 return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
-                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller}
-                  chip={low ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: "var(--loss)", background: "color-mix(in srgb, var(--loss) 14%, transparent)" }}>{T(TXT.bottom3)}</span> : e.tier === "top50" ? null : tierChip(e.tier)} />;
+                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />;
               })}
             </ol>
           ))}
@@ -582,11 +581,13 @@ function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (
   );
 }
 
-function Row({ e, T, money, chip, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
+function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
   return (<>
     {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
-    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
-      <bdi dir="ltr" className={`text-center text-sm font-bold tnum ${low ? "" : "text-muted"}`} style={low ? { color: "var(--loss)" } : undefined}>{e.rank}</bdi>
+    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_90px_6.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+      {/* the place's colour carries the zone: gold for the top 10, red for the bottom 3 */}
+      <bdi dir="ltr" title={low ? T(TXT.bottom3) : e.rank <= 10 ? T(TXT.top10) : undefined} className={`text-center text-sm font-bold tnum ${low || e.rank <= 10 ? "" : "text-muted"}`}
+        style={low ? { color: "var(--loss)" } : e.rank <= 10 ? { color: "#e6b84a" } : undefined}>{e.rank}</bdi>
       {climber && <FireBorder />}
       {faller && <StormBorder />}
       <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
@@ -595,17 +596,20 @@ function Row({ e, T, money, chip, low, first, move, climber, faller }: { e: Rank
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <bdi dir="ltr" className="truncate">@{e.name}</bdi>
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
-          {e.me && <span className="text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
+          {e.me && <span className="shrink-0 text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
         </p>
-        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-xs text-muted"><bdi dir="ltr" className="tnum">{e.trades}</bdi> {T(TXT.trades).toLowerCase()} <Assets list={e.assets} T={T} /></p>
+        <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
+          <span className="inline-flex shrink-0 items-center gap-0.5" title={T(TXT.trades)}><CandlestickChart size={12} /><bdi dir="ltr" className="tnum">{e.trades}</bdi></span>
+          <Assets list={e.assets} T={T} />
+        </p>
       </div>
       <div className="text-end">
         <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
         <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
       </div>
-      <span className="hidden sm:block"><Curve pts={e.curve} w={112} h={30} /></span>
-      <span className="hidden text-end text-sm sm:block">{money(e)}</span>
-      <span className="justify-self-end">{chip}</span>
+      <span className="hidden sm:block"><Curve pts={e.curve} w={90} h={30} /></span>
+      <span className="hidden justify-self-end text-end text-sm sm:block">{e.profit == null
+        ? <span title={T(TXT.hidden)} aria-label={T(TXT.hidden)} className="text-muted"><Lock size={14} /></span> : money(e)}</span>
     </li>
   </>);
 }

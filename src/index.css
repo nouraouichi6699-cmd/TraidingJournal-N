@@ -1282,4 +1282,4 @@ h6 {
 
 /* leaderboard: the symbol's name hides when the name column is too narrow, so it is never cut */
 .lb-name { container-type: inline-size; }
-@container (max-width: 200px) { .lb-symname { display: none; } }
+@container (max-width: 150px) { .lb-symname { display: none; } }
