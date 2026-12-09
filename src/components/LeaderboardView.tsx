@@ -149,6 +149,45 @@ const METAL: Record<1 | 2 | 3, [string, string, string, string]> = { // light, b
   2: ["#ffffff", "#c3cad4", "#5f6875", "#1e4fb3"],
   3: ["#ffd9b0", "#cd8a4b", "#6e3f17", "#2d7a3a"],
 };
+/** The podium's award: a laurel wreath around the place and "Winner", three small stars under it, in gold, silver
+ *  or bronze. Our own drawing, in the manner of classic award badges. */
+function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?: number }) {
+  const [hi, base, dark] = METAL[n], id = `lb-win-${n}`;
+  const suffix = lang === "en" ? ["ST", "ND", "RD"][n - 1] : lang === "fr" ? (n === 1 ? "ER" : "E") : "";
+  const word = lang === "ar" ? "الفائز" : lang === "fr" ? "GAGNANT" : "WINNER";
+  // leaves in pairs along an arc round the text, from the bottom up the side; the other side is its mirror
+  const pts = Array.from({ length: 8 }, (_, i) => {
+    const a = ((102 + i * 15) * Math.PI) / 180;
+    return { x: 60 + 47 * Math.cos(a), y: 50 + 44 * Math.sin(a), r: 102 + i * 15 + 90 };
+  });
+  const leaves = (flip: boolean) => (
+    <g transform={flip ? "translate(120 0) scale(-1 1)" : undefined} fill={`url(#${id})`}>
+      <path d={`M${pts[0].x} ${pts[0].y} ` + pts.slice(1).map((p) => `L${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ")} stroke={`url(#${id})`} strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      {pts.map((p, i) => (
+        <g key={i} transform={`translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.r})`}>
+          <ellipse cx="-4.5" cy="-3.5" rx="3" ry="6.8" transform="rotate(-40)" />
+          <ellipse cx="4.5" cy="-3.5" rx="3" ry="6.8" transform="rotate(40)" />
+        </g>
+      ))}
+      <ellipse cx={pts[7].x + 1} cy={pts[7].y - 6} rx="2.4" ry="5.2" transform={`rotate(10 ${pts[7].x + 1} ${pts[7].y - 6})`} />
+    </g>
+  );
+  return (
+    <svg width={width} height={width * 0.85} viewBox="0 0 120 102" className="overflow-visible" role="img" aria-label={`#${n} ${word}`}>
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={hi} /><stop offset="0.5" stopColor={base} /><stop offset="1" stopColor={dark} /></linearGradient>
+      </defs>
+      {leaves(false)}{leaves(true)}
+      <text x="60" y="42" textAnchor="middle" fontSize="28" fontWeight="900" fill={`url(#${id})`} fontFamily="Inter, sans-serif">
+        {n}{suffix && <tspan fontSize="11" dy="-14">{suffix}</tspan>}
+      </text>
+      <path d="M40 51 Q50 47 60 51 T80 51" stroke={`url(#${id})`} strokeWidth="1.4" fill="none" />
+      <text x="60" y="67" textAnchor="middle" fontSize={lang === "ar" ? 13 : 11} fontWeight="800" fill={`url(#${id})`} fontFamily="Inter, 'IBM Plex Sans Arabic', sans-serif" letterSpacing={lang === "ar" ? 0 : 0.5}>{word}</text>
+      {[52, 60, 68].map((x) => <path key={x} transform={`translate(${x} 78) scale(0.32)`} d="M0-10 L3-3 L10-3 L4 2 L6 9 L0 5 L-6 9 L-4 2 L-10-3 L-3-3Z" fill={`url(#${id})`} />)}
+    </svg>
+  );
+}
+
 function Medal({ n, size = 30 }: { n: 1 | 2 | 3; size?: number }) {
   const [hi, base, dark, rib] = METAL[n], id = `lb-medal-${n}`;
   return (
@@ -370,7 +409,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       {/* this month: always on screen */}
       {top.length > 0 && (
         <section className={`grid gap-4 lg:items-end ${panel ? "xl:grid-cols-[1fr_1.25fr_1fr]" : "lg:grid-cols-[1fr_1.25fr_1fr]"}`}>
-          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
+          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} lang={lang} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
         </section>
       )}
 
@@ -654,7 +693,7 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
   </>);
 }
 /** A Top 3 card: the hero's picture on its own black, the result on a dark fade at the bottom. */
-function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode }) {
+function Podium({ e, T, money, move, lang = "en" }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
   return (
@@ -672,12 +711,9 @@ function Podium({ e, T, money, move }: { e: Ranked; T: (l: L) => string; money: 
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
         <div className="flex items-center gap-1.5">
-          {first && <Crown size={18} style={{ color: c }} />}<Medal n={n} size={first ? 28 : 24} />{move && <span className="ps-1">{move}</span>}
+          <WinnerBadge n={n} lang={lang} width={first ? 100 : 88} />{move && <span className="ps-1">{move}</span>}
         </div>
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
-        <span className="inline-flex items-center gap-1 self-start rounded-full px-2.5 py-0.5 text-xs font-semibold" style={{ color: `color-mix(in srgb, ${c} 75%, currentColor)`, boxShadow: `inset 0 0 0 1px ${c}` }}>
-          {first && <Crown size={12} />}{T(first ? TXT.master : TXT.top3)}
-        </span>
         <bdi dir="ltr" className={`mt-auto font-black tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
         <div className="flex items-start gap-4 text-[11px] opacity-75">
           <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.maxDD.toFixed(1)}%</bdi>DD</span>
