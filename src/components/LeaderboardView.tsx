@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, Check, ChevronDown, ChevronUp, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { BadgeCheck, Check, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
+import StormBorder from "./StormBorder";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
 
@@ -28,6 +29,7 @@ const TXT = {
   isNew: X("NEW", "جديد", "NOUV."),
   moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
+  faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
   podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
@@ -225,6 +227,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     return movesOf(ranked, rank(before));
   }, [kind, size, month, week, joined, acc, mine, ranked, trades, showMoney, isProp]);
   const climber = useMemo(() => biggestClimber(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
+  const faller = useMemo(() => biggestFaller(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const myRank = ranked.find((r) => r.me);
   const myBreaks: Break[] = mine ? breaks(mine) : [];
   const top = ranked.slice(0, 3);
@@ -394,7 +397,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
               {col.map((e) => {
                 const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
                 return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
-                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber}
+                  move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller}
                   chip={low ? <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ color: "var(--loss)", background: "color-mix(in srgb, var(--loss) 14%, transparent)" }}>{T(TXT.bottom3)}</span> : e.tier === "top50" ? null : tierChip(e.tier)} />;
               })}
             </ol>
@@ -535,13 +538,14 @@ function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (
   );
 }
 
-function Row({ e, T, money, chip, low, first, move, climber }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean }) {
+function Row({ e, T, money, chip, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; chip: ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
   return (<>
     {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
-    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_7rem_6rem_4.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
       <bdi dir="ltr" className={`text-center text-sm font-bold tnum ${low ? "" : "text-muted"}`} style={low ? { color: "var(--loss)" } : undefined}>{e.rank}</bdi>
       {climber && <FireBorder />}
-      <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}</span>
+      {faller && <StormBorder />}
+      <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
       <HeroAvatar hero={e.hero} size={40} />
       <div className="min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">

@@ -209,3 +209,10 @@ export function biggestClimber(moves: Map<string, Move>, among: string[]): strin
   for (const id of among) { const m = moves.get(id); if (m && m.by > by) { by = m.by; best = id; } }
   return best;
 }
+
+/** The trader who fell the most places this week (none when nobody fell). */
+export function biggestFaller(moves: Map<string, Move>, among: string[]): string | null {
+  let worst: string | null = null, by = 0;
+  for (const id of among) { const m = moves.get(id); if (m && m.by < by) { by = m.by; worst = id; } }
+  return worst;
+}

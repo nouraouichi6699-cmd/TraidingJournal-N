@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, breaks, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -57,6 +57,7 @@ const wasR = rank([{ ...base, id: "c", returnPct: 9 }, { ...base, id: "b", retur
 const mv = movesOf(nowR, wasR);
 is("climbed, fell, new", mv.get("a")!.by === 2 && mv.get("c")!.by === -2 && mv.get("b")!.by === 0 && mv.get("n")!.from === null);
 is("biggest climber", biggestClimber(mv, ["a", "b", "c", "n"]) === "a" && biggestClimber(movesOf(wasR, wasR), ["a", "b", "c"]) === null);
+is("biggest faller", biggestFaller(mv, ["a", "b", "c", "n"]) === "c" && biggestFaller(movesOf(wasR, wasR), ["a", "b", "c"]) === null);
 const f = demoField("live", "small", "2026-12");
 is("last week's sample is stable and moves people", same(demoLastWeek(f, "2026-12-07"), demoLastWeek(f, "2026-12-07")) && [...movesOf(rank(f), rank(demoLastWeek(f, "2026-12-07"))).values()].some((m) => m.by !== 0));
 const ew = entryOf(acc, [tr(2, 100, "2026-12-01T10:00"), tr(3, 50, "2026-12-08T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: false, until: "2026-12-07" });
