@@ -766,7 +766,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
   return (
-    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[300px]" : "h-[270px]"}`}
+    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
@@ -780,15 +780,25 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[58%] flex-col gap-1 p-4">
         <div className="flex items-center gap-1.5">
-          {first ? <LegendFrame width={70}><span className="text-2xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
-            : <WinnerBadge n={n} lang={lang} width={76} />}{move && <span className="ps-1">{move}</span>}
+          {first ? <LegendFrame width={62}><span className="text-2xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
+            : <WinnerBadge n={n} lang={lang} width={68} />}{move && <span className="ps-1">{move}</span>}
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
         {e.profit == null
           ? <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[color-mix(in_srgb,currentColor_12%,transparent)] px-3 py-1 text-sm font-bold opacity-75"><Lock size={14} />{T(TXT.hidden)}</span>
-          : <bdi dir="ltr" className={`lb-win self-start rounded-full px-3.5 py-1 font-black tnum ${first ? "text-2xl" : "text-xl"} ${e.profit < 0 ? "lb-win-loss" : ""}`}>
-              {e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}</bdi>}
+          : <div className={`lb-win flex flex-col items-start gap-1 ${e.profit < 0 ? "lb-win-loss" : ""}`}>
+              {/* a coin, the amount in neon, then a ticker chip: the month's rise and its curve */}
+              <span className="flex items-center gap-2">
+                <span className="lb-coin grid h-7 w-7 place-items-center rounded-full text-sm font-black">$</span>
+                <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
+                  {e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}</bdi>
+              </span>
+              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold">
+                <bdi dir="ltr">{e.returnPct >= 0 ? "▲" : "▼"} {Math.abs(e.returnPct).toFixed(1)}%</bdi> {T(TXT.thisMonth)}
+                <Curve pts={e.curve} w={44} h={14} />
+              </span>
+            </div>}
         {/* the other figures as slots, then the return in its ring */}
         <div className="mt-auto flex items-center gap-3">
           <Slots e={e} T={T} />
