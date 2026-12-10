@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, ListChecks, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, BookOpen, ListChecks, MapPin, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -887,6 +887,8 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
   return (
     <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[356px]" : "h-[336px]"} ${fan ? "lb-fan-open" : ""}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
+      {e.country && <img src={`https://flagcdn.com/w80/${e.country}.png`} alt={e.country.toUpperCase()} title={e.city ? `${e.city} · ${e.country.toUpperCase()}` : e.country.toUpperCase()}
+        width={30} height={22} loading="lazy" className="lb-flag absolute end-3 top-3 z-20 h-[22px] w-[30px] rounded object-cover" />}
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
           off the card */}
@@ -907,6 +909,8 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
           <span><ReturnRing value={e.returnPct} size={first ? 80 : 74} T={T} /></span>
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
+        {/* the city under the name; its country's flag sits in the card's top corner */}
+        {e.city && <p className="lb-city -mt-1 flex items-center gap-1 text-xs font-semibold"><MapPin size={12} className="shrink-0" /><bdi>{e.city}</bdi></p>}
         {/* how much the month won, then its curve: both as wide as the slots under them (124px), so the left column
             reads as one block. A long amount shrinks to fit; a hidden profit shows only a lock (the return is in the ring). */}
         <div className="flex w-[124px] flex-col gap-1">

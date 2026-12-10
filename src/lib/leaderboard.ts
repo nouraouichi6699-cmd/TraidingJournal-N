@@ -38,6 +38,8 @@ export interface Entry {
   assets: Asset[]; // every symbol traded in the month, most traded first
   curve: number[]; // cumulative return % after each trade
   profit: number | null; // in dollars, only when the trader chose to show it
+  country?: string; // ISO 3166-1 alpha-2, lower case (for the flag)
+  city?: string;
   me?: boolean;
 }
 
@@ -210,8 +212,21 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
       winRate: Math.round((wins / trades) * 100), trades, days,
       bestShare: round(r() < 0.08 ? 55 + r() * 40 : 8 + r() * 35), maxRisk: round(0.5 + r() * (r() < 0.05 ? 14 : 4)),
       assets: demoAssets(`${kind}-${size}-${i}-${month}`, trades), curve, profit: r() > 0.6 ? round((ret / 100) * bal) : null,
+      ...placeOf(`${kind}-${size}-${i}`),
     };
   });
+}
+
+/** Where a sample trader lives: a country (for its flag) and a city in it. Its own random draw, so adding it left
+ *  every other sample figure unchanged; stable per trader id, not per month. */
+const PLACES_SAMPLE: [string, string][] = [
+  ["tn", "Tunis"], ["tn", "Sfax"], ["tn", "Sousse"], ["fr", "Paris"], ["fr", "Lyon"], ["ma", "Casablanca"], ["dz", "Algiers"],
+  ["eg", "Cairo"], ["sa", "Riyadh"], ["ae", "Dubai"], ["gb", "London"], ["de", "Berlin"], ["es", "Madrid"], ["it", "Milan"],
+  ["tr", "Istanbul"], ["us", "New York"], ["ca", "Montreal"], ["br", "São Paulo"], ["ng", "Lagos"], ["in", "Mumbai"], ["jp", "Tokyo"],
+];
+function placeOf(id: string): { country: string; city: string } {
+  const [country, city] = PLACES_SAMPLE[Math.floor(rng(hash(id + "|place"))() * PLACES_SAMPLE.length)];
+  return { country, city };
 }
 
 /** The month-start balances each sample division draws from (inside the division's limits). */

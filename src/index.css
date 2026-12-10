@@ -1407,3 +1407,7 @@ h6 {
 
 /* the small line under each row's return: readable, not faded */
 .lb-sub { color: color-mix(in srgb, var(--text) 72%, transparent); }
+
+/* podium: the trader's country flag in the top corner, the city under the name */
+.lb-flag { box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6); }
+.lb-city { color: color-mix(in srgb, var(--text) 70%, transparent); }
