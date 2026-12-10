@@ -736,17 +736,42 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
 
 /** The trader's figures as inventory slots, each in its own colour, pulsing one after another with a shine across;
  *  the strongest one pulses harder and shines faster (rare). */
-function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
+/** Where each symbol card lands, from the diamond's centre (left to right; mirrored in Arabic): a 2x2 block in the
+    card's empty lower part beside the slots, level with them, so it never covers the name or the profit. */
+const FAN: [number, number][] = [[150, -26], [274, -26], [150, 26], [274, 26]];
+const FAN_MAX = FAN.length;
+
+function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan: boolean; setFan: (v: boolean, pin?: boolean) => void; rtl: boolean }) {
   const score = { dd: 1 - Math.min(e.maxDD, 20) / 20, win: e.winRate / 100, trades: Math.min(e.trades / 80, 1) };
   const rare = (Object.keys(score) as (keyof typeof score)[]).reduce((a, b) => (score[b] > score[a] ? b : a));
+  const [all, setAll] = useState(false);
+  useEffect(() => { if (!fan) setAll(false); }, [fan]);
   const items: [string, ReactNode, string, string | null][] = [
     ["dd", <Shield size={16} />, `${e.maxDD.toFixed(1)}%`, "DD"],
     ["win", <Target size={16} />, `${e.winRate}%`, T(TXT.slotWin)],
     ["trades", <Swords size={16} />, String(e.trades), T(TXT.trades)],
     ["days", <CalendarDays size={15} />, String(e.days), T(TXT.daysW)],
   ];
+  const [main, ...rest] = e.assets;
+  const total = e.assets.reduce((a, b) => a + b.trades, 0) || 1;
+  // up to four cards fly out; with more symbols the fourth becomes "+n more", which opens the full list in place
+  const shown = rest.length > FAN_MAX ? rest.slice(0, FAN_MAX - 1) : rest;
+  const hidden = rest.length - shown.length;
+  const dir = rtl ? -1 : 1;
+  const card = (a: Asset, rank: number) => {
+    const share = Math.round((a.trades / total) * 100);
+    return <>
+      <span className="flex items-center gap-1.5">
+        <SymbolDot symbol={a.symbol} size={16} />
+        <bdi dir="ltr" className="min-w-0 truncate text-[11px] font-extrabold">{a.symbol}</bdi>
+        <span className="lb-fan-rank ms-auto text-[9px] font-bold">#{rank}</span>
+      </span>
+      <span className="text-[10px] leading-none opacity-75"><bdi dir="ltr" className="font-bold tnum">{a.trades}</bdi> {T(TXT.trades)} · <bdi dir="ltr" className="font-bold tnum">{share}%</bdi></span>
+      <span className="lb-fan-track block h-[3px] overflow-hidden rounded-full"><span className="lb-fan-bar block h-full rounded-full" style={{ width: fan ? `${Math.max(share, 4)}%` : 0 }} /></span>
+    </>;
+  };
   return (
-    <div className="grid grid-cols-2 gap-1.5">
+    <div className="relative grid grid-cols-2 gap-1.5">
       {items.map(([k, icon, value, label], i) => {
         const isRare = k === rare;
         return (
@@ -758,6 +783,35 @@ function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
           </div>
         );
       })}
+      {/* the most traded symbol in a diamond where the four slots meet; hover or tap it for the others */}
+      {main && (
+        <button type="button" aria-expanded={fan} aria-label={`${T(TXT.symbols)}: ${main.symbol}`} title={main.symbol}
+          onMouseEnter={() => rest.length && setFan(true)} onClick={() => rest.length && setFan(!fan, !fan)}
+          className={`lb-diamond absolute left-1/2 top-1/2 z-20 grid h-[34px] w-[34px] -translate-x-1/2 -translate-y-1/2 rotate-45 place-items-center rounded-[9px] ${fan ? "lb-diamond-on" : ""}`}>
+          <span className="-rotate-45"><SymbolDot symbol={main.symbol} size={22} /></span>
+          {rest.length > 0 && <span dir="ltr" className="lb-diamond-plus absolute -right-2 -top-2 -rotate-45 rounded-full px-1 text-[9px] font-black leading-[14px]">+{rest.length}</span>}
+        </button>
+      )}
+      {rest.length > 0 && !all && shown.map((a, i) => (
+        <span key={a.symbol} className="lb-fan-chip pointer-events-auto absolute left-1/2 top-1/2 z-10 flex w-[118px] flex-col gap-1 rounded-lg px-2 py-1.5"
+          style={{ opacity: fan ? 1 : 0, pointerEvents: fan ? "auto" : "none", transitionDelay: fan ? `${i * 60}ms` : "0ms",
+            transform: fan ? `translate(calc(-50% + ${FAN[i][0] * dir}px), calc(-50% + ${FAN[i][1]}px)) scale(1)` : "translate(-50%,-50%) scale(.2)" }}>
+          {card(a, i + 2)}
+        </span>
+      ))}
+      {fan && !all && hidden > 0 && (
+        <button type="button" onClick={() => setAll(true)} className="lb-fan-chip lb-fan-more absolute left-1/2 top-1/2 z-10 grid h-[48px] w-[118px] place-items-center whitespace-nowrap rounded-lg text-[12px] font-bold"
+          style={{ transform: `translate(calc(-50% + ${FAN[FAN_MAX - 1][0] * dir}px), calc(-50% + ${FAN[FAN_MAX - 1][1]}px))`, transitionDelay: `${(FAN_MAX - 1) * 60}ms` }}>
+          +{hidden} more
+        </button>
+      )}
+      {/* every symbol, in the same empty part of the card */}
+      {fan && all && (
+        <div className="lb-fan-chip absolute inset-y-0 z-10 grid w-[244px] grid-cols-2 content-start gap-x-2 gap-y-1.5 overflow-y-auto rounded-lg p-2"
+          style={{ [rtl ? "right" : "left"]: "calc(100% + 32px)" }}>
+          {rest.map((a, i) => <span key={a.symbol} className="flex flex-col gap-1">{card(a, i + 2)}</span>)}
+        </div>
+      )}
     </div>
   );
 }
@@ -765,13 +819,22 @@ function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
 function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang; best?: number }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
+  // the symbols fan: opens on hover (closes when the mouse leaves the card) or on tap (stays until tapped again / Esc)
+  const [fan, setFanState] = useState(false), [pinned, setPinned] = useState(false);
+  const setFan = (v: boolean, pin?: boolean) => { setFanState(v); if (pin !== undefined) setPinned(pin); if (!v) setPinned(false); };
+  useEffect(() => {
+    if (!fan) return;
+    const key = (ev: KeyboardEvent) => ev.key === "Escape" && setFan(false);
+    addEventListener("keydown", key); return () => removeEventListener("keydown", key);
+  }, [fan]);
   return (
-    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"}`}
+    <div onMouseLeave={() => !pinned && setFan(false)}
+      className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"} ${fan ? "lb-fan-open" : ""}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
           off the card */}
-      <div className="pointer-events-none absolute h-[128%] rtl:-scale-x-100"
+      <div className="lb-hero-img pointer-events-none absolute h-[128%] rtl:-scale-x-100"
         style={{ aspectRatio: "1 / 1", insetInlineEnd: "-10%", top: `calc(10% - ${Math.max(0, y - 0.13) * 128}%)`,
           WebkitMaskImage: "linear-gradient(to right, transparent, #000 14%)", maskImage: "linear-gradient(to right, transparent, #000 14%)" }}>
         {/* every hero looks toward the data or forward: the ones drawn looking away are turned round */}
@@ -780,8 +843,10 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[58%] flex-col gap-1 p-4">
         <div className="flex items-center gap-1.5">
+          {/* the return ring sits up here, beside the badge, where the card is empty: it never covers the hero */}
           {first ? <LegendFrame width={62}><span className="text-2xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
             : <WinnerBadge n={n} lang={lang} width={68} />}{move && <span className="ps-1">{move}</span>}
+          <span className="ms-2"><ReturnRing value={e.returnPct} size={first ? 72 : 66} T={T} /></span>
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
@@ -799,11 +864,8 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
                 <Curve pts={e.curve} w={44} h={14} />
               </span>
             </div>}
-        {/* the other figures as slots, then the return in its ring */}
-        <div className="mt-auto flex items-center gap-3">
-          <Slots e={e} T={T} />
-          <ReturnRing value={e.returnPct} size={first ? 88 : 80} T={T} />
-        </div>
+        {/* the other figures as slots */}
+        <div className="mt-auto self-start"><Slots e={e} T={T} fan={fan} setFan={setFan} rtl={lang === "ar"} /></div>
       </div>
     </div>
   );
