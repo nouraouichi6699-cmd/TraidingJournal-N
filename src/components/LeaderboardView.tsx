@@ -707,22 +707,34 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
 }
 /** A Top 3 card: the hero's picture on its own black, the result on a dark fade at the bottom. */
 /** The month's return in a glowing ring; the ring fills by the return against the leader's (the Master's is full). */
-function ReturnRing({ value, best, size = 100, T }: { value: number; best: number; size?: number; T: (l: L) => string }) {
-  const r = 50, len = 2 * Math.PI * r, part = Math.max(0.04, Math.min(1, best > 0 ? value / best : 0));
-  const id = useId();
+function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T: (l: L) => string }) {
+  // filled by the return itself: a full ring is +100% (20% a fifth, 50% half)
+  const r = 50, len = 2 * Math.PI * r, part = Math.max(0.03, Math.min(1, value / 100));
+  const id = useId(), [shown, setShown] = useState(0);
+  useEffect(() => { // the number counts up as the ring fills
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { setShown(value); return; }
+    let raf = 0; const t0 = performance.now();
+    const step = (t: number) => { const k = Math.min(1, (t - t0) / 1400); setShown(value * (1 - (1 - k) ** 3)); if (k < 1) raf = requestAnimationFrame(step); };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" className="shrink-0" role="img" aria-label={pct(value)}>
-      <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor="#22c55e" /><stop offset="1" stopColor="#a3e635" /></linearGradient></defs>
+    <svg width={size} height={size} viewBox="0 0 120 120" className="lb-ring shrink-0" role="img" aria-label={pct(value)}>
+      <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset="0.5" stopColor="#4ade80" /><stop offset="1" stopColor="#e879f9" /></linearGradient></defs>
       <circle className="lb-ring-track" cx="60" cy="60" r={r} stroke="currentColor" strokeOpacity="0.12" strokeWidth="9" fill="none" />
-      <circle cx="60" cy="60" r={r} stroke={`url(#${id})`} strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={len}
-        strokeDashoffset={len * (1 - part)} transform="rotate(-90 60 60)" style={{ filter: "drop-shadow(0 0 6px #4ade80)" }} />
-      <text className="lb-ring-value" x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 6 ? 16 : 19} fontWeight="800" direction="ltr">{pct(value)}</text>
+      <circle className="lb-ring-arc" cx="60" cy="60" r={r} stroke={`url(#${id})`} strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={len}
+        transform="rotate(-90 60 60)" style={{ ["--len" as string]: len, ["--off" as string]: len * (1 - part) }} />
+      {/* a small light orbiting the ring */}
+      <g className="lb-ring-orb"><circle cx="60" cy="5" r="3.4" fill="#e879f9" /></g>
+      <text className="lb-ring-value" x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 6 ? 16 : 19} fontWeight="800" direction="ltr">{pct(shown)}</text>
       <text x="60" y="80" textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10">{T(TXT.thisMonth)}</text>
     </svg>
   );
 }
 
-/** The trader's figures as inventory slots; the strongest one glows as a rare, purple slot. */
+/** The trader's figures as inventory slots, each in its own colour, pulsing one after another with a shine across;
+ *  the strongest one pulses harder and shines faster (rare). */
 function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
   const score = { dd: 1 - Math.min(e.maxDD, 20) / 20, win: e.winRate / 100, trades: Math.min(e.trades / 80, 1) };
   const rare = (Object.keys(score) as (keyof typeof score)[]).reduce((a, b) => (score[b] > score[a] ? b : a));
@@ -735,12 +747,12 @@ function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
   ];
   return (
     <div className="grid grid-cols-2 gap-1.5">
-      {items.map(([k, icon, value, label]) => {
+      {items.map(([k, icon, value, label], i) => {
         const isRare = k === rare;
         return (
-          <div key={k} title={isRare ? T(TXT.rareSlot) : undefined}
-            className={`lb-slot flex h-[52px] w-[60px] flex-col items-center justify-center gap-0.5 rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
-            <span className={isRare ? "text-[#c084fc]" : "text-[#e6b84a]"}>{icon}</span>
+          <div key={k} title={isRare ? T(TXT.rareSlot) : undefined} style={{ animationDelay: `${i * 0.35}s` }}
+            className={`lb-slot lb-slot-${k} relative flex h-[52px] w-[60px] flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
+            <span className="lb-slot-icon">{icon}</span>
             <bdi dir="ltr" className="text-[11px] font-bold leading-none tnum">{value}</bdi>
             <span className="text-[8px] uppercase leading-none tracking-wider opacity-60">{label}</span>
           </div>
@@ -774,7 +786,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* the return in its ring, the other figures as inventory slots */}
         <div className="mt-auto flex items-center gap-3">
-          <ReturnRing value={e.returnPct} best={best} size={first ? 108 : 100} T={T} />
+          <ReturnRing value={e.returnPct} size={first ? 108 : 100} T={T} />
           <Slots e={e} T={T} />
         </div>
       </div>

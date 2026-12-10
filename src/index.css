@@ -1291,16 +1291,34 @@ h6 {
 [data-theme="black"] .lb-hero { background: #000; color: #fff; }
 [data-theme="light"] .lb-hero-elf { background: radial-gradient(80% 90% at 70% 30%, #8a6a2e, #3b2c12); color: #fff; }
 
-/* leaderboard podium: inventory slots, solid, in each theme's own colours; the strongest figure in a rare
-   purple slot. Navy (default), Ivory (light), Black & Gold (black); the elf's warm gold card on Ivory too */
-.lb-slot { border-color: #b98a22; background: linear-gradient(170deg, #16264a, #0a1428); color: #fff; box-shadow: inset 0 0 10px rgba(230,184,74,.18); }
-.lb-slot-rare { border-color: #a855f7; background: linear-gradient(170deg, #2a1d52, #120a2a); box-shadow: inset 0 0 12px rgba(168,85,247,.45), 0 0 10px -2px rgba(168,85,247,.7); }
-[data-theme="black"] .lb-slot { border-color: #b98a22; background: linear-gradient(170deg, #1c1608, #050402); }
-[data-theme="black"] .lb-slot-rare { border-color: #a855f7; background: linear-gradient(170deg, #231338, #07040c); }
-[data-theme="light"] .lb-slot { border-color: #d6b36a; background: linear-gradient(170deg, #fffdf6, #efe4c8); color: #2a2010; box-shadow: 0 1px 3px rgba(120,90,30,.18); }
-[data-theme="light"] .lb-slot-rare { border-color: #9b5de5; background: linear-gradient(170deg, #faf5ff, #e9dcfb); color: #3b1a66; box-shadow: 0 0 10px -3px rgba(155,93,229,.6); }
-[data-theme="light"] .lb-hero-elf .lb-slot { border-color: #e6c46a; background: linear-gradient(170deg, #5a431a, #2c200b); color: #fff; }
-[data-theme="light"] .lb-hero-elf .lb-slot-rare { border-color: #c084fc; background: linear-gradient(170deg, #3d2560, #1b0f2e); color: #fff; }
+/* leaderboard podium: inventory slots, each figure its own vivid colour (blue DD, pink win, violet trades, mint
+   loot), a neon pulse one after another and a shine sweeping across; the strongest figure (rare) pulses harder */
+.lb-slot { --c: #38bdf8; --bg: #0c2a3d; border-color: var(--c); background: var(--bg); color: #fff; animation: lb-pulse 2.2s ease-in-out infinite; }
+.lb-slot-win { --c: #f472b6; --bg: #3a1530; }
+.lb-slot-trades { --c: #a78bfa; --bg: #241a45; }
+.lb-slot-loot { --c: #34d399; --bg: #0d3326; }
+.lb-slot-icon { color: var(--c); }
+.lb-slot::after { content: ""; position: absolute; top: 0; left: -70%; width: 45%; height: 100%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); animation: lb-sweep 3s ease-in-out infinite; animation-delay: inherit; }
+.lb-slot-rare { animation-name: lb-pulse-rare; }
+.lb-slot-rare::after { animation-duration: 1.8s; }
+[data-theme="black"] .lb-slot { --bg: #050505; }
+[data-theme="light"] .lb-slot { --bg: color-mix(in srgb, var(--c) 14%, #fffdf6); color: #1f1a10; }
+[data-theme="light"] .lb-slot-icon { color: color-mix(in srgb, var(--c) 80%, #000); }
+[data-theme="light"] .lb-hero-elf .lb-slot { --bg: color-mix(in srgb, var(--c) 22%, #2c200b); color: #fff; }
+@keyframes lb-pulse { 0%, 100% { box-shadow: 0 0 3px -2px var(--c); } 50% { box-shadow: 0 0 16px 0 var(--c); } }
+@keyframes lb-pulse-rare { 0%, 100% { box-shadow: 0 0 6px 0 var(--c); } 50% { box-shadow: 0 0 24px 3px var(--c); } }
+@keyframes lb-sweep { 0% { left: -70%; } 55%, 100% { left: 140%; } }
+/* the return ring: fills on load (to its share of +100%), then breathes; a small light orbits it */
+.lb-ring-arc { stroke-dashoffset: var(--len); animation: lb-ring-fill 1.4s cubic-bezier(.2,.8,.2,1) forwards, lb-ring-breathe 2.8s ease-in-out 1.4s infinite; }
+@keyframes lb-ring-fill { to { stroke-dashoffset: var(--off); } }
+@keyframes lb-ring-breathe { 0%, 100% { filter: drop-shadow(0 0 2px #4ade80); } 50% { filter: drop-shadow(0 0 9px #e879f9); } }
+.lb-ring-orb { transform-origin: 60px 60px; animation: lb-orbit 3.2s linear infinite; filter: drop-shadow(0 0 4px #e879f9); }
+@keyframes lb-orbit { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lb-slot, .lb-slot::after, .lb-ring-orb, .lb-ring-arc { animation: none; }
+  .lb-ring-arc { stroke-dashoffset: var(--off); }
+}
 /* the ring's track and the silver badge need more contrast on ivory */
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-ring-track { stroke-opacity: .22; }
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-badge { filter: brightness(.72) contrast(1.25) drop-shadow(0 1px 1px rgba(60,40,10,.45)); }
