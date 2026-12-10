@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, Coins, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, BookOpen, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -30,6 +30,7 @@ const TXT = {
   symbols: X("Symbols traded", "الرموز المتداولة", "Symboles tradés"),
   slotWin: X("Win", "ربح", "Gain"),
   loot: X("Loot", "الغنيمة", "Butin"),
+  daysW: X("Days", "أيّام", "Jours"),
   rareSlot: X("Strongest figure", "أقوى رقم", "Meilleur chiffre"),
   isNew: X("NEW", "جديد", "NOUV."),
   moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
@@ -738,12 +739,11 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
 function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
   const score = { dd: 1 - Math.min(e.maxDD, 20) / 20, win: e.winRate / 100, trades: Math.min(e.trades / 80, 1) };
   const rare = (Object.keys(score) as (keyof typeof score)[]).reduce((a, b) => (score[b] > score[a] ? b : a));
-  const loot = e.profit == null ? null : `${e.profit >= 0 ? "+" : "-"}$${Math.abs(e.profit) >= 1000 ? `${(Math.abs(e.profit) / 1000).toFixed(1)}k` : Math.round(Math.abs(e.profit))}`;
   const items: [string, ReactNode, string, string | null][] = [
     ["dd", <Shield size={16} />, `${e.maxDD.toFixed(1)}%`, "DD"],
     ["win", <Target size={16} />, `${e.winRate}%`, T(TXT.slotWin)],
     ["trades", <Swords size={16} />, String(e.trades), T(TXT.trades)],
-    ["loot", e.profit == null ? <Lock size={15} /> : <Coins size={16} />, loot ?? "—", T(e.profit == null ? TXT.hidden : TXT.loot)],
+    ["days", <CalendarDays size={15} />, String(e.days), T(TXT.daysW)],
   ];
   return (
     <div className="grid grid-cols-2 gap-1.5">
@@ -751,8 +751,8 @@ function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
         const isRare = k === rare;
         return (
           <div key={k} title={isRare ? T(TXT.rareSlot) : undefined} style={{ animationDelay: `${i * 0.35}s` }}
-            className={`lb-slot lb-slot-${k} relative flex h-[52px] w-[60px] flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
-            <span className="lb-slot-icon">{icon}</span>
+            className={`lb-slot lb-slot-${k} relative flex h-[46px] w-[52px] flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
+            <span className="lb-slot-icon [&>svg]:h-[14px] [&>svg]:w-[14px]">{icon}</span>
             <bdi dir="ltr" className="text-[11px] font-bold leading-none tnum">{value}</bdi>
             <span className="text-[8px] uppercase leading-none tracking-wider opacity-60">{label}</span>
           </div>
@@ -784,10 +784,15 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
             : <WinnerBadge n={n} lang={lang} width={76} />}{move && <span className="ps-1">{move}</span>}
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
-        {/* the return in its ring, the other figures as inventory slots */}
+        {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
+        {e.profit == null
+          ? <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[color-mix(in_srgb,currentColor_12%,transparent)] px-3 py-1 text-sm font-bold opacity-75"><Lock size={14} />{T(TXT.hidden)}</span>
+          : <bdi dir="ltr" className={`lb-win self-start rounded-full px-3.5 py-1 font-black tnum ${first ? "text-2xl" : "text-xl"} ${e.profit < 0 ? "lb-win-loss" : ""}`}>
+              {e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}</bdi>}
+        {/* the other figures as slots, then the return in its ring */}
         <div className="mt-auto flex items-center gap-3">
-          <ReturnRing value={e.returnPct} size={first ? 108 : 100} T={T} />
           <Slots e={e} T={T} />
+          <ReturnRing value={e.returnPct} size={first ? 88 : 80} T={T} />
         </div>
       </div>
     </div>

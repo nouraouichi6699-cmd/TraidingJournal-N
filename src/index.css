@@ -1296,7 +1296,7 @@ h6 {
 .lb-slot { --c: #38bdf8; --bg: #0c2a3d; border-color: var(--c); background: var(--bg); color: #fff; animation: lb-pulse 2.2s ease-in-out infinite; }
 .lb-slot-win { --c: #f472b6; --bg: #3a1530; }
 .lb-slot-trades { --c: #a78bfa; --bg: #241a45; }
-.lb-slot-loot { --c: #34d399; --bg: #0d3326; }
+.lb-slot-days { --c: #34d399; --bg: #0d3326; }
 .lb-slot-icon { color: var(--c); }
 .lb-slot::after { content: ""; position: absolute; top: 0; left: -70%; width: 45%; height: 100%; pointer-events: none;
   background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent); animation: lb-sweep 3s ease-in-out infinite; animation-delay: inherit; }
@@ -1323,3 +1323,7 @@ h6 {
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-ring-track { stroke-opacity: .22; }
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-badge { filter: brightness(.72) contrast(1.25) drop-shadow(0 1px 1px rgba(60,40,10,.45)); }
 [data-theme="light"] .lb-hero-elf .lb-ring-value { fill: #bbf7d0; }
+
+/* leaderboard podium: the month's profit as a bright green pill under the name (red when the month lost) */
+.lb-win { color: #fff; background: linear-gradient(135deg, #16a34a, #22c55e); box-shadow: 0 0 14px -4px #22c55e; text-shadow: 0 1px 0 rgba(0,0,0,.25); }
+.lb-win-loss { background: linear-gradient(135deg, #b91c1c, #ef4444); box-shadow: 0 0 14px -4px #ef4444; }
