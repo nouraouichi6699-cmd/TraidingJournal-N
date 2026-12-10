@@ -1404,3 +1404,6 @@ h6 {
 @media (prefers-reduced-motion: reduce) { .lb-you-blob { animation: none; } }
 .lb-you-place { color: #e6b84a; }
 [data-theme="light"] .lb-you-place { color: #a16207; }
+
+/* the small line under each row's return: readable, not faded */
+.lb-sub { color: color-mix(in srgb, var(--text) 72%, transparent); }
