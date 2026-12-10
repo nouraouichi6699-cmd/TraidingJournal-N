@@ -844,26 +844,26 @@ function YouCard({ e, place, of, T }: { e: Entry; place: number | null; of: numb
   const out = breaks(e), kept = 6 - out.length; // the six guards: verified, trades, days, drawdown, one-trade month, risk
   const c = HERO_COLOR[e.hero];
   const slots: [ReactNode, string, string, string][] = [
-    [<TrendingUp size={10} />, `${e.returnPct >= 0 ? "+" : "-"}${Math.abs(e.returnPct).toFixed(1)}%`, e.returnPct >= 0 ? "#4ade80" : "#f87171", `${T(TXT.youRet)} ${pct(e.returnPct)}`],
-    [<Shield size={10} />, `${e.maxDD.toFixed(1)}%`, "#38bdf8", "DD"],
-    [<Swords size={10} />, String(e.trades), "#a78bfa", T(TXT.youTrades)],
-    [<ListChecks size={10} />, `${kept}/6`, out.length ? "#f472b6" : "#4ade80", out.length ? out.map((b) => T(TXT.outTag[b])).join(" · ") : T(TXT.youAllOk)],
+    [<TrendingUp size={12} />, `${e.returnPct >= 0 ? "+" : "-"}${Math.abs(e.returnPct).toFixed(1)}%`, e.returnPct >= 0 ? "#4ade80" : "#f87171", `${T(TXT.youRet)} ${pct(e.returnPct)}`],
+    [<Shield size={12} />, `${e.maxDD.toFixed(1)}%`, "#38bdf8", "DD"],
+    [<Swords size={12} />, String(e.trades), "#a78bfa", T(TXT.youTrades)],
+    [<ListChecks size={12} />, `${kept}/6`, out.length ? "#f472b6" : "#4ade80", out.length ? out.map((b) => T(TXT.outTag[b])).join(" · ") : T(TXT.youAllOk)],
   ];
   return (
-    <div className="lb-you relative flex h-[50px] w-[410px] max-w-full items-center gap-1.5 overflow-hidden rounded-[14px] border px-2.5">
+    <div className="lb-you relative flex h-[58px] w-[490px] max-w-full items-center gap-2 overflow-hidden rounded-[14px] border px-2.5">
       <span className="lb-you-blob lb-you-b1" style={{ background: c }} />
       <span className="lb-you-blob lb-you-b2" style={{ background: `color-mix(in srgb, ${c} 60%, #000)` }} />
-      <span className="relative"><HeroAvatar hero={e.hero} size={30} ring={c} /></span>
+      <span className="relative"><HeroAvatar hero={e.hero} size={40} ring={c} /></span>
       <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
-        <bdi dir="ltr" className="truncate text-[13px] font-bold text-text">@{e.name}</bdi>
-        <span className="lb-you-place text-[12px] font-bold tnum">
+        <bdi dir="ltr" className="truncate text-[15px] font-bold text-text">@{e.name}</bdi>
+        <span className="lb-you-place text-[14px] font-bold tnum">
           {place ? <bdi dir="ltr">#{place} / {of}</bdi> : T(TXT.youOut)}
         </span>
       </span>
       {slots.map(([icon, value, color, label], i) => (
-        <span key={i} title={label} className="lb-you-slot relative flex h-[38px] w-[46px] shrink-0 flex-col items-center justify-center gap-px rounded-[7px] border-[1.5px]"
+        <span key={i} title={label} className="lb-you-slot relative flex h-[44px] w-[56px] shrink-0 flex-col items-center justify-center gap-px rounded-[7px] border-[1.5px]"
           style={{ borderColor: color, boxShadow: `0 0 8px ${color}55`, color }}>
-          {icon}<bdi dir="ltr" className="text-[12px] font-extrabold leading-none tnum text-text">{value}</bdi>
+          {icon}<bdi dir="ltr" className="text-[14px] font-extrabold leading-none tnum text-text">{value}</bdi>
         </span>
       ))}
     </div>
