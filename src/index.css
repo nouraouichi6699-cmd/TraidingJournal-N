@@ -1290,3 +1290,9 @@ h6 {
 [data-theme="light"] .lb-hero { background: #f6f1e4; color: #1f1a10; }
 [data-theme="black"] .lb-hero { background: #000; color: #fff; }
 [data-theme="light"] .lb-hero-elf { background: radial-gradient(80% 90% at 70% 30%, #8a6a2e, #3b2c12); color: #fff; }
+
+/* leaderboard podium: inventory slots, gold; the strongest figure in a rare purple slot */
+.lb-slot { border-color: #8a6414; background: radial-gradient(circle at 50% 30%, rgba(230,184,74,.16), rgba(0,0,0,.25)); box-shadow: inset 0 0 10px rgba(230,184,74,.2); }
+[data-theme="light"] .lb-slot { background: radial-gradient(circle at 50% 30%, rgba(230,184,74,.22), rgba(255,255,255,.5)); }
+.lb-slot-rare { border-color: #a855f7; background: radial-gradient(circle at 50% 30%, rgba(168,85,247,.28), rgba(0,0,0,.25)); box-shadow: inset 0 0 12px rgba(168,85,247,.45), 0 0 10px -2px rgba(168,85,247,.7); }
+[data-theme="light"] .lb-slot-rare { background: radial-gradient(circle at 50% 30%, rgba(168,85,247,.25), rgba(255,255,255,.5)); }

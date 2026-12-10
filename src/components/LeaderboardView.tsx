@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { BadgeCheck, BookOpen, Coins, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -28,6 +28,9 @@ const TXT = {
   copyText: X("Copy text", "انسخ النص", "Copier le texte"),
   closeW: X("Close", "سكّر", "Fermer"),
   symbols: X("Symbols traded", "الرموز المتداولة", "Symboles tradés"),
+  slotWin: X("Win", "ربح", "Gain"),
+  loot: X("Loot", "الغنيمة", "Butin"),
+  rareSlot: X("Strongest figure", "أقوى رقم", "Meilleur chiffre"),
   isNew: X("NEW", "جديد", "NOUV."),
   moveTip: X("Last week #{a} → now #{b}", "الجمعة اللي فاتت المرتبة {a} ← توّا المرتبة {b}", "Semaine dernière #{a} → maintenant #{b}"),
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
@@ -420,7 +423,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       {/* this month: always on screen */}
       {top.length > 0 && (
         <section className={`grid gap-4 lg:items-end ${panel ? "xl:grid-cols-[1fr_1.25fr_1fr]" : "lg:grid-cols-[1fr_1.25fr_1fr]"}`}>
-          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} lang={lang} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
+          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} lang={lang} best={top[0]?.returnPct ?? 0} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
         </section>
       )}
 
@@ -703,11 +706,55 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
   </>);
 }
 /** A Top 3 card: the hero's picture on its own black, the result on a dark fade at the bottom. */
-function Podium({ e, T, money, move, lang = "en" }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang }) {
+/** The month's return in a glowing ring; the ring fills by the return against the leader's (the Master's is full). */
+function ReturnRing({ value, best, size = 100, T }: { value: number; best: number; size?: number; T: (l: L) => string }) {
+  const r = 50, len = 2 * Math.PI * r, part = Math.max(0.04, Math.min(1, best > 0 ? value / best : 0));
+  const id = useId();
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" className="shrink-0" role="img" aria-label={pct(value)}>
+      <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor="#22c55e" /><stop offset="1" stopColor="#a3e635" /></linearGradient></defs>
+      <circle cx="60" cy="60" r={r} stroke="currentColor" strokeOpacity="0.12" strokeWidth="9" fill="none" />
+      <circle cx="60" cy="60" r={r} stroke={`url(#${id})`} strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={len}
+        strokeDashoffset={len * (1 - part)} transform="rotate(-90 60 60)" style={{ filter: "drop-shadow(0 0 6px #4ade80)" }} />
+      <text x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 7 ? 16 : 19} fontWeight="800" direction="ltr">{pct(value)}</text>
+      <text x="60" y="80" textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10">{T(TXT.thisMonth)}</text>
+    </svg>
+  );
+}
+
+/** The trader's figures as inventory slots; the strongest one glows as a rare, purple slot. */
+function Slots({ e, T }: { e: Entry; T: (l: L) => string }) {
+  const score = { dd: 1 - Math.min(e.maxDD, 20) / 20, win: e.winRate / 100, trades: Math.min(e.trades / 80, 1) };
+  const rare = (Object.keys(score) as (keyof typeof score)[]).reduce((a, b) => (score[b] > score[a] ? b : a));
+  const loot = e.profit == null ? null : `${e.profit >= 0 ? "+" : "-"}$${Math.abs(e.profit) >= 1000 ? `${(Math.abs(e.profit) / 1000).toFixed(1)}k` : Math.round(Math.abs(e.profit))}`;
+  const items: [string, ReactNode, string, string | null][] = [
+    ["dd", <Shield size={16} />, `${e.maxDD.toFixed(1)}%`, "DD"],
+    ["win", <Target size={16} />, `${e.winRate}%`, T(TXT.slotWin)],
+    ["trades", <Swords size={16} />, String(e.trades), T(TXT.trades)],
+    ["loot", e.profit == null ? <Lock size={15} /> : <Coins size={16} />, loot ?? "—", T(e.profit == null ? TXT.hidden : TXT.loot)],
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-1.5">
+      {items.map(([k, icon, value, label]) => {
+        const isRare = k === rare;
+        return (
+          <div key={k} title={isRare ? T(TXT.rareSlot) : undefined}
+            className={`lb-slot flex h-[52px] w-[60px] flex-col items-center justify-center gap-0.5 rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
+            <span className={isRare ? "text-[#c084fc]" : "text-[#e6b84a]"}>{icon}</span>
+            <bdi dir="ltr" className="text-[11px] font-bold leading-none tnum">{value}</bdi>
+            <span className="text-[8px] uppercase leading-none tracking-wider opacity-60">{label}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang; best?: number }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
   return (
-    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[290px]" : "h-[250px]"}`}
+    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[300px]" : "h-[270px]"}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
@@ -719,19 +766,17 @@ function Podium({ e, T, money, move, lang = "en" }: { e: Ranked; T: (l: L) => st
         <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className={`h-full w-full ${FACES_AWAY.has(e.hero) ? "-scale-x-100" : ""}`} />
       </div>
       {/* the player's data in the empty half */}
-      <div className="lb-hero-text relative flex h-full w-[52%] flex-col gap-1.5 p-4">
+      <div className="lb-hero-text relative flex h-full w-[58%] flex-col gap-1 p-4">
         <div className="flex items-center gap-1.5">
-          {first ? <LegendFrame width={78}><span className="text-3xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
-            : <WinnerBadge n={n} lang={lang} width={88} />}{move && <span className="ps-1">{move}</span>}
+          {first ? <LegendFrame width={70}><span className="text-2xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
+            : <WinnerBadge n={n} lang={lang} width={76} />}{move && <span className="ps-1">{move}</span>}
         </div>
-        <p className="mt-1 flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
-        <bdi dir="ltr" className={`mt-auto font-black tnum ${first ? "text-4xl" : "text-3xl"}`} style={{ color: "var(--profit)" }}>{pct(e.returnPct)}</bdi>
-        <div className="flex items-start gap-4 text-[11px] opacity-75">
-          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.maxDD.toFixed(1)}%</bdi>DD</span>
-          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.winRate}%</bdi>{T(TXT.win)}</span>
-          <span><bdi dir="ltr" className="block text-sm font-bold tnum">{e.trades}</bdi>{T(TXT.trades)}</span>
+        <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
+        {/* the return in its ring, the other figures as inventory slots */}
+        <div className="mt-auto flex items-center gap-3">
+          <ReturnRing value={e.returnPct} best={best} size={first ? 108 : 100} T={T} />
+          <Slots e={e} T={T} />
         </div>
-        <span className="text-xs">{money(e)}</span>
       </div>
     </div>
   );
