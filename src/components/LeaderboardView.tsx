@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ListChecks, MapPin, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
@@ -38,6 +38,7 @@ const TXT = {
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
+  zoneTop: X("Top 10", "Top 10", "Top 10"), zoneDown: X("Relegation zone", "منطقة الهبوط", "Zone de relégation"),
   history: X("History", "التاريخ", "Historique"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
   podiumSub: X("2nd and 3rd place of the last months", "المرتبة 2 و 3 في الأشهر الماضية", "2e et 3e places des derniers mois"),
@@ -460,8 +461,9 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
           <ol key={ci} className="flex flex-col gap-1.5">
             {col.map((e) => {
               const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
-              return <Row key={e.id} e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
-                move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />;
+              return <Fragment key={e.id}><Row e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
+                move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />
+                {e.rank === 10 && rows.some((x) => x.rank === 11) && <ZoneLine kind="top" T={T} />}</Fragment>;
             })}
           </ol>
         ))}
@@ -700,9 +702,22 @@ function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (
   );
 }
 
+/** A zone line across the table: gold under the Top 10, red over the relegation zone (the bottom 3). A thin engraved
+ *  line with its label in the middle; a light runs along the gold one, the red one breathes and its arrow sinks. */
+function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
+  return (
+    <li aria-hidden="true" className={`lb-zone lb-zone-${kind}`}>
+      <span className="lb-zone-line" />
+      <span className="lb-zone-label">{kind === "top" ? <span className="lb-zone-crown">♛</span> : <span className="lb-zone-arrow">▼</span>}
+        <span className={kind === "top" ? "lb-tt-gold" : undefined}>{T(kind === "top" ? TXT.zoneTop : TXT.zoneDown).toUpperCase()}</span></span>
+      <span className="lb-zone-line" />
+    </li>
+  );
+}
+
 function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
   return (<>
-    {first && <li aria-hidden="true" className="my-1 h-px" style={{ background: "color-mix(in srgb, var(--loss) 55%, transparent)" }} />}
+    {first && <ZoneLine kind="down" T={T} />}
     <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_90px_6.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
       {/* the place's colour carries the zone: gold for the top 10, red for the bottom 3 */}
       <bdi dir="ltr" title={low ? T(TXT.bottom3) : e.rank <= 10 ? T(TXT.top10) : undefined} className={`text-center text-sm font-bold tnum ${low || e.rank <= 10 ? "" : "text-muted"}`}

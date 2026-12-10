@@ -1411,3 +1411,21 @@ h6 {
 /* podium: the trader's country flag in the top corner, the city under the name */
 .lb-flag { box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6); }
 .lb-city { color: color-mix(in srgb, var(--text) 70%, transparent); }
+
+/* table zone lines: gold under the Top 10, red over the relegation zone */
+.lb-zone { display: flex; align-items: center; gap: 10px; margin: 6px 0; list-style: none; }
+.lb-zone-label { display: inline-flex; align-items: center; gap: 7px; font: 700 10px "Cinzel", Georgia, serif; letter-spacing: .28em; white-space: nowrap; }
+.lb-zone-line { flex: 1; height: 1px; background-size: 300% 100%; }
+.lb-zone-top .lb-zone-label { color: #e6b84a; }
+[data-theme="light"] .lb-zone-top .lb-zone-label { color: #8a6414; }
+.lb-zone-top .lb-zone-line { background-image: linear-gradient(90deg, rgba(230,184,74,.15), #e6b84a 40%, #fff3c4 50%, #e6b84a 60%, rgba(230,184,74,.15)); animation: lb-zone-run 4s linear infinite; box-shadow: 0 0 6px rgba(230,184,74,.35); }
+.lb-zone-top .lb-zone-line:last-child { animation-direction: reverse; }
+.lb-zone-crown { display: inline-block; animation: lb-zone-crown 2.4s ease-in-out infinite; }
+.lb-zone-down .lb-zone-label { color: var(--loss); }
+.lb-zone-down .lb-zone-line { background-image: linear-gradient(90deg, transparent, var(--loss) 50%, transparent); background-size: 100% 100%; animation: lb-zone-breathe 2.2s ease-in-out infinite; }
+.lb-zone-arrow { display: inline-block; font-size: 9px; animation: lb-zone-sink 1.4s ease-in-out infinite; }
+@keyframes lb-zone-run { from { background-position: 150% 0; } to { background-position: -150% 0; } }
+@keyframes lb-zone-crown { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-8deg); } }
+@keyframes lb-zone-breathe { 0%, 100% { opacity: .45; } 50% { opacity: 1; box-shadow: 0 0 8px var(--loss); } }
+@keyframes lb-zone-sink { 0%, 100% { transform: translateY(-1px); opacity: 1; } 50% { transform: translateY(3px); opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .lb-zone-line, .lb-zone-crown, .lb-zone-arrow { animation: none; } }
