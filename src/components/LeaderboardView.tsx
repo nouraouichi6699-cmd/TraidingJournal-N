@@ -738,7 +738,7 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
  *  the strongest one pulses harder and shines faster (rare). */
 /** Where each symbol card lands, from the diamond's centre (left to right; mirrored in Arabic): a 2x2 block in the
     card's empty lower part beside the slots, level with them, so it never covers the name or the profit. */
-const FAN: [number, number][] = [[150, -26], [274, -26], [150, 26], [274, 26]];
+const FAN: [number, number][] = [[158, -26], [282, -26], [158, 26], [282, 26]];
 const FAN_MAX = FAN.length;
 
 function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan: boolean; setFan: (v: boolean, pin?: boolean) => void; rtl: boolean }) {
@@ -771,7 +771,7 @@ function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan:
     </>;
   };
   return (
-    <div className="relative grid grid-cols-2 gap-1.5">
+    <div className="relative grid grid-cols-2 gap-[20px]">
       {items.map(([k, icon, value, label], i) => {
         const isRare = k === rare;
         return (
@@ -787,11 +787,12 @@ function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan:
       {main && (
         <button type="button" aria-expanded={fan} aria-label={`${T(TXT.symbols)}: ${main.symbol}`} title={main.symbol}
           onMouseEnter={() => rest.length && setFan(true)} onClick={() => rest.length && setFan(!fan, !fan)}
-          className={`lb-diamond absolute left-1/2 top-1/2 z-20 grid h-[34px] w-[34px] -translate-x-1/2 -translate-y-1/2 rotate-45 place-items-center rounded-[9px] ${fan ? "lb-diamond-on" : ""}`}>
-          <span className="-rotate-45"><SymbolDot symbol={main.symbol} size={22} /></span>
-          {rest.length > 0 && <span dir="ltr" className="lb-diamond-plus absolute -right-2 -top-2 -rotate-45 rounded-full px-1 text-[9px] font-black leading-[14px]">+{rest.length}</span>}
+          className={`lb-diamond absolute left-1/2 top-1/2 z-20 grid h-[36px] w-[36px] -translate-x-1/2 -translate-y-1/2 rotate-45 place-items-center rounded-[9px] ${fan ? "lb-diamond-on" : ""}`}>
+          <span className="-rotate-45"><SymbolDot symbol={main.symbol} size={26} /></span>
         </button>
       )}
+      {/* how many other symbols, on the diamond's bottom tip, inside the gap between the slots */}
+      {main && rest.length > 0 && <span dir="ltr" className="lb-diamond-plus pointer-events-none absolute left-1/2 top-1/2 z-20 -translate-x-1/2 translate-y-[14px] rounded-full px-1 text-[9px] font-black leading-[14px]">+{rest.length}</span>}
       {rest.length > 0 && !all && shown.map((a, i) => (
         <span key={a.symbol} className="lb-fan-chip pointer-events-auto absolute left-1/2 top-1/2 z-10 flex w-[118px] flex-col gap-1 rounded-lg px-2 py-1.5"
           style={{ opacity: fan ? 1 : 0, pointerEvents: fan ? "auto" : "none", transitionDelay: fan ? `${i * 60}ms` : "0ms",
@@ -845,8 +846,10 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
         <div className="flex items-center gap-1.5">
           {/* the return ring sits up here, beside the badge, where the card is empty: it never covers the hero */}
           {first ? <LegendFrame width={62}><span className="text-2xl font-black" style={{ color: "#e6b84a", textShadow: "0 1px 0 #8a6414" }}>1</span></LegendFrame>
-            : <WinnerBadge n={n} lang={lang} width={68} />}{move && <span className="ps-1">{move}</span>}
-          <span className="ms-2"><ReturnRing value={e.returnPct} size={first ? 72 : 66} T={T} /></span>
+            : <WinnerBadge n={n} lang={lang} width={68} />}
+          {/* the move or NEW always in the same fixed spot, so the ring lines up on every card */}
+          <span className="flex w-12 shrink-0 justify-center">{move}</span>
+          <span><ReturnRing value={e.returnPct} size={first ? 72 : 66} T={T} /></span>
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
