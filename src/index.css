@@ -1374,3 +1374,19 @@ h6 {
 .lb-gcurve-comet { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #4ade80); }
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-gcurve-comet { fill: #16a34a; filter: drop-shadow(0 0 3px rgba(22,163,74,.7)); }
 @media (prefers-reduced-motion: reduce) { .lb-gcurve-line { animation: none; } .lb-gcurve-comet { display: none; } }
+
+/* leaderboard header: countdown, month and season in engraved gold */
+.lb-tt-label { font: 700 10px "Cinzel", Georgia, serif; letter-spacing: .28em; color: #c9a24a; display: flex; align-items: center; gap: 8px; margin-bottom: 3px; white-space: nowrap; }
+[data-theme="light"] .lb-tt-label { color: #8a6414; }
+.lb-tt-label::before, .lb-tt-label::after { content: ""; height: 1px; width: 18px; background: linear-gradient(90deg, transparent, currentColor); }
+.lb-tt-label::after { background: linear-gradient(90deg, currentColor, transparent); }
+.lb-tt-label-c { justify-content: center; margin: 2px 0 0; }
+.lb-tt-label-e { justify-content: flex-end; }
+.lb-tt-num { font: 800 22px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+.lb-tt-unit { font: 700 12px "Cinzel", Georgia, serif; color: #c9a24a; }
+[data-theme="light"] .lb-tt-unit { color: #8a6414; }
+.lb-tt-season { font: 700 19px "Cinzel", Georgia, serif; letter-spacing: .02em; line-height: 1.15; }
+.lb-tt-gold { background: linear-gradient(90deg, #8a6414, #fff3c4, #e6b84a, #8a6414); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: lb-tt-shine 6s linear infinite; }
+[data-theme="light"] .lb-tt-gold { background-image: linear-gradient(90deg, #6b4c0e, #c9971f, #8a6414, #6b4c0e); }
+@keyframes lb-tt-shine { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .lb-tt-gold { animation: none; } }

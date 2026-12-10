@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, biggestFaller, breaks, ddOf, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, ddOf, demoField, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -74,6 +74,12 @@ is("sample win rate is whole wins out of the trades", all.every((e) => [...Array
 is("sample days never exceed trades", all.every((e) => e.days >= 1 && e.days <= e.trades));
 is("sample profit is the return on a balance inside the division", all.every((e) => e.profit == null || e.returnPct === 0 || sizeOf(Math.round(e.profit / (e.returnPct / 100))) === e.size || Math.abs(e.returnPct) < 1));
 is("drawdown of a curve", ddOf([10, 5, 12, 0]) === round2((12 / 112) * 100) && ddOf([1, 2, 3]) === 0);
+
+// the season countdown
+is("month ends at midnight on the 1st", monthEnd(new Date(2026, 11, 10, 22, 0)).getTime() === new Date(2027, 0, 1).getTime());
+is("time left splits into d h m s", same(timeLeft(new Date(2027, 0, 1), new Date(2026, 11, 10, 19, 47, 51)), { d: 21, h: 4, m: 12, s: 9 }));
+is("no negative time", same(timeLeft(new Date(2026, 0, 1), new Date(2026, 0, 2)), { d: 0, h: 0, m: 0, s: 0 }));
+is("December is season XII, Frost", seasonOf("2026-12").n === "XII" && seasonOf("2026-12").en === "Frost" && seasonOf("2027-01").n === "I");
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

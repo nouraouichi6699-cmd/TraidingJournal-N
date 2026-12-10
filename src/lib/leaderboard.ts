@@ -83,6 +83,38 @@ export function rank(list: Entry[]): Ranked[] {
 
 const monthOf = (iso: string | null) => (iso ? iso.slice(0, 7) : "");
 
+/** When the month (the season) ends: midnight starting the 1st of next month, local time, like monthKey. */
+export function monthEnd(d = new Date()): Date {
+  return new Date(d.getFullYear(), d.getMonth() + 1, 1);
+}
+
+/** Time left until `end`, split for the countdown; zero once it has passed. */
+export function timeLeft(end: Date, now = new Date()): { d: number; h: number; m: number; s: number } {
+  const t = Math.max(0, Math.floor((end.getTime() - now.getTime()) / 1000));
+  return { d: Math.floor(t / 86400), h: Math.floor((t % 86400) / 3600), m: Math.floor((t % 3600) / 60), s: t % 60 };
+}
+
+/** Each month is a season with its own name and sign; its number is the month in Roman numerals (December = XII). */
+export const SEASONS = [
+  { icon: "❄", en: "Ice", ar: "الجليد", fr: "Glace" },
+  { icon: "⛈", en: "Storm", ar: "العاصفة", fr: "Tempête" },
+  { icon: "🌬", en: "Wind", ar: "الرياح", fr: "Vent" },
+  { icon: "🌸", en: "Bloom", ar: "الأزهار", fr: "Floraison" },
+  { icon: "🍃", en: "Jade", ar: "اليشم", fr: "Jade" },
+  { icon: "☀", en: "Sun", ar: "الشمس", fr: "Soleil" },
+  { icon: "🔥", en: "Blaze", ar: "اللهب", fr: "Brasier" },
+  { icon: "⚡", en: "Thunder", ar: "الرعد", fr: "Tonnerre" },
+  { icon: "🌾", en: "Harvest", ar: "الحصاد", fr: "Moisson" },
+  { icon: "🍂", en: "Ember", ar: "الجمر", fr: "Braise" },
+  { icon: "🌑", en: "Shadow", ar: "الظل", fr: "Ombre" },
+  { icon: "❄", en: "Frost", ar: "الصقيع", fr: "Givre" },
+] as const;
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+export function seasonOf(month: string): { n: string; icon: string; en: string; ar: string; fr: string } {
+  const i = Number(month.slice(5, 7)) - 1;
+  return { n: ROMAN[i], ...SEASONS[i] };
+}
+
 export function monthKey(d = new Date(), back = 0): string {
   const x = new Date(d.getFullYear(), d.getMonth() - back, 1);
   return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}`;
