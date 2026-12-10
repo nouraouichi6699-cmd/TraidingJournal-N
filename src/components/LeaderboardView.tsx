@@ -728,8 +728,8 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
         transform="rotate(-90 60 60)" style={{ ["--len" as string]: len, ["--off" as string]: len * (1 - part) }} />
       {/* a small light orbiting the ring */}
       <g className="lb-ring-orb"><circle cx="60" cy="5" r="3.4" fill="#e879f9" /></g>
-      <text className="lb-ring-value" x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 6 ? 16 : 19} fontWeight="800" direction="ltr">{pct(shown)}</text>
-      <text x="60" y="80" textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10">{T(TXT.thisMonth)}</text>
+      <text className="lb-ring-value" x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 6 ? 19 : 22} fontWeight="800" direction="ltr">{pct(shown)}</text>
+      <text x="60" y="83" textAnchor="middle" fill="currentColor" fillOpacity="0.75" fontSize="13" fontWeight="600">{T(TXT.thisMonth)}</text>
     </svg>
   );
 }
@@ -778,8 +778,8 @@ function Slots({ e, T, fan, pinned, setFan, rtl }: { e: Entry; T: (l: L) => stri
           <div key={k} title={isRare ? T(TXT.rareSlot) : undefined} style={{ animationDelay: `${i * 0.35}s` }}
             className={`lb-slot lb-slot-${k} relative flex h-[46px] w-[52px] flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg border-[1.5px] ${isRare ? "lb-slot-rare" : ""}`}>
             <span className="lb-slot-icon [&>svg]:h-[14px] [&>svg]:w-[14px]">{icon}</span>
-            <bdi dir="ltr" className="text-[11px] font-bold leading-none tnum">{value}</bdi>
-            <span className="text-[8px] uppercase leading-none tracking-wider opacity-60">{label}</span>
+            <bdi dir="ltr" className="text-[12px] font-bold leading-none tnum">{value}</bdi>
+            <span className="text-[9px] uppercase leading-none tracking-wide opacity-75">{label}</span>
           </div>
         );
       })}
@@ -852,12 +852,23 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
             : <WinnerBadge n={n} lang={lang} width={68} />}
           {/* the move or NEW always in the same fixed spot, so the ring lines up on every card */}
           <span className="flex w-12 shrink-0 justify-center">{move}</span>
-          <span><ReturnRing value={e.returnPct} size={first ? 72 : 66} T={T} /></span>
+          <span><ReturnRing value={e.returnPct} size={first ? 80 : 74} T={T} /></span>
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
         {e.profit == null
-          ? <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-[color-mix(in_srgb,currentColor_12%,transparent)] px-3 py-1 text-sm font-bold opacity-75"><Lock size={14} />{T(TXT.hidden)}</span>
+          // profit kept hidden: the month's return takes its place, as big and bright, with a small lock under it
+          ? <div className={`lb-win flex flex-col items-start gap-1 ${e.returnPct < 0 ? "lb-win-loss" : ""}`}>
+              <span className="flex items-center gap-2">
+                <span className="lb-coin grid h-7 w-7 place-items-center rounded-full text-sm font-black">%</span>
+                <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
+                  {e.returnPct >= 0 ? "+" : "-"}{Math.abs(e.returnPct).toFixed(1)}%</bdi>
+              </span>
+              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold">
+                <Lock size={11} /> {T(TXT.hidden)} · {T(TXT.thisMonth)}
+                <Curve pts={e.curve} w={44} h={14} />
+              </span>
+            </div>
           : <div className={`lb-win flex flex-col items-start gap-1 ${e.profit < 0 ? "lb-win-loss" : ""}`}>
               {/* a coin, the amount in neon, then a ticker chip: the month's rise and its curve */}
               <span className="flex items-center gap-2">
