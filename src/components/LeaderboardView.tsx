@@ -741,7 +741,7 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
 const FAN: [number, number][] = [[158, -26], [282, -26], [158, 26], [282, 26]];
 const FAN_MAX = FAN.length;
 
-function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan: boolean; setFan: (v: boolean, pin?: boolean) => void; rtl: boolean }) {
+function Slots({ e, T, fan, pinned, setFan, rtl }: { e: Entry; T: (l: L) => string; fan: boolean; pinned: boolean; setFan: (v: boolean, pin?: boolean) => void; rtl: boolean }) {
   const score = { dd: 1 - Math.min(e.maxDD, 20) / 20, win: e.winRate / 100, trades: Math.min(e.trades / 80, 1) };
   const rare = (Object.keys(score) as (keyof typeof score)[]).reduce((a, b) => (score[b] > score[a] ? b : a));
   const [all, setAll] = useState(false);
@@ -786,7 +786,8 @@ function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan:
       {/* the most traded symbol in a diamond where the four slots meet; hover or tap it for the others */}
       {main && (
         <button type="button" aria-expanded={fan} aria-label={`${T(TXT.symbols)}: ${main.symbol}`} title={main.symbol}
-          onMouseEnter={() => rest.length && setFan(true)} onClick={() => rest.length && setFan(!fan, !fan)}
+          onMouseEnter={() => rest.length && !pinned && setFan(true)} onMouseLeave={() => !pinned && setFan(false)}
+          onClick={(ev) => { ev.stopPropagation(); if (rest.length) setFan(!pinned, !pinned); }}
           className={`lb-diamond absolute left-1/2 top-1/2 z-20 grid h-[36px] w-[36px] -translate-x-1/2 -translate-y-1/2 rotate-45 place-items-center rounded-[9px] ${fan ? "lb-diamond-on" : ""}`}>
           <span className="-rotate-45"><SymbolDot symbol={main.symbol} size={26} /></span>
         </button>
@@ -820,17 +821,19 @@ function Slots({ e, T, fan, setFan, rtl }: { e: Entry; T: (l: L) => string; fan:
 function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang; best?: number }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
-  // the symbols fan: opens on hover (closes when the mouse leaves the card) or on tap (stays until tapped again / Esc)
+  // the symbols fan: open only while the mouse is on the diamond; a click keeps it open until a click anywhere
+  // else on the screen (or Esc) closes it back into the diamond. Clicks on the symbol cards themselves don't close it.
   const [fan, setFanState] = useState(false), [pinned, setPinned] = useState(false);
   const setFan = (v: boolean, pin?: boolean) => { setFanState(v); if (pin !== undefined) setPinned(pin); if (!v) setPinned(false); };
   useEffect(() => {
     if (!fan) return;
     const key = (ev: KeyboardEvent) => ev.key === "Escape" && setFan(false);
-    addEventListener("keydown", key); return () => removeEventListener("keydown", key);
+    const down = (ev: PointerEvent) => { if (!(ev.target as Element).closest?.(".lb-fan-chip, .lb-diamond")) setFan(false); };
+    addEventListener("keydown", key); addEventListener("pointerdown", down);
+    return () => { removeEventListener("keydown", key); removeEventListener("pointerdown", down); };
   }, [fan]);
   return (
-    <div onMouseLeave={() => !pinned && setFan(false)}
-      className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"} ${fan ? "lb-fan-open" : ""}`}
+    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"} ${fan ? "lb-fan-open" : ""}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
@@ -868,7 +871,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
               </span>
             </div>}
         {/* the other figures as slots */}
-        <div className="mt-auto self-start"><Slots e={e} T={T} fan={fan} setFan={setFan} rtl={lang === "ar"} /></div>
+        <div className="mt-auto self-start"><Slots e={e} T={T} fan={fan} pinned={pinned} setFan={setFan} rtl={lang === "ar"} /></div>
       </div>
     </div>
   );
