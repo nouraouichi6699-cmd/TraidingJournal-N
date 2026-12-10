@@ -1445,3 +1445,15 @@ h6 {
 .lb-flash { animation: lb-flash 1s ease-out 2; }
 @keyframes lb-flash { 0% { box-shadow: 0 0 0 0 rgba(230,184,74,.85); } 100% { box-shadow: 0 0 0 14px rgba(230,184,74,0); } }
 @media (prefers-reduced-motion: reduce) { .lb-ticket-ar, .lb-flash { animation: none; } .lb-ticket { transition: none; } }
+
+/* leaderboard: daily update, engraved gold like the header */
+.lb-daily-title { font: 700 10px "Cinzel", Georgia, serif; letter-spacing: .28em; color: #e6b84a; white-space: nowrap; }
+[data-theme="light"] .lb-daily-title { color: #8a6414; }
+.lb-daily-lab { font: 700 9px "Cinzel", Georgia, serif; letter-spacing: .18em; color: #c9a24a; }
+[data-theme="light"] .lb-daily-lab { color: #8a6414; }
+.lb-daily-num { font: 800 16px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+.lb-daily-sep { width: 1px; height: 18px; background: linear-gradient(transparent, #c9a24a, transparent); }
+.lb-daily-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; animation: lb-daily-ping 1.6s infinite; }
+@keyframes lb-daily-ping { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.65); } 100% { box-shadow: 0 0 0 8px rgba(74,222,128,0); } }
+@media (prefers-reduced-motion: reduce) { .lb-daily-dot { animation: none; } }
+.lb-daily-num.lb-tt-gold { color: transparent; }

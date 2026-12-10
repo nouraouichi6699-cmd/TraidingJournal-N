@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ListChecks, MapPin, ArrowLeft, Medal as MedalIcon, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, timeLeft, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
@@ -39,6 +39,7 @@ const TXT = {
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   myPlace: X("My place", "بلاصتي", "Ma place"),
+  dTitle: X("Daily update", "تحديث يومي", "Mise à jour quotidienne"), dToday: X("Today", "اليوم", "Aujourd'hui"), dNext: X("Next", "الجاي", "Prochaine"),
   pBack: X("Leaderboard", "الترتيب", "Classement"), pMonth: X("This month", "هذا الشهر", "Ce mois"), pHist: X("History", "التاريخ", "Historique"),
   pSyms: X("Symbols", "الرموز", "Symboles"), pBadges: X("Badges", "الشارات", "Badges"), pRank: X("Rank", "المركز", "Classement"),
   pReturn: X("Return", "العائد", "Retour"), pRules: X("Rules kept", "القواعد المحترمة", "Règles respectées"), pBest: X("Best place", "أحسن مركز", "Meilleur rang"),
@@ -436,7 +437,9 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
             </button>
           </span>
         </div>
-        <span className="ms-auto flex items-center gap-2">
+        {/* the daily refresh, centred in the free space of the bar */}
+        <span className="mx-auto hidden xl:flex"><DailyUpdate T={T} /></span>
+        <span className="flex items-center gap-2">
           {mine && <YouCard e={mine} place={myRank?.rank ?? null} of={ranked.length} T={T} />}
           {mine && myRank && <JumpTicket place={myRank.rank} color={HERO_COLOR[mine.hero]} T={T} />}
           {mine && (
@@ -872,6 +875,24 @@ function TraderProfile({ e, place, of, division, history, T, lang, onBack }: {
         <div className={`${box} flex items-center gap-3 text-sm text-muted`}><MedalIcon size={18} style={{ color: c }} />{T(TXT.pBadgesSoon)}</div>
       )}
     </section>
+  );
+}
+
+/** The ranking is refreshed once a day, at midnight: when it last was (today 00:00) and a live countdown to the next. */
+function DailyUpdate({ T }: { T: (l: L) => string }) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const { h, m, s } = timeLeft(next, now), p = (n: number) => String(n).padStart(2, "0");
+  return (
+    <div className="lb-daily flex flex-col items-center gap-0.5" title={`${T(TXT.dNext)}: ${next.toLocaleString()}`}>
+      <span className="lb-daily-title flex items-center gap-2"><span className="lb-daily-dot" />⟳ {T(TXT.dTitle).toUpperCase()}</span>
+      <span className="flex items-center gap-4">
+        <span className="flex items-baseline gap-1.5"><small className="lb-daily-lab">{T(TXT.dToday).toUpperCase()}</small><b dir="ltr" className="lb-tt-gold lb-daily-num">00:00</b></span>
+        <span className="lb-daily-sep" />
+        <span className="flex items-baseline gap-1.5"><small className="lb-daily-lab">{T(TXT.dNext).toUpperCase()}</small><b dir="ltr" className="lb-daily-num tnum">{p(h)}:{p(m)}:{p(s)}</b></span>
+      </span>
+    </div>
   );
 }
 
