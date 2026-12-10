@@ -176,7 +176,7 @@ function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?
     </g>
   );
   return (
-    <svg width={width} height={width * 0.85} viewBox="0 0 120 102" className="overflow-visible" role="img" aria-label={`#${n} ${word}`}>
+    <svg width={width} height={width * 0.85} viewBox="0 0 120 102" className="lb-badge overflow-visible" role="img" aria-label={`#${n} ${word}`}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={hi} /><stop offset="0.5" stopColor={base} /><stop offset="1" stopColor={dark} /></linearGradient>
       </defs>
@@ -196,7 +196,7 @@ function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?
 function LegendFrame({ children, width = 168 }: { children: ReactNode; width?: number }) {
   return (
     <span className="relative inline-block shrink-0" style={{ width, height: width * 1.19 }}>
-      <img src="/heroes/legend-frame.webp" alt="" aria-hidden="true" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full" />
+      <img src="/heroes/legend-frame.webp" alt="" aria-hidden="true" draggable={false} className="lb-badge pointer-events-none absolute inset-0 h-full w-full" />
       <span className="absolute left-1/2 top-[57%] -translate-x-1/2 -translate-y-1/2">{children}</span>
     </span>
   );
@@ -713,10 +713,10 @@ function ReturnRing({ value, best, size = 100, T }: { value: number; best: numbe
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" className="shrink-0" role="img" aria-label={pct(value)}>
       <defs><linearGradient id={id} x1="0" x2="1"><stop offset="0" stopColor="#22c55e" /><stop offset="1" stopColor="#a3e635" /></linearGradient></defs>
-      <circle cx="60" cy="60" r={r} stroke="currentColor" strokeOpacity="0.12" strokeWidth="9" fill="none" />
+      <circle className="lb-ring-track" cx="60" cy="60" r={r} stroke="currentColor" strokeOpacity="0.12" strokeWidth="9" fill="none" />
       <circle cx="60" cy="60" r={r} stroke={`url(#${id})`} strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={len}
         strokeDashoffset={len * (1 - part)} transform="rotate(-90 60 60)" style={{ filter: "drop-shadow(0 0 6px #4ade80)" }} />
-      <text x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 7 ? 16 : 19} fontWeight="800" direction="ltr">{pct(value)}</text>
+      <text className="lb-ring-value" x="60" y="63" textAnchor="middle" fill="var(--profit)" fontSize={pct(value).length > 6 ? 16 : 19} fontWeight="800" direction="ltr">{pct(value)}</text>
       <text x="60" y="80" textAnchor="middle" fill="currentColor" fillOpacity="0.6" fontSize="10">{T(TXT.thisMonth)}</text>
     </svg>
   );

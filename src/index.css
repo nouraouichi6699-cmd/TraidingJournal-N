@@ -1291,8 +1291,17 @@ h6 {
 [data-theme="black"] .lb-hero { background: #000; color: #fff; }
 [data-theme="light"] .lb-hero-elf { background: radial-gradient(80% 90% at 70% 30%, #8a6a2e, #3b2c12); color: #fff; }
 
-/* leaderboard podium: inventory slots, gold; the strongest figure in a rare purple slot */
-.lb-slot { border-color: #8a6414; background: radial-gradient(circle at 50% 30%, rgba(230,184,74,.16), rgba(0,0,0,.25)); box-shadow: inset 0 0 10px rgba(230,184,74,.2); }
-[data-theme="light"] .lb-slot { background: radial-gradient(circle at 50% 30%, rgba(230,184,74,.22), rgba(255,255,255,.5)); }
-.lb-slot-rare { border-color: #a855f7; background: radial-gradient(circle at 50% 30%, rgba(168,85,247,.28), rgba(0,0,0,.25)); box-shadow: inset 0 0 12px rgba(168,85,247,.45), 0 0 10px -2px rgba(168,85,247,.7); }
-[data-theme="light"] .lb-slot-rare { background: radial-gradient(circle at 50% 30%, rgba(168,85,247,.25), rgba(255,255,255,.5)); }
+/* leaderboard podium: inventory slots, solid, in each theme's own colours; the strongest figure in a rare
+   purple slot. Navy (default), Ivory (light), Black & Gold (black); the elf's warm gold card on Ivory too */
+.lb-slot { border-color: #b98a22; background: linear-gradient(170deg, #16264a, #0a1428); color: #fff; box-shadow: inset 0 0 10px rgba(230,184,74,.18); }
+.lb-slot-rare { border-color: #a855f7; background: linear-gradient(170deg, #2a1d52, #120a2a); box-shadow: inset 0 0 12px rgba(168,85,247,.45), 0 0 10px -2px rgba(168,85,247,.7); }
+[data-theme="black"] .lb-slot { border-color: #b98a22; background: linear-gradient(170deg, #1c1608, #050402); }
+[data-theme="black"] .lb-slot-rare { border-color: #a855f7; background: linear-gradient(170deg, #231338, #07040c); }
+[data-theme="light"] .lb-slot { border-color: #d6b36a; background: linear-gradient(170deg, #fffdf6, #efe4c8); color: #2a2010; box-shadow: 0 1px 3px rgba(120,90,30,.18); }
+[data-theme="light"] .lb-slot-rare { border-color: #9b5de5; background: linear-gradient(170deg, #faf5ff, #e9dcfb); color: #3b1a66; box-shadow: 0 0 10px -3px rgba(155,93,229,.6); }
+[data-theme="light"] .lb-hero-elf .lb-slot { border-color: #e6c46a; background: linear-gradient(170deg, #5a431a, #2c200b); color: #fff; }
+[data-theme="light"] .lb-hero-elf .lb-slot-rare { border-color: #c084fc; background: linear-gradient(170deg, #3d2560, #1b0f2e); color: #fff; }
+/* the ring's track and the silver badge need more contrast on ivory */
+[data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-ring-track { stroke-opacity: .22; }
+[data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-badge { filter: brightness(.72) contrast(1.25) drop-shadow(0 1px 1px rgba(60,40,10,.45)); }
+[data-theme="light"] .lb-hero-elf .lb-ring-value { fill: #bbf7d0; }
