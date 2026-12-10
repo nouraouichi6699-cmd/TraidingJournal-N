@@ -177,7 +177,7 @@ function WinnerBadge({ n, lang, width = 96 }: { n: 1 | 2 | 3; lang: Lang; width?
     </g>
   );
   return (
-    <svg width={width} height={width * 0.85} viewBox="0 0 120 102" className="lb-badge overflow-visible" role="img" aria-label={`#${n} ${word}`}>
+    <svg width={width} height={width * 0.85} viewBox="0 0 120 102" className={`lb-badge lb-badge-${n} overflow-visible`} role="img" aria-label={`#${n} ${word}`}>
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={hi} /><stop offset="0.5" stopColor={base} /><stop offset="1" stopColor={dark} /></linearGradient>
       </defs>
@@ -658,9 +658,9 @@ function Toggle({ on, set, label, icon }: { on: boolean; set: (v: boolean) => vo
  *  Hovering shows where the trader stood when the week began. */
 function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (l: L) => string; light?: boolean }) {
   if (!m) return null;
-  if (m.from == null) return <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-400">{T(TXT.isNew)}</span>;
+  if (m.from == null) return <span className="lb-new rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-400">{T(TXT.isNew)}</span>;
   const tip = fill(T(TXT.moveTip), { a: m.from, b: now });
-  if (m.by === 0) return <span title={tip} className={light ? "text-white/60" : "text-muted"}><Minus size={14} /></span>;
+  if (m.by === 0) return <span title={tip} className={`lb-dash ${light ? "text-white/60" : "text-muted"}`}><Minus size={14} /></span>;
   const up = m.by > 0, n = Math.abs(m.by), Icon = up ? ChevronUp : ChevronDown;
   return (
     <span className="group/mv relative inline-flex items-center gap-0.5" style={{ color: up ? "var(--profit)" : "var(--loss)" }}>
