@@ -1367,3 +1367,10 @@ h6 {
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-hero-img img { filter: drop-shadow(-8px 6px 12px rgba(70,45,10,.28)); }
 [data-theme="light"] .lb-hero:not(.lb-hero-elf)::before { content: ""; position: absolute; inset: auto 0 0 0; height: 38%; pointer-events: none;
   background: radial-gradient(70% 100% at 75% 100%, rgba(150,110,40,.18), transparent 70%); }
+
+/* podium month curve: the line draws itself once, a light keeps running along it */
+.lb-gcurve-line { stroke-dasharray: 1; animation: lb-gdraw 1.6s ease-out both; }
+@keyframes lb-gdraw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.lb-gcurve-comet { filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 5px #4ade80); }
+[data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-gcurve-comet { fill: #16a34a; filter: drop-shadow(0 0 3px rgba(22,163,74,.7)); }
+@media (prefers-reduced-motion: reduce) { .lb-gcurve-line { animation: none; } .lb-gcurve-comet { display: none; } }

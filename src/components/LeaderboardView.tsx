@@ -233,6 +233,32 @@ function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number
   );
 }
 
+/** The podium's month curve: a fill fading under it (A), the ring's colours along the line (D), and a light running
+ *  along it again and again (E). A losing month uses reds. */
+function GlowCurve({ pts, w = 96, h = 20 }: { pts: number[]; w?: number; h?: number }) {
+  const id = useId();
+  if (pts.length < 2) return null;
+  const all = [0, ...pts], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
+  const xy = all.map((v, i) => [(i / (all.length - 1)) * w, h - 2 - ((v - lo) / span) * (h - 4)]);
+  const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const up = pts[pts.length - 1] >= 0;
+  const stops = up ? ["#22d3ee", "#4ade80", "#e879f9"] : ["#fb923c", "#f87171", "#e879f9"];
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="lb-gcurve overflow-visible">
+      <defs>
+        <linearGradient id={`${id}l`} x1="0" x2="1"><stop offset="0" stopColor={stops[0]} /><stop offset=".5" stopColor={stops[1]} /><stop offset="1" stopColor={stops[2]} /></linearGradient>
+        <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={stops[1]} stopOpacity=".4" /><stop offset="1" stopColor={stops[1]} stopOpacity="0" /></linearGradient>
+      </defs>
+      <path d={`${d} L${w} ${h} L0 ${h}Z`} fill={`url(#${id}f)`} />
+      <path className="lb-gcurve-line" d={d} pathLength={1} stroke={`url(#${id}l)`} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <circle className="lb-gcurve-comet" r="2.6" fill="#fff">
+        <animateMotion dur="2.4s" repeatCount="indefinite" path={d} />
+      </circle>
+      <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="2.6" fill={stops[2]} />
+    </svg>
+  );
+}
+
 /** The most traded symbol (badge and name), then "+n". Clicking it opens every symbol of the month: badge, name, trades and
  *  share. The list is placed on the page itself (fixed), so the row's clipping never cuts it. */
 function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
@@ -864,9 +890,8 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
                 <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
                   {e.returnPct >= 0 ? "+" : "-"}{Math.abs(e.returnPct).toFixed(1)}%</bdi>
               </span>
-              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold">
-                <Lock size={11} /> {T(TXT.hidden)} · {T(TXT.thisMonth)}
-                <Curve pts={e.curve} w={44} h={14} />
+              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-1" title={T(TXT.hidden)}>
+                <Lock size={11} /><GlowCurve pts={e.curve} w={88} h={20} />
               </span>
             </div>
           : <div className={`lb-win flex flex-col items-start gap-1 ${e.profit < 0 ? "lb-win-loss" : ""}`}>
@@ -876,9 +901,9 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
                 <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
                   {e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}</bdi>
               </span>
-              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[11px] font-bold">
-                <bdi dir="ltr">{e.returnPct >= 0 ? "▲" : "▼"} {Math.abs(e.returnPct).toFixed(1)}%</bdi> {T(TXT.thisMonth)}
-                <Curve pts={e.curve} w={44} h={14} />
+              {/* only the month's curve: the return is already in the ring */}
+              <span className="lb-ticker inline-flex items-center rounded-md px-2 py-1" title={T(TXT.thisMonth)}>
+                <GlowCurve pts={e.curve} w={100} h={20} />
               </span>
             </div>}
         {/* the other figures as slots */}
