@@ -2,7 +2,7 @@
 // noise rising from the edge of a rounded box, short on the sides and bottom, a little taller on top. The row's
 // inside stays clear, so its text reads as usual. It sleeps while off screen, and with reduced motion (or no
 // WebGL) only the row's orange glow is left.
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const M = { t: 18, s: 8, b: 7 }; // room for the flames around the row, px
 const RADIUS = 12; // the row's rounded corners (rounded-xl)
@@ -28,16 +28,23 @@ c=mix(c,vec3(1.,.97,.85),smoothstep(.7,1.,f));
 gl_FragColor=vec4(c,smoothstep(.0,.25,f));}`;
 
 export default function FireBorder() {
-  const ref = useRef<HTMLCanvasElement>(null);
+  const ref = useRef<HTMLSpanElement>(null);
+  const [gen, setGen] = useState(0); // bumped when the browser drops our GPU context: start again on a new canvas
   useEffect(() => {
-    const cv = ref.current, host = cv?.parentElement;
-    if (!cv || !host) return;
+    const anchor = ref.current, host = anchor?.parentElement;
+    if (!anchor || !host) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // a fresh canvas on every mount, destroyed on unmount: a reused or leaked WebGL context (dev remounts, hot
+    // reloads, a long-open tab) is what made the flames vanish, since browsers only keep a few contexts alive
+    const cv = document.createElement("canvas");
+    cv.setAttribute("aria-hidden", "true");
+    cv.className = "pointer-events-none absolute z-10";
+    Object.assign(cv.style, { left: `${-M.s}px`, top: `${-M.t}px`, visibility: "hidden" });
+    anchor.after(cv);
     const gl = cv.getContext("webgl", { premultipliedAlpha: false, alpha: true });
-    // a lost context (the GPU reset, or a context reused after a dev-mode remount) would paint a broken box: hide it
-    if (!gl || gl.isContextLost()) { cv.style.display = "none"; return; }
-    let lost = false;
-    const onLost = (ev: Event) => { ev.preventDefault(); lost = true; cv.style.display = "none"; };
+    if (!gl || gl.isContextLost()) { cv.remove(); return; }
+    let lost = false, retry = 0;
+    const onLost = (ev: Event) => { ev.preventDefault(); lost = true; cv.style.display = "none"; retry = window.setTimeout(() => setGen((g) => g + 1), 1500); };
     cv.addEventListener("webglcontextlost", onLost);
     const sh = (t: number, s: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); return o; };
     const pr = gl.createProgram()!;
@@ -78,8 +85,12 @@ export default function FireBorder() {
       raf = requestAnimationFrame(draw);
     }
     raf = requestAnimationFrame(draw);
-    // the context is not destroyed here: React may mount this canvas again and must find it alive
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); cv.removeEventListener("webglcontextlost", onLost); };
-  }, []);
-  return <canvas ref={ref} aria-hidden="true" className="pointer-events-none absolute z-10" style={{ left: -M.s, top: -M.t, visibility: "hidden" }} />;
+    return () => {
+      cancelAnimationFrame(raf); clearTimeout(retry); ro.disconnect(); io.disconnect();
+      cv.removeEventListener("webglcontextlost", onLost);
+      gl.getExtension("WEBGL_lose_context")?.loseContext(); // give the GPU context back now, not at garbage collection
+      cv.remove();
+    };
+  }, [gen]);
+  return <span ref={ref} hidden />;
 }
