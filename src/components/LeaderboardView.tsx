@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { BadgeCheck, BookOpen, ListChecks, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
@@ -80,6 +80,8 @@ const TXT = {
   hidden: X("Hidden", "مخفي", "Masqué"),
   master: X("Master", "Master", "Master"), top3: X("Top 3", "Top 3", "Top 3"), top10: X("Top 10", "Top 10", "Top 10"), top50: X("Top 50", "Top 50", "Top 50"),
   rulesTab: X("Rules", "القواعد", "Règles"),
+  youRet: X("Return", "العائد", "Retour"), youRules: X("Rules", "القواعد", "Règles"), youTrades: X("Trades", "صفقات", "Trades"),
+  youOut: X("Not ranked", "خارج الترتيب", "Non classé"), youAllOk: X("Every rule kept", "كل القواعد محترمة", "Toutes les règles respectées"),
   seeRules: X("See the rules", "شوف القواعد", "Voir les règles"),
   why: X("Why", "علاش", "Pourquoi"),
   example: X("Example", "مثال", "Exemple"),
@@ -418,6 +420,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
           </span>
         </div>
         <span className="ms-auto flex items-center gap-2">
+          {mine && <YouCard e={mine} place={myRank?.rank ?? null} of={ranked.length} T={T} />}
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
               {mt5.length > 1 && (
@@ -830,6 +833,38 @@ function Slots({ e, T, fan, pinned, setFan, rtl }: { e: Entry; T: (l: L) => stri
           {rest.map((a, i) => <span key={a.symbol} className="flex flex-col gap-1">{card(a, i + 2)}</span>)}
         </div>
       )}
+    </div>
+  );
+}
+
+/** "You" in the command bar: a glass card lit in your hero's colours, your place out of the division, then your
+ *  month as four small slots like the podium's (return, drawdown, trades, rules kept). */
+function YouCard({ e, place, of, T }: { e: Entry; place: number | null; of: number; T: (l: L) => string }) {
+  const out = breaks(e), kept = 6 - out.length; // the six guards: verified, trades, days, drawdown, one-trade month, risk
+  const c = HERO_COLOR[e.hero];
+  const slots: [ReactNode, string, string, string][] = [
+    [<TrendingUp size={11} />, `${e.returnPct >= 0 ? "+" : "-"}${Math.abs(e.returnPct).toFixed(1)}%`, e.returnPct >= 0 ? "#4ade80" : "#f87171", `${T(TXT.youRet)} ${pct(e.returnPct)}`],
+    [<Shield size={11} />, `${e.maxDD.toFixed(1)}%`, "#38bdf8", "DD"],
+    [<Swords size={11} />, String(e.trades), "#a78bfa", T(TXT.youTrades)],
+    [<ListChecks size={11} />, `${kept}/6`, out.length ? "#f472b6" : "#4ade80", out.length ? out.map((b) => T(TXT.outTag[b])).join(" · ") : T(TXT.youAllOk)],
+  ];
+  return (
+    <div className="lb-you relative flex h-[50px] w-[410px] max-w-full items-center gap-2 overflow-hidden rounded-[14px] border px-2.5">
+      <span className="lb-you-blob lb-you-b1" style={{ background: c }} />
+      <span className="lb-you-blob lb-you-b2" style={{ background: `color-mix(in srgb, ${c} 60%, #000)` }} />
+      <span className="relative"><HeroAvatar hero={e.hero} size={30} ring={c} /></span>
+      <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
+        <bdi dir="ltr" className="truncate text-xs font-bold text-text">@{e.name}</bdi>
+        <span className="lb-you-place text-[11px] font-bold tnum">
+          {place ? <bdi dir="ltr">#{place} / {of}</bdi> : T(TXT.youOut)}
+        </span>
+      </span>
+      {slots.map(([icon, value, color, label], i) => (
+        <span key={i} title={label} className="lb-you-slot relative flex h-[34px] w-[44px] shrink-0 flex-col items-center justify-center gap-px rounded-[7px] border-[1.5px]"
+          style={{ borderColor: color, boxShadow: `0 0 8px ${color}55`, color }}>
+          {icon}<bdi dir="ltr" className="text-[10.5px] font-extrabold leading-none tnum text-text">{value}</bdi>
+        </span>
+      ))}
     </div>
   );
 }
