@@ -247,6 +247,20 @@ export function pastPodiums(kind: Kind, size: Size, now = new Date(), months = 6
   });
 }
 
+/** One trader's past seasons: for each of the last `months` months, their final place and return in their
+ *  division (null when they were not ranked that month). `mine` adds your own entry to that month's field. */
+export function historyOf(id: string, kind: Kind, size: Size, now = new Date(), months = 6, mine?: (month: string) => Entry | null):
+  { month: string; rank: number | null; returnPct: number | null; of: number }[] {
+  return Array.from({ length: months }, (_, i) => {
+    const m = monthKey(now, i + 1);
+    const field = demoField(kind, size, m);
+    const me = mine?.(m);
+    if (me && me.kind === kind && me.size === size) field.push(me);
+    const ranked = rank(field), hit = ranked.find((e) => e.id === id);
+    return { month: m, rank: hit ? hit.rank : null, returnPct: hit ? hit.returnPct : null, of: ranked.length };
+  });
+}
+
 /** Worst results of the month, by name: every losing trader in the field, eligible or not, lowest return first. */
 export function worst(list: Entry[], n = 20): (Entry & { out: Break[] })[] {
   return list.filter((e) => e.returnPct < 0).sort((a, b) => a.returnPct - b.returnPct || b.maxDD - a.maxDD).slice(0, n).map((e) => ({ ...e, out: breaks(e) }));

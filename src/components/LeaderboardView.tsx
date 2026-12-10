@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
-import { BadgeCheck, BookOpen, ListChecks, MapPin, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { BadgeCheck, BookOpen, ListChecks, MapPin, ArrowLeft, Medal as MedalIcon, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
@@ -39,6 +39,13 @@ const TXT = {
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   myPlace: X("My place", "بلاصتي", "Ma place"),
+  pBack: X("Leaderboard", "الترتيب", "Classement"), pMonth: X("This month", "هذا الشهر", "Ce mois"), pHist: X("History", "التاريخ", "Historique"),
+  pSyms: X("Symbols", "الرموز", "Symboles"), pBadges: X("Badges", "الشارات", "Badges"), pRank: X("Rank", "المركز", "Classement"),
+  pReturn: X("Return", "العائد", "Retour"), pRules: X("Rules kept", "القواعد المحترمة", "Règles respectées"), pBest: X("Best place", "أحسن مركز", "Meilleur rang"),
+  pSeasons: X("Seasons ranked", "مواسم في الترتيب", "Saisons classées"), pNot: X("Not ranked", "خارج الترتيب", "Non classé"),
+  pBadgesSoon: X("Badges and rewards arrive with the Achievements page.", "الشارات و الجوائز يجيو مع صفحة الإنجازات.", "Les badges et récompenses arrivent avec la page Succès."),
+  pOpen: X("Open profile", "افتح البروفايل", "Ouvrir le profil"), pBestTrade: X("Best trade share", "نصيب أحسن صفقة", "Part du meilleur trade"),
+  pMaxRisk: X("Max risk", "أقصى مخاطرة", "Risque max"), pDays: X("Days", "أيّام", "Jours"),
   zoneTop: X("Top 10", "Top 10", "Top 10"), zoneDown: X("Relegation zone", "منطقة الهبوط", "Zone de relégation"),
   history: X("History", "التاريخ", "Historique"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
@@ -230,7 +237,7 @@ function Medal({ n, size = 30 }: { n: 1 | 2 | 3; size?: number }) {
 
 /** The podium's month curve: a fill fading under it (A), the ring's colours along the line (D), and a light running
  *  along it again and again (E). A losing month uses reds. */
-function GlowCurve({ pts, w = 96, h = 20, comet = true }: { pts: number[]; w?: number; h?: number; comet?: boolean }) {
+function GlowCurve({ pts, w = 96, h = 20, comet = true, fluid = false }: { pts: number[]; w?: number; h?: number; comet?: boolean; fluid?: boolean }) {
   const id = useId();
   if (pts.length < 2) return null;
   const all = [0, ...pts], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
@@ -239,13 +246,13 @@ function GlowCurve({ pts, w = 96, h = 20, comet = true }: { pts: number[]; w?: n
   const up = pts[pts.length - 1] >= 0;
   const stops = up ? ["#22d3ee", "#4ade80", "#e879f9"] : ["#fb923c", "#f87171", "#e879f9"];
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="lb-gcurve overflow-visible">
+    <svg width={fluid ? "100%" : w} height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio={fluid ? "none" : undefined} aria-hidden="true" className="lb-gcurve block overflow-visible">
       <defs>
         <linearGradient id={`${id}l`} x1="0" x2="1"><stop offset="0" stopColor={stops[0]} /><stop offset=".5" stopColor={stops[1]} /><stop offset="1" stopColor={stops[2]} /></linearGradient>
         <linearGradient id={`${id}f`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={stops[1]} stopOpacity=".4" /><stop offset="1" stopColor={stops[1]} stopOpacity="0" /></linearGradient>
       </defs>
       <path d={`${d} L${w} ${h} L0 ${h}Z`} fill={`url(#${id}f)`} />
-      <path className="lb-gcurve-line" d={d} pathLength={1} stroke={`url(#${id}l)`} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <path className="lb-gcurve-line" d={d} pathLength={1} vectorEffect="non-scaling-stroke" stroke={`url(#${id}l)`} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       {comet && <circle className="lb-gcurve-comet" r="2.6" fill="#fff">
         <animateMotion dur="2.4s" repeatCount="indefinite" path={d} />
       </circle>}
@@ -324,6 +331,7 @@ const HISTORY: Panel[] = ["last", "legends", "podium", "worst"];
 export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
   const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
   const [panel, setPanel] = useState<Panel | null>(null);
+  const [profile, setProfile] = useState<Entry | null>(null); // a trader whose profile page is open
   const [joined, setJoined] = useState(() => store("mizan-lb-join", true));
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
@@ -450,26 +458,31 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         </span>
       </section>
 
+      {/* a trader's profile page, in place of the podium and the table */}
+      {profile && <TraderProfile e={profile} place={ranked.find((r) => r.id === profile.id)?.rank ?? null} of={ranked.length} division={division} lang={lang} T={T}
+        onBack={() => setProfile(null)}
+        history={historyOf(profile.id, profile.kind, profile.size, now, 6, profile.me && acc ? (m) => entryOf(acc, trades, m, { name: profile.name, hero: profile.hero, showMoney, prop: isProp }) : undefined)} />}
+
       {/* this month: always on screen */}
-      {top.length > 0 && (
+      {!profile && top.length > 0 && (
         <section className={`grid gap-4 lg:items-end ${panel ? "xl:grid-cols-[1fr_1.25fr_1fr]" : "lg:grid-cols-[1fr_1.25fr_1fr]"}`}>
-          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} lang={lang} best={top[0]?.returnPct ?? 0} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
+          {[top[1], top[0], top[2]].map((e) => e && <Podium key={e.id} e={e} T={T} lang={lang} onOpen={() => setProfile(e)} best={top[0]?.returnPct ?? 0} money={money} move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} light />} />)}
         </section>
       )}
 
       {/* list: compact rows, two columns only when each row still has room (1680px and up, drawer closed) */}
-      <section className={`grid gap-x-4 gap-y-1.5 ${panel ? "" : "min-[1680px]:grid-cols-2"}`}>
+      {!profile && <section className={`grid gap-x-4 gap-y-1.5 ${panel ? "" : "min-[1680px]:grid-cols-2"}`}>
         {(panel ? [rows] : [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))]).map((col, ci) => (
           <ol key={ci} className="flex flex-col gap-1.5">
             {col.map((e) => {
               const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
-              return <Fragment key={e.id}><Row e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1}
+              return <Fragment key={e.id}><Row e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1} onOpen={() => setProfile(e)}
                 move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />
                 {e.rank === 10 && rows.some((x) => x.rank === 11) && <ZoneLine kind="top" T={T} />}</Fragment>;
             })}
           </ol>
         ))}
-      </section>
+      </section>}
 
       {/* the side drawer: history or rules, beside the ranking */}
       {panel && <>
@@ -731,6 +744,137 @@ function JumpTicket({ place, color, T }: { place: number; color: string; T: (l: 
   );
 }
 
+/** Each hero's class name, shown on the profile. */
+const CLASS: Record<Hero, L> = {
+  savage: X("Savage", "المتوحّش", "Sauvage"), rogue: X("Rogue", "المتسلّل", "Voleur"), warrior: X("Warrior", "المحارب", "Guerrier"),
+  sniper: X("Sniper", "القنّاص", "Tireur"), tank: X("Guardian", "الحارس", "Gardien"), healer: X("Healer", "المعالج", "Soigneur"),
+  mage: X("Mage", "الساحر", "Mage"), assassin: X("Assassin", "القاتل", "Assassin"), elf: X("Elf", "الإلف", "Elfe"),
+};
+type PTab = "month" | "hist" | "syms" | "badges";
+
+/** A trader's full profile page, in place of the table: a banner in the hero's colour with the hero cut out on it,
+ *  the avatar, name, flag, city, class and division, then four tabs (this month, history, symbols, badges). */
+function TraderProfile({ e, place, of, division, history, T, lang, onBack }: {
+  e: Entry; place: number | null; of: number; division: string; lang: Lang; T: (l: L) => string; onBack: () => void;
+  history: { month: string; rank: number | null; returnPct: number | null; of: number }[];
+}) {
+  const [tab, setTab] = useState<PTab>("month");
+  const c = HERO_COLOR[e.hero], out = breaks(e), total = e.assets.reduce((a, b) => a + b.trades, 0) || 1;
+  const ranked = history.filter((h) => h.rank != null) as { month: string; rank: number; returnPct: number; of: number }[];
+  const best = ranked.length ? ranked.reduce((a, b) => (b.rank < a.rank ? b : a)) : null;
+  const mName = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 1)
+    .toLocaleDateString(lang === "ar" ? "ar-TN" : lang === "fr" ? "fr-FR" : "en-US", { month: "long", year: "numeric" });
+  const tabs: [PTab, L][] = [["month", TXT.pMonth], ["hist", TXT.pHist], ["syms", TXT.pSyms], ["badges", TXT.pBadges]];
+  const box = "rounded-xl border border-border bg-surface p-3";
+  const medal = (r: number) => r <= 3 ? <span className="grid h-7 w-7 place-items-center rounded-full text-xs font-black text-[#2a1d00]" style={{ background: `radial-gradient(circle at 35% 30%, ${METAL[r as 1 | 2 | 3][0]}, ${METAL[r as 1 | 2 | 3][1]})` }}>{r}</span> : null;
+  return (
+    <section className="flex flex-col gap-4">
+      {/* banner */}
+      <div className={`lb-hero lb-hero-${e.hero} relative h-[200px] overflow-hidden rounded-3xl border-2`} style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)` }}>
+        <div className="pointer-events-none absolute inset-y-0 end-0 w-[55%] rtl:-scale-x-100"
+          style={{ backgroundImage: `url(${CUTOUT(e.hero)})`, backgroundSize: "auto 260%", backgroundPosition: `${(FACE[e.hero][0] * 100).toFixed(0)}% ${(FACE[e.hero][1] * 100 + 4).toFixed(0)}%`, backgroundRepeat: "no-repeat",
+            WebkitMaskImage: "linear-gradient(90deg, transparent, #000 35%)", maskImage: "linear-gradient(90deg, transparent, #000 35%)" }} />
+        <button type="button" onClick={onBack} className="absolute start-4 top-4 z-10 inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface/80 px-3 py-1.5 text-sm font-semibold text-text backdrop-blur hover:bg-surface">
+          <ArrowLeft size={15} className="rtl:rotate-180" />{T(TXT.pBack)}
+        </button>
+        {e.country && <img src={`https://flagcdn.com/w80/${e.country}.png`} alt={e.country.toUpperCase()} width={34} height={25} className="lb-flag absolute end-4 top-4 z-10 h-[25px] w-[34px] rounded object-cover" />}
+        <div className="absolute bottom-4 start-4 z-10 flex items-end gap-4">
+          <HeroAvatar hero={e.hero} size={84} ring={c} />
+          <div className="pb-1">
+            <p className="flex items-center gap-2 text-2xl font-extrabold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.verified && <BadgeCheck size={20} className="text-sky-500" />}</p>
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
+              {e.city && <span className="lb-city inline-flex items-center gap-1 font-semibold"><MapPin size={13} />{e.city}</span>}
+              <span className="rounded-full px-2 py-0.5 text-xs font-bold" style={{ background: `color-mix(in srgb, ${c} 22%, transparent)`, color: c }}>{T(CLASS[e.hero])}</span>
+              <span className="lb-city text-xs font-semibold">{division}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* tabs */}
+      <div role="tablist" className="flex gap-1 border-b border-border">
+        {tabs.map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} type="button" onClick={() => setTab(k)}
+            className={`-mb-px border-b-2 px-4 py-2 text-sm font-semibold transition-colors ${tab === k ? "text-text" : "border-transparent text-muted hover:text-text"}`}
+            style={tab === k ? { borderColor: c } : undefined}>{T(l)}</button>
+        ))}
+      </div>
+
+      {tab === "month" && (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className={`${box} flex flex-col gap-3`}>
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><p className="text-xs text-muted">{T(TXT.pRank)}</p><p className="text-3xl font-black tnum" style={{ color: "#e6b84a" }}>{place ? <bdi dir="ltr">#{place} <span className="text-base text-muted">/ {of}</span></bdi> : <span className="text-lg">{T(TXT.pNot)}</span>}</p></div>
+              <div className="text-end"><p className="text-xs text-muted">{T(TXT.pReturn)}</p><p className="text-3xl font-black tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}><bdi dir="ltr">{pct(e.returnPct)}</bdi></p>
+                {e.profit != null && <p className="text-sm font-bold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}><bdi dir="ltr">{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi></p>}</div>
+            </div>
+            <div className="lb-win"><span className="lb-ticker block rounded-lg p-2"><GlowCurve pts={e.curve} w={1000} h={140} fluid /></span></div>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className={`${box} grid grid-cols-2 gap-2`}>
+              {([[<Shield size={14} />, `${e.maxDD.toFixed(2)}%`, "Max DD", "#38bdf8"], [<Target size={14} />, `${e.winRate}%`, T(TXT.winRate), "#f472b6"],
+                [<Swords size={14} />, String(e.trades), T(TXT.trades), "#a78bfa"], [<CalendarDays size={14} />, String(e.days), T(TXT.pDays), "#34d399"],
+                [<TrendingUp size={14} />, `${e.bestShare.toFixed(1)}%`, T(TXT.pBestTrade), "#fbbf24"], [<ShieldCheck size={14} />, e.maxRisk != null ? `${e.maxRisk.toFixed(2)}%` : "—", T(TXT.pMaxRisk), "#fb7185"]] as [ReactNode, string, string, string][])
+                .map(([icon, v, l, col], i) => (
+                  <div key={i} className="lb-you-slot flex items-center gap-2 rounded-lg border-[1.5px] px-2.5 py-2" style={{ borderColor: col, color: col }}>
+                    {icon}<span className="min-w-0"><bdi dir="ltr" className="block text-base font-extrabold leading-none tnum text-text">{v}</bdi><span className="text-[11px] text-muted">{l}</span></span>
+                  </div>
+                ))}
+            </div>
+            <div className={box}>
+              <p className="mb-2 flex items-center justify-between text-sm font-semibold text-text"><span>{T(TXT.pRules)}</span><bdi dir="ltr" className="tnum" style={{ color: out.length ? "var(--loss)" : "var(--profit)" }}>{6 - out.length}/6</bdi></p>
+              {out.length ? <ul className="flex flex-wrap gap-1.5">{out.map((b) => <li key={b} className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "color-mix(in srgb, var(--loss) 15%, transparent)", color: "var(--loss)" }}>{T(TXT.outTag[b])}</li>)}</ul>
+                : <p className="text-xs text-muted">{T(TXT.youAllOk)}</p>}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === "hist" && (
+        <div className="grid gap-4 lg:grid-cols-[1fr_2fr]">
+          <div className={`${box} grid grid-cols-2 gap-3`}>
+            <div><p className="text-xs text-muted">{T(TXT.pBest)}</p><p className="text-2xl font-black tnum" style={{ color: "#e6b84a" }}>{best ? <bdi dir="ltr">#{best.rank}</bdi> : "—"}</p>{best && <p className="text-xs text-muted">{mName(best.month)}</p>}</div>
+            <div><p className="text-xs text-muted">{T(TXT.pSeasons)}</p><p className="text-2xl font-black tnum text-text"><bdi dir="ltr">{ranked.length} / {history.length}</bdi></p></div>
+            <div className="col-span-2 flex gap-2">{ranked.filter((h) => h.rank <= 3).map((h) => <span key={h.month} title={mName(h.month)}>{medal(h.rank)}</span>)}</div>
+          </div>
+          <ol className={`${box} flex flex-col divide-y divide-border`}>
+            {history.map((h) => (
+              <li key={h.month} className="flex items-center gap-3 py-2">
+                <span className="w-40 text-sm font-semibold capitalize text-text">{mName(h.month)}</span>
+                <span className="w-8">{h.rank != null && medal(h.rank)}</span>
+                <span className="flex-1 text-sm tnum" style={{ color: h.rank != null ? "#e6b84a" : undefined }}>{h.rank != null ? <bdi dir="ltr">#{h.rank} / {h.of}</bdi> : <span className="text-muted">{T(TXT.pNot)}</span>}</span>
+                {h.returnPct != null && <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: h.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(h.returnPct)}</bdi>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {tab === "syms" && (
+        <ul className={`${box} grid gap-3 sm:grid-cols-2`}>
+          {e.assets.map((a) => {
+            const share = (a.trades / total) * 100;
+            return (
+              <li key={a.symbol} className="flex items-center gap-3">
+                <SymbolDot symbol={a.symbol} size={32} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-baseline justify-between gap-2"><bdi dir="ltr" className="font-bold text-text">{a.symbol}</bdi>
+                    <span className="text-xs text-muted"><bdi dir="ltr" className="tnum">{a.trades}</bdi> {T(TXT.trades).toLowerCase()} · <bdi dir="ltr" className="tnum">{share.toFixed(1)}%</bdi></span></span>
+                  <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]"><span className="lb-fan-bar block h-full rounded-full" style={{ width: `${share}%` }} /></span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {tab === "badges" && (
+        <div className={`${box} flex items-center gap-3 text-sm text-muted`}><MedalIcon size={18} style={{ color: c }} />{T(TXT.pBadgesSoon)}</div>
+      )}
+    </section>
+  );
+}
+
 /** A zone line across the table: gold under the Top 10, red over the relegation zone (the bottom 3). A thin engraved
  *  line with its label in the middle; a light runs along the gold one, the red one breathes and its arrow sinks. */
 function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
@@ -744,7 +888,7 @@ function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
   );
 }
 
-function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
+function Row({ e, T, money, low, first, move, climber, faller, onOpen }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean; onOpen?: () => void }) {
   return (<>
     {first && <ZoneLine kind="down" T={T} />}
     <li data-lb-me={e.me ? "" : undefined} className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_90px_6.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
@@ -754,10 +898,10 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
       {climber && <FireBorder />}
       {faller && <StormBorder />}
       <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
-      <HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} />
+      <button type="button" onClick={onOpen} aria-label={`${T(TXT.pOpen)} @${e.name}`} className="rounded-full transition hover:scale-105"><HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} /></button>
       <div className="lb-name min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
-          <bdi dir="ltr" className="truncate">@{e.name}</bdi>
+          <button type="button" onClick={onOpen} className="truncate hover:underline"><bdi dir="ltr">@{e.name}</bdi></button>
           {e.verified && <BadgeCheck size={14} className="shrink-0 text-sky-500" aria-label={T(TXT.verified)} />}
           {e.me && <span className="shrink-0 text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
         </p>
@@ -924,7 +1068,7 @@ function YouCard({ e, place, of, T }: { e: Entry; place: number | null; of: numb
   );
 }
 
-function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang; best?: number }) {
+function Podium({ e, T, money, move, lang = "en", best = 0, onOpen }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; move?: ReactNode; lang?: Lang; best?: number; onOpen?: () => void }) {
   const n = e.rank as 1 | 2 | 3, c = MEDAL[n], first = n === 1;
   const [, y] = FACE[e.hero];
   // the symbols fan: open only while the mouse is on the diamond; a click keeps it open until a click anywhere
@@ -962,7 +1106,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
           <span className="flex w-12 shrink-0 justify-center">{move}</span>
           <span><ReturnRing value={e.returnPct} size={first ? 80 : 74} T={T} /></span>
         </div>
-        <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><button type="button" onClick={onOpen} className="truncate hover:underline"><bdi dir="ltr">@{e.name}</bdi></button>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
         {/* the city under the name; its country's flag sits in the card's top corner */}
         {e.city && <p className="lb-city -mt-1 flex items-center gap-1 text-xs font-semibold"><MapPin size={12} className="shrink-0" /><bdi>{e.city}</bdi></p>}
         {/* how much the month won, then its curve: both as wide as the slots under them (124px), so the left column

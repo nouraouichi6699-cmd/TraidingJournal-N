@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, biggestFaller, breaks, ddOf, demoField, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, ddOf, demoField, historyOf, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -80,6 +80,15 @@ is("month ends at midnight on the 1st", monthEnd(new Date(2026, 11, 10, 22, 0)).
 is("time left splits into d h m s", same(timeLeft(new Date(2027, 0, 1), new Date(2026, 11, 10, 19, 47, 51)), { d: 21, h: 4, m: 12, s: 9 }));
 is("no negative time", same(timeLeft(new Date(2026, 0, 1), new Date(2026, 0, 2)), { d: 0, h: 0, m: 0, s: 0 }));
 is("December is season XII, Frost", seasonOf("2026-12").n === "XII" && seasonOf("2026-12").en === "Frost" && seasonOf("2027-01").n === "I");
+
+// a trader's past seasons
+{
+  const now = new Date(2026, 11, 10), past = rank(demoField("live", "small", "2026-11"));
+  const h = historyOf(past[0].id, "live", "small", now, 3);
+  is("history: six months back, newest first", h.length === 3 && h[0].month === "2026-11" && h[2].month === "2026-09");
+  is("history: last month's winner was first", h[0].rank === 1 && h[0].returnPct === past[0].returnPct && h[0].of === past.length);
+  is("history: unknown trader never ranked", historyOf("nobody", "live", "small", now, 2).every((x) => x.rank === null));
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
