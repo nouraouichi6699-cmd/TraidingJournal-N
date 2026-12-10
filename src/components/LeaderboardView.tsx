@@ -871,31 +871,26 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
           <span><ReturnRing value={e.returnPct} size={first ? 80 : 74} T={T} /></span>
         </div>
         <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><bdi dir="ltr" className="truncate">@{e.name}</bdi>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
-        {/* how much the month won, readable at first look; a lock when the trader keeps it hidden */}
-        {e.profit == null
-          // profit kept hidden: the month's return takes its place, as big and bright, with a small lock under it
-          ? <div className={`lb-win flex flex-col items-start gap-1 ${e.returnPct < 0 ? "lb-win-loss" : ""}`}>
-              <span className="flex items-center gap-2">
-                <span className="lb-coin grid h-7 w-7 place-items-center rounded-full text-sm font-black">%</span>
-                <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
-                  {e.returnPct >= 0 ? "+" : "-"}{Math.abs(e.returnPct).toFixed(2)}%</bdi>
-              </span>
-              <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-1" title={T(TXT.hidden)}>
-                <Lock size={11} /><GlowCurve pts={e.curve} w={88} h={20} />
-              </span>
-            </div>
-          : <div className={`lb-win flex flex-col items-start gap-1 ${e.profit < 0 ? "lb-win-loss" : ""}`}>
-              {/* a coin, the amount in neon, then a ticker chip: the month's rise and its curve */}
-              <span className="flex items-center gap-2">
-                <span className="lb-coin grid h-7 w-7 place-items-center rounded-full text-sm font-black">$</span>
-                <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
-                  {e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}</bdi>
-              </span>
-              {/* only the month's curve: the return is already in the ring */}
-              <span className="lb-ticker inline-flex items-center rounded-md px-2 py-1" title={T(TXT.thisMonth)}>
-                <GlowCurve pts={e.curve} w={100} h={20} />
-              </span>
-            </div>}
+        {/* how much the month won, then its curve: both as wide as the slots under them (124px), so the left column
+            reads as one block. A long amount shrinks to fit; a hidden profit shows only a lock (the return is in the ring). */}
+        <div className="flex w-[124px] flex-col gap-1">
+          {e.profit == null
+            ? <span className="flex h-7 items-center gap-1.5 text-sm font-bold opacity-75"><Lock size={14} />{T(TXT.hidden)}</span>
+            : (() => {
+                const txt = `${e.profit >= 0 ? "+" : "-"}$${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+                return (
+                  <span className={`lb-win flex h-7 items-center gap-1.5 whitespace-nowrap ${e.profit < 0 ? "lb-win-loss" : ""}`}>
+                    <span className="lb-coin grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-black">$</span>
+                    <bdi dir="ltr" className="lb-amount font-black leading-none tnum" style={{ fontSize: Math.min(22, Math.floor(100 / (txt.length * 0.62))) }}>{txt}</bdi>
+                  </span>
+                );
+              })()}
+          <span className={`lb-win ${(e.profit ?? e.returnPct) < 0 ? "lb-win-loss" : ""}`}>
+            <span className="lb-ticker flex items-center rounded-md px-1.5 py-1" title={T(TXT.thisMonth)}>
+              <GlowCurve pts={e.curve} w={112} h={20} />
+            </span>
+          </span>
+        </div>
         {/* the other figures as slots */}
         <div className="mt-auto self-start"><Slots e={e} T={T} fan={fan} pinned={pinned} setFan={setFan} rtl={lang === "ar"} /></div>
       </div>
