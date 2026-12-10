@@ -38,6 +38,7 @@ const TXT = {
   climber: X("Biggest climber", "أكبر طالع", "Plus grosse montée"),
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
+  myPlace: X("My place", "بلاصتي", "Ma place"),
   zoneTop: X("Top 10", "Top 10", "Top 10"), zoneDown: X("Relegation zone", "منطقة الهبوط", "Zone de relégation"),
   history: X("History", "التاريخ", "Historique"),
   vRanking: X("Ranking", "الترتيب", "Classement"), vPodium: X("Podium", "المنصّة", "Podium"), vWorst: X("Worst performance", "أسوأ أداء", "Pires performances"),
@@ -429,6 +430,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
         </div>
         <span className="ms-auto flex items-center gap-2">
           {mine && <YouCard e={mine} place={myRank?.rank ?? null} of={ranked.length} T={T} />}
+          {mine && myRank && <JumpTicket place={myRank.rank} color={HERO_COLOR[mine.hero]} T={T} />}
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
               {mt5.length > 1 && (
@@ -702,6 +704,33 @@ function MoveMark({ m, now, T, light }: { m: Move | undefined; now: number; T: (
   );
 }
 
+/** A ticket at the screen's bottom corner, in your hero's colour, while your own row is off screen: a click scrolls
+ *  to your row and makes it glow. Hidden as soon as your row is in view. */
+function JumpTicket({ place, color, T }: { place: number; color: string; T: (l: L) => string }) {
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const el = document.querySelector("[data-lb-me]");
+    if (!el) { setAway(false); return; }
+    const io = new IntersectionObserver(([en]) => setAway(!en.isIntersecting), { threshold: 0.6 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [place]);
+  const go = () => {
+    const el = document.querySelector<HTMLElement>("[data-lb-me]");
+    if (!el) return;
+    el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+    el.classList.remove("lb-flash"); void el.offsetWidth; el.classList.add("lb-flash");
+    setTimeout(() => el.classList.remove("lb-flash"), 2000);
+  };
+  return (
+    <button type="button" onClick={go} aria-label={`${T(TXT.myPlace)} #${place}`} aria-hidden={!away} tabIndex={away ? 0 : -1}
+      className={`lb-ticket fixed bottom-6 end-6 z-30 flex h-11 items-stretch ${away ? "lb-ticket-on" : ""}`} style={{ ["--tk" as string]: color }}>
+      <span className="lb-ticket-a grid place-items-center px-3 text-base font-black tnum" dir="ltr">#{place}</span>
+      <span className="lb-ticket-b flex items-center gap-1.5 px-3 text-sm font-bold">{T(TXT.myPlace)}<span className="lb-ticket-ar">↓</span></span>
+    </button>
+  );
+}
+
 /** A zone line across the table: gold under the Top 10, red over the relegation zone (the bottom 3). A thin engraved
  *  line with its label in the middle; a light runs along the gold one, the red one breathes and its arrow sinks. */
 function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
@@ -718,7 +747,7 @@ function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
 function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T: (l: L) => string; money: (e: Entry) => ReactNode; low?: boolean; first?: boolean; move?: ReactNode; climber?: boolean; faller?: boolean }) {
   return (<>
     {first && <ZoneLine kind="down" T={T} />}
-    <li className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_90px_6.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
+    <li data-lb-me={e.me ? "" : undefined} className={`lb-row relative grid grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_3.5rem_2.5rem_minmax(0,1fr)_auto_90px_6.5rem] ${climber ? "border-[#ff9a3c]/80 bg-surface shadow-[0_0_18px_-4px_rgba(255,110,20,0.75)]" : faller ? "border-[#78a0dc]/60 bg-surface shadow-[0_0_16px_-6px_rgba(110,150,220,0.6)]" : e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface hover:border-[color-mix(in_srgb,var(--text)_22%,transparent)]"}`}>
       {/* the place's colour carries the zone: gold for the top 10, red for the bottom 3 */}
       <bdi dir="ltr" title={low ? T(TXT.bottom3) : e.rank <= 10 ? T(TXT.top10) : undefined} className={`text-center text-sm font-bold tnum ${low || e.rank <= 10 ? "" : "text-muted"}`}
         style={low ? { color: "var(--loss)" } : e.rank <= 10 ? { color: "#e6b84a" } : undefined}>{e.rank}</bdi>
