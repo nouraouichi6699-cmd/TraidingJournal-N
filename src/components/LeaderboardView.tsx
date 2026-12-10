@@ -137,6 +137,10 @@ const CUTOUT = (h: Hero) => `/heroes/cut/${h}.webp`;
 /** background-position that centres the point c when a fraction v of the picture shows */
 const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 2) / (1 - v)) * 100))}%`;
 
+/** Each hero's own colour, taken from its outfit: the ring round its face in the table. */
+const HERO_COLOR: Record<Hero, string> = { assassin: "#dc2626", elf: "#facc15", healer: "#2dd4bf", mage: "#a855f7", rogue: "#6366f1",
+  savage: "#f59e0b", sniper: "#22c55e", tank: "#94a3b8", warrior: "#f97316" };
+
 function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
   const [x, y] = FACE[hero], v = 0.3; // under a third of the picture: the head and shoulders
   return (
@@ -219,23 +223,9 @@ function Medal({ n, size = 30 }: { n: 1 | 2 | 3; size?: number }) {
   );
 }
 
-function Curve({ pts, w = 120, h = 32 }: { pts: number[]; w?: number; h?: number }) {
-  if (pts.length < 2) return <span className="text-muted">—</span>;
-  const all = [0, ...pts], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
-  const xy = all.map((v, i) => [(i / (all.length - 1)) * w, h - 2 - ((v - lo) / span) * (h - 4)]);
-  const line = xy.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
-  const col = pts[pts.length - 1] >= 0 ? "var(--profit)" : "var(--loss)";
-  return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" className="overflow-visible">
-      <polygon points={`0,${h} ${line} ${w},${h}`} fill={col} opacity="0.12" />
-      <polyline points={line} fill="none" stroke={col} strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 /** The podium's month curve: a fill fading under it (A), the ring's colours along the line (D), and a light running
  *  along it again and again (E). A losing month uses reds. */
-function GlowCurve({ pts, w = 96, h = 20 }: { pts: number[]; w?: number; h?: number }) {
+function GlowCurve({ pts, w = 96, h = 20, comet = true }: { pts: number[]; w?: number; h?: number; comet?: boolean }) {
   const id = useId();
   if (pts.length < 2) return null;
   const all = [0, ...pts], lo = Math.min(...all), hi = Math.max(...all), span = hi - lo || 1;
@@ -251,9 +241,9 @@ function GlowCurve({ pts, w = 96, h = 20 }: { pts: number[]; w?: number; h?: num
       </defs>
       <path d={`${d} L${w} ${h} L0 ${h}Z`} fill={`url(#${id}f)`} />
       <path className="lb-gcurve-line" d={d} pathLength={1} stroke={`url(#${id}l)`} strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      <circle className="lb-gcurve-comet" r="2.6" fill="#fff">
+      {comet && <circle className="lb-gcurve-comet" r="2.6" fill="#fff">
         <animateMotion dur="2.4s" repeatCount="indefinite" path={d} />
-      </circle>
+      </circle>}
       <circle cx={xy[xy.length - 1][0]} cy={xy[xy.length - 1][1]} r="2.6" fill={stops[2]} />
     </svg>
   );
@@ -542,7 +532,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                 {worst(field).map((e, i) => (
                   <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_90px] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
                     <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
-                    <HeroAvatar hero={e.hero} size={40} />
+                    <HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} />
                     <div className="min-w-0">
                       <bdi dir="ltr" className="block truncate text-sm font-semibold text-text">@{e.name}</bdi>
                       <p className="mt-0.5 flex flex-wrap gap-1">
@@ -554,7 +544,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                       <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
                       <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
                     </div>
-                    <span className="hidden sm:block"><Curve pts={e.curve} w={90} h={30} /></span>
+                    <span className="hidden sm:block"><GlowCurve pts={e.curve} w={90} h={30} comet={false} /></span>
                   </li>
                 ))}
               </ol>
@@ -710,7 +700,7 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
       {climber && <FireBorder />}
       {faller && <StormBorder />}
       <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
-      <HeroAvatar hero={e.hero} size={40} />
+      <HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} />
       <div className="lb-name min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <bdi dir="ltr" className="truncate">@{e.name}</bdi>
@@ -726,7 +716,7 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
         <bdi dir="ltr" className="block text-base font-extrabold tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}>{pct(e.returnPct)}</bdi>
         <p className="text-[11px] text-muted"><bdi dir="ltr" className="tnum">DD {e.maxDD.toFixed(1)}% · {e.winRate}% W</bdi></p>
       </div>
-      <span className="hidden sm:block"><Curve pts={e.curve} w={90} h={30} /></span>
+      <span className="hidden sm:block"><GlowCurve pts={e.curve} w={90} h={30} comet={false} /></span>
       <span className="hidden justify-self-end text-end text-sm sm:block">{e.profit == null
         ? <span title={T(TXT.hidden)} aria-label={T(TXT.hidden)} className="text-muted"><Lock size={14} /></span> : money(e)}</span>
     </li>
@@ -859,7 +849,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
     return () => { removeEventListener("keydown", key); removeEventListener("pointerdown", down); };
   }, [fan]);
   return (
-    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[336px]" : "h-[316px]"} ${fan ? "lb-fan-open" : ""}`}
+    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[356px]" : "h-[336px]"} ${fan ? "lb-fan-open" : ""}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {/* the hero, cut out, on the end side (right; left in Arabic), head to waist, the top of the head a little under
           the card's top edge; the card's colour follows the theme. Mirrored in Arabic, so the picture's cut edge stays
@@ -888,7 +878,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0 }: { e: Ranked; T: (l
               <span className="flex items-center gap-2">
                 <span className="lb-coin grid h-7 w-7 place-items-center rounded-full text-sm font-black">%</span>
                 <bdi dir="ltr" className={`lb-amount font-black tnum ${first ? "text-[28px]" : "text-2xl"}`}>
-                  {e.returnPct >= 0 ? "+" : "-"}{Math.abs(e.returnPct).toFixed(1)}%</bdi>
+                  {e.returnPct >= 0 ? "+" : "-"}{Math.abs(e.returnPct).toFixed(2)}%</bdi>
               </span>
               <span className="lb-ticker inline-flex items-center gap-1.5 rounded-md px-2 py-1" title={T(TXT.hidden)}>
                 <Lock size={11} /><GlowCurve pts={e.curve} w={88} h={20} />

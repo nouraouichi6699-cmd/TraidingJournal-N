@@ -157,22 +157,39 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
   const scale = { micro: 1.4, small: 1.1, medium: 0.8, large: 0.6 }[size] * { live: 1, prop: 0.8, demo: 1.5 }[kind];
   return Array.from({ length: count }, (_, i) => {
     const trades = 6 + Math.floor(r() * 90);
-    const ret = (r() ** 1.6) * 40 * scale - 9;
-    const dd = 2 + r() * (r() < 0.12 ? 35 : 16);
-    const curve: number[] = [];
-    const steps = Math.min(trades, 24);
+    const ret = round((r() ** 1.6) * 40 * scale - 9);
+    const swing = 2 + r() * (r() < 0.12 ? 35 : 16); // how rough the month is: sets the drawdown
+    // the curve: one point per trade (cumulative return %), bent so it ends exactly on the month's return
+    const raw: number[] = [];
     let v = 0;
-    for (let k = 1; k <= steps; k++) { v += (ret / steps) * (0.4 + r() * 1.2) + (r() - 0.5) * dd * 0.3; curve.push(round(k === steps ? ret : v)); }
-    r(); r(); r(); r(); // the old asset draws, kept so the rest of the sample stays the same
-    const bal = { micro: 300, small: 2500, medium: 20000, large: 120000 }[size];
+    for (let k = 0; k < trades; k++) { v += (ret / trades) * (0.4 + r() * 1.2) + (r() - 0.5) * (swing * 0.5 + Math.abs(ret) * 0.15); raw.push(v); }
+    const curve = raw.map((x, k) => round(x + (ret - v) * ((k + 1) / trades)));
+    curve[trades - 1] = ret;
+    // every other figure follows from the trades: drawdown from the curve, win rate from whole wins, days <= trades
+    const maxDD = ddOf(curve);
+    const wins = Math.round((0.35 + r() * 0.55) * trades);
+    const days = Math.min(trades, 22, 3 + Math.floor(r() * 20));
+    r(); r(); r(); // the old draws, kept so the rest of the sample stays the same
+    const [lo, hi] = BAL[size];
+    const bal = Math.round(lo + r() * (hi - lo)); // the balance the month started with
     return {
       id: `${kind}-${size}-${i}`, name: NAMES[(i + hash(month)) % NAMES.length] + (i >= NAMES.length ? `_${i}` : ""), hero: HEROES[Math.floor(r() * HEROES.length)],
-      verified: r() > 0.04, kind, size, returnPct: round(ret), maxDD: round(dd),
-      winRate: Math.round(35 + r() * 55), trades, days: Math.min(22, 3 + Math.floor(r() * 20)),
+      verified: r() > 0.04, kind, size, returnPct: ret, maxDD,
+      winRate: Math.round((wins / trades) * 100), trades, days,
       bestShare: round(r() < 0.08 ? 55 + r() * 40 : 8 + r() * 35), maxRisk: round(0.5 + r() * (r() < 0.05 ? 14 : 4)),
-      assets: demoAssets(`${kind}-${size}-${i}-${month}`, trades), curve, profit: r() > 0.6 ? Math.round((ret / 100) * bal * 100) / 100 : null,
+      assets: demoAssets(`${kind}-${size}-${i}-${month}`, trades), curve, profit: r() > 0.6 ? round((ret / 100) * bal) : null,
     };
   });
+}
+
+/** The month-start balances each sample division draws from (inside the division's limits). */
+const BAL: Record<Size, [number, number]> = { micro: [150, 499], small: [500, 4999], medium: [5000, 49999], large: [50000, 250000] };
+
+/** Max drawdown (%) of a cumulative-return curve, measured on equity from its running peak; the month starts at 0. */
+export function ddOf(curve: number[]): number {
+  let peak = 0, dd = 0;
+  for (const c of curve) { peak = Math.max(peak, c); dd = Math.max(dd, ((peak - c) / (100 + peak)) * 100); }
+  return round(dd);
 }
 
 /** The podium of each past month (Master, 2nd, 3rd): the hall of legends and the podium history. */

@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, ddOf, demoField, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -64,6 +64,16 @@ const ew = entryOf(acc, [tr(2, 100, "2026-12-01T10:00"), tr(3, 50, "2026-12-08T1
 is("my symbols, most traded first, with counts", same(entryOf(acc, [tr(2, 1, "2026-12-01T10:00"), { ...tr(3, 1, "2026-12-02T10:00"), symbol: "EURUSD" }, tr(4, 1, "2026-12-03T10:00")], "2026-12", { name: "me", hero: "elf", showMoney: false }).assets, [{ symbol: "XAUUSD", trades: 2 }, { symbol: "EURUSD", trades: 1 }]));
 is("sample symbols add up to the trades", demoField("live", "small", "2026-12").every((e) => e.assets.reduce((a, b) => a + b.trades, 0) === e.trades && e.assets.every((x, i, l) => !i || l[i - 1].trades >= x.trades)));
 is("my month until the week began", ew.trades === 1 && ew.returnPct === 10);
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+// the sample's figures agree with each other, to the cent
+const all = (["live", "prop", "demo"] as const).flatMap((k) => (["micro", "small", "medium", "large"] as const).flatMap((z) => demoField(k, z, "2026-12")));
+is("sample curve: one point per trade, ending on the return", all.every((e) => e.curve.length === e.trades && e.curve[e.trades - 1] === e.returnPct));
+is("sample drawdown comes from the curve", all.every((e) => e.maxDD === ddOf(e.curve)));
+is("sample win rate is whole wins out of the trades", all.every((e) => [...Array(e.trades + 1).keys()].some((w) => Math.round((w / e.trades) * 100) === e.winRate)));
+is("sample days never exceed trades", all.every((e) => e.days >= 1 && e.days <= e.trades));
+is("sample profit is the return on a balance inside the division", all.every((e) => e.profit == null || e.returnPct === 0 || sizeOf(Math.round(e.profit / (e.returnPct / 100))) === e.size || Math.abs(e.returnPct) < 1));
+is("drawdown of a curve", ddOf([10, 5, 12, 0]) === round2((12 / 112) * 100) && ddOf([1, 2, 3]) === 0);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
