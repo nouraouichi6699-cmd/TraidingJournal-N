@@ -254,7 +254,7 @@ function GlowCurve({ pts, w = 96, h = 20, comet = true }: { pts: number[]; w?: n
 
 /** The most traded symbol (badge and name), then "+n". Clicking it opens every symbol of the month: badge, name, trades and
  *  share. The list is placed on the page itself (fixed), so the row's clipping never cuts it. */
-function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
+function Assets({ list, T, compact }: { list: Asset[]; T: (l: L) => string; compact?: boolean }) {
   const [at, setAt] = useState<{ x: number; y: number; up: boolean } | null>(null);
   useEffect(() => {
     if (!at) return;
@@ -273,15 +273,21 @@ function Assets({ list, T }: { list: Asset[]; T: (l: L) => string }) {
     <>
       <button type="button" onClick={(ev) => (at ? setAt(null) : open(ev.currentTarget))} aria-expanded={!!at} aria-label={T(TXT.symbols)}
         className="flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]">
-        <span className="shrink-0"><SymbolDot symbol={main.symbol} size={20} /></span>
-        <bdi dir="ltr" className="lb-symname min-w-0 truncate text-xs font-semibold text-text">{main.symbol}</bdi>
-        {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
+        {compact
+          // only the icon: the symbols, their trades and shares are inside it (click); "+n" on its corner
+          ? <span className="relative shrink-0" title={main.symbol}><SymbolDot symbol={main.symbol} size={20} />
+              {more > 0 && <span dir="ltr" className="absolute -bottom-1 -end-2 grid h-[13px] min-w-[13px] place-items-center rounded-full bg-surface px-0.5 text-[8.5px] font-black text-text ring-1 ring-[color-mix(in_srgb,var(--text)_25%,transparent)]">+{more}</span>}</span>
+          : <>
+              <span className="shrink-0"><SymbolDot symbol={main.symbol} size={20} /></span>
+              <bdi dir="ltr" className="lb-symname min-w-0 truncate text-xs font-semibold text-text">{main.symbol}</bdi>
+              {more > 0 && <span dir="ltr" className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full bg-[color-mix(in_srgb,var(--text)_14%,transparent)] px-1 text-[10px] font-bold text-text">+{more}</span>}
+            </>}
       </button>
       {at && <>
         <span className="fixed inset-0 z-40" onClick={() => setAt(null)} />
         <div role="dialog" aria-label={T(TXT.symbols)} className="fixed z-50 w-[250px] rounded-xl border border-border bg-surface p-2 shadow-2xl"
           style={{ left: at.x, top: at.up ? undefined : at.y, bottom: at.up ? innerHeight - at.y : undefined }}>
-          <p className="px-1 pb-1.5 text-xs font-semibold text-muted">{T(TXT.symbols)} · <bdi dir="ltr">{list.length}</bdi></p>
+          <p className="px-1 pb-1.5 text-xs font-semibold text-muted">{T(TXT.symbols)} · <bdi dir="ltr">{list.length}</bdi> · <bdi dir="ltr" className="tnum">{total}</bdi> {T(TXT.trades).toLowerCase()}</p>
           <ul className="flex max-h-[220px] flex-col gap-1 overflow-y-auto">
             {list.map((a) => {
               const share = Math.round((a.trades / total) * 100);
@@ -712,8 +718,12 @@ function Row({ e, T, money, low, first, move, climber, faller }: { e: Ranked; T:
           {e.me && <span className="shrink-0 text-xs text-[#e6b84a]">({T(TXT.you)})</span>}
         </p>
         <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted">
-          <span className="inline-flex shrink-0 items-center gap-0.5" title={T(TXT.trades)}><CandlestickChart size={12} /><bdi dir="ltr" className="tnum">{e.trades}</bdi></span>
-          <Assets list={e.assets} T={T} />
+          {/* where the trader lives; the trades and symbols are kept inside the symbol icon (click it) */}
+          {e.country && <img src={`https://flagcdn.com/w40/${e.country}.png`} alt={e.country.toUpperCase()} width={18} height={13} loading="lazy"
+            className="lb-flag h-[13px] w-[18px] shrink-0 rounded-[2px] object-cover" />}
+          {e.city && <bdi className="lb-city truncate font-semibold">{e.city}</bdi>}
+          {e.city && <span aria-hidden="true">·</span>}
+          <Assets list={e.assets} T={T} compact />
         </p>
       </div>
       <div className="text-end">
