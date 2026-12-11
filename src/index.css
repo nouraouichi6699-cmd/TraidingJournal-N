@@ -1484,3 +1484,4 @@ h6 {
 .lb-zone-up .lb-zone-line:last-child { animation-direction: reverse; }
 .lb-zone-up .lb-zone-arrow { animation: lb-zone-rise 1.4s ease-in-out infinite; }
 @keyframes lb-zone-rise { 0%, 100% { transform: translateY(1px); opacity: 1; } 50% { transform: translateY(-3px); opacity: .55; } }
+.lb-crowned { filter: drop-shadow(0 1px 2px rgba(0,0,0,.7)); }

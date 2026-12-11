@@ -20,6 +20,9 @@ import { CHARACTER_INFO, LEVEL_TEXT, STAT_TEXT } from "./gloriaText";
 
 const AXES: GloriaStatFocus[] = ["precision", "speed", "defense", "wisdom", "recovery", "intelligence", "power"];
 
+/** Heroes whose detail page uses their own colour instead of the tier's. */
+const ACCENT: Partial<Record<GloriaCharacterId, string>> = { joker: "#ec4899" };
+
 /** A thin bar in the guide's existing style (see gloriaChallengeUi.Bar), 0-100 and tier-coloured. */
 export function PercentBar({ percent, color, label }: { percent: number; color: string; label: string }) {
   const p = Math.max(0, Math.min(100, percent));
@@ -95,6 +98,8 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
   const t = heroT(lang);
   const { name, level } = CHARACTER_INFO[id];
   const tier = TIER_STYLE[level];
+  // the page's accent: the tier colour, except for heroes that carry their own (the Joker's pink)
+  const accent = ACCENT[id] ?? tier.ring;
   const unlocked = hero.unlocked.has(id);
   const isCurrent = hero.character === id;
   const isStarter = id === STARTER_CHARACTER;
@@ -109,7 +114,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
 
   const nextAt = nextUpdateAt(hero.state.checkedAt, new Date());
   const metCount = progress.best.results.filter((r) => r.met).length;
-  const barColor = progress.qualifies ? "#22c55e" : `linear-gradient(90deg, ${tier.ring}99, ${tier.ring})`;
+  const barColor = progress.qualifies ? "#22c55e" : `linear-gradient(90deg, ${accent}99, ${accent})`;
 
   return (
     <div>
@@ -138,7 +143,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
       {/* identity */}
       <div
         className="relative mt-3 overflow-hidden rounded-2xl border border-white/10 p-4"
-        style={{ background: `radial-gradient(120% 100% at 0% 0%, ${tier.ring}${unlocked ? "26" : "12"}, rgba(12,10,9,0.9) 65%)`, borderInlineStartColor: tier.ring, borderInlineStartWidth: 3 }}
+        style={{ background: `radial-gradient(120% 100% at 0% 0%, ${accent}${unlocked ? "26" : "12"}, rgba(12,10,9,0.9) 65%)`, borderInlineStartColor: accent, borderInlineStartWidth: 3 }}
       >
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
@@ -220,7 +225,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
             )}
             <ul className="flex flex-col gap-1.5">
               {p.results.map((r, j) => (
-                <CriterionRow key={j} r={r} lang={lang} tone={tier.ring} />
+                <CriterionRow key={j} r={r} lang={lang} tone={accent} />
               ))}
             </ul>
           </div>
@@ -232,7 +237,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">{t("yourStats")}</h4>
           <span className="text-[11px] text-stone-400">
-            {t("focusStat")}: <span className="font-bold" style={{ color: tier.ring }}>{STAT_TEXT[focus][lang]}</span>
+            {t("focusStat")}: <span className="font-bold" style={{ color: accent }}>{STAT_TEXT[focus][lang]}</span>
           </span>
         </div>
         <ul className="flex flex-col gap-1.5">
@@ -242,7 +247,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
             return (
               <li key={k} className="flex items-center gap-2 text-[11px]">
                 <span className={`w-24 shrink-0 truncate ${isFocus ? "font-bold text-stone-50" : "text-stone-400"}`}>{STAT_TEXT[k][lang]}</span>
-                <PercentBar percent={v} color={isFocus ? tier.ring : "#78716c"} label={STAT_TEXT[k][lang]} />
+                <PercentBar percent={v} color={isFocus ? accent : "#78716c"} label={STAT_TEXT[k][lang]} />
                 <span dir="ltr" className={`w-7 shrink-0 text-end font-mono tabular-nums ${isFocus ? "font-bold text-stone-50" : "text-stone-400"}`}>{v}</span>
               </li>
             );

@@ -126,9 +126,9 @@ const INTRO: Record<HeroReason, Record<Lang, (c: IntroCtx) => string>> = {
     fr: (c) => `Vous remplissez toutes les conditions de ${c.name}. Quand plusieurs héros se qualifient, le mieux adapté est choisi.`,
   },
   closest: {
-    en: (c) => `No hero had every requirement met for this reading, so your closest profile, the ${c.name}, was chosen. The lines below show what is still missing.`,
-    ar: (c) => `لم تتحقق المتطلبات الكاملة لأي بطل في هذه القراءة، فاختير أقرب ملف لك، ${c.name}. توضح الأسطر أدناه ما ينقصك.`,
-    fr: (c) => `Aucun héros n'avait toutes ses conditions remplies pour cette lecture ; votre profil le plus proche, ${c.name}, a été retenu. Les lignes ci-dessous montrent ce qui manque encore.`,
+    en: (c) => `No winning hero had every requirement met for this reading, so you stay the ${c.name} until you earn one. The lines below show what is still missing.`,
+    ar: (c) => `لم تتحقق المتطلبات الكاملة لأي بطل رابح في هذه القراءة، لذلك تبقى ${c.name} حتى تستحق واحداً. توضح الأسطر أدناه ما ينقصك.`,
+    fr: (c) => `Aucun héros gagnant n'avait toutes ses conditions remplies pour cette lecture : vous restez ${c.name} jusqu'à en mériter un. Les lignes ci-dessous montrent ce qui manque encore.`,
   },
 };
 

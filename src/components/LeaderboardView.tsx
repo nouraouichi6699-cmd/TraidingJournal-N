@@ -53,6 +53,7 @@ const TXT = {
   pReturn: X("Return", "العائد", "Retour"), pRules: X("Rules kept", "القواعد المحترمة", "Règles respectées"), pBest: X("Best place", "أحسن مركز", "Meilleur rang"),
   pSeasons: X("Seasons ranked", "مواسم في الترتيب", "Saisons classées"), pNot: X("Not ranked", "خارج الترتيب", "Non classé"),
   pBadgesSoon: X("Badges and rewards arrive with the Achievements page.", "الشارات و الجوائز يجيو مع صفحة الإنجازات.", "Les badges et récompenses arrivent avec la page Succès."),
+  crowned: X("Last month's champion: wears the Elf this month", "بطل الشهر اللي فات: يلبس الـ Elf هالشهر", "Champion du mois dernier : porte l'Elfe ce mois-ci"),
   pOpen: X("Open profile", "افتح البروفايل", "Ouvrir le profil"), pBestTrade: X("Best trade share", "نصيب أحسن صفقة", "Part du meilleur trade"),
   pMaxRisk: X("Max risk", "أقصى مخاطرة", "Risque max"), pDays: X("Days", "أيّام", "Jours"),
   zoneTop: X("Top 10", "Top 10", "Top 10"), zoneDown: X("Relegation zone", "منطقة الهبوط", "Zone de relégation"),
@@ -162,13 +163,16 @@ const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 
 const HERO_COLOR: Record<Hero, string> = { assassin: "#dc2626", elf: "#facc15", healer: "#2dd4bf", mage: "#a855f7", rogue: "#6366f1",
   savage: "#f59e0b", sniper: "#22c55e", tank: "#94a3b8", warrior: "#f97316", joker: "#ec4899" };
 
-function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
+function HeroAvatar({ hero, size = 40, ring, crowned }: { hero: Hero; size?: number; ring?: string; crowned?: boolean }) {
   const [x, y] = FACE[hero], v = 0.3; // under a third of the picture: the head and shoulders
   return (
     <span className={`lb-hero lb-hero-${hero} relative inline-block shrink-0 rounded-full`} role="img" aria-hidden="true"
       style={{ width: size, height: size, boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
         backgroundImage: `url(${CUTOUT(hero)})`, backgroundSize: `auto ${100 / v}%`, backgroundRepeat: "no-repeat",
-        backgroundPosition: `${centre(x, v)} ${centre(y + 0.04, v)}` }} />
+        backgroundPosition: `${centre(x, v)} ${centre(y + 0.04, v)}` }}>
+      {/* last month's champion: the Elf worn as a trophy, under a crown */}
+      {crowned && <CrownIcon className="lb-crowned pointer-events-none absolute left-1/2 top-0 w-[46%] -translate-x-1/2 -translate-y-[62%] -rotate-12" />}
+    </span>
   );
 }
 
@@ -551,7 +555,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                   <div key={m} className="flex flex-col items-center gap-2 rounded-2xl border border-[#e6b84a]/30 bg-[#e6b84a]/5 p-4 text-center">
                     <bdi dir="ltr" className="text-xs font-semibold text-muted">{m}</bdi>
                     {master ? <>
-                      <LegendFrame><HeroAvatar hero={master.hero} size={92} ring={MEDAL[1]} /></LegendFrame>
+                      <LegendFrame><HeroAvatar hero={master.hero} size={92} ring={MEDAL[1]} crowned={master.crowned} /></LegendFrame>
                       <bdi dir="ltr" className="font-bold text-text">@{master.name}</bdi>
                       <bdi dir="ltr" className="text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{pct(master.returnPct)}</bdi>
                     </> : <span className="text-sm text-muted">{T(TXT.noOne)}</span>}
@@ -570,7 +574,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                         {[t3[1], t3[2]].map((e) => (
                           <li key={e.id} className="flex items-center gap-3 rounded-xl px-2 py-1.5" style={{ background: `color-mix(in srgb, ${MEDAL[e.rank as 2 | 3]} 10%, transparent)` }}>
                             <Medal n={e.rank as 2 | 3} size={26} />
-                            <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} />
+                            <HeroAvatar hero={e.hero} size={40} ring={MEDAL[e.rank as 2 | 3]} crowned={e.crowned} />
                             <span className="min-w-0 flex-1">
                               <bdi dir="ltr" className="block truncate text-sm font-bold text-text">@{e.name}</bdi>
                               <span className="text-xs text-muted">{T(e.rank === 2 ? TXT.second : TXT.third)}</span>
@@ -591,7 +595,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
                 {worst(field).map((e, i) => (
                   <li key={e.id} className={`grid grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto] items-center gap-3 rounded-xl border px-3 py-2 sm:grid-cols-[2.25rem_2.5rem_minmax(0,1fr)_auto_90px] ${e.me ? "border-[#e6b84a]/60 bg-[#e6b84a]/10" : "border-border bg-surface"}`}>
                     <bdi dir="ltr" className="text-center text-sm font-bold text-muted tnum">{i + 1}</bdi>
-                    <HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} />
+                    <HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} crowned={e.crowned} />
                     <div className="min-w-0">
                       <bdi dir="ltr" className="block truncate text-sm font-semibold text-text">@{e.name}</bdi>
                       <p className="mt-0.5 flex flex-wrap gap-1">
@@ -812,7 +816,7 @@ function TraderProfile({ e, place, of, division, history, T, lang, onBack }: {
         </button>
         {e.country && <img src={`https://flagcdn.com/w80/${e.country}.png`} alt={e.country.toUpperCase()} width={34} height={25} className="lb-flag absolute end-4 top-4 z-10 h-[25px] w-[34px] rounded object-cover" />}
         <div className="absolute bottom-4 start-4 z-10 flex items-end gap-4">
-          <HeroAvatar hero={e.hero} size={84} ring={c} />
+          <HeroAvatar hero={e.hero} size={84} ring={c} crowned={e.crowned} />
           <div className="pb-1">
             <p className="flex items-center gap-2 text-2xl font-extrabold text-text"><bdi dir="ltr">@{e.name}</bdi>{e.verified && <BadgeCheck size={20} className="text-sky-500" />}</p>
             <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
@@ -1008,7 +1012,7 @@ function Row({ e, T, money, low, first, move, climber, faller, onOpen }: { e: Ra
       {climber && <FireBorder />}
       {faller && <StormBorder />}
       <span className="flex items-center justify-center gap-1">{move}{climber && <span title={T(TXT.climber)} aria-label={T(TXT.climber)} className="text-[#ff9a3c]"><Flame size={14} /></span>}{faller && <span title={T(TXT.faller)} aria-label={T(TXT.faller)} className="text-[#93b4e8]"><CloudRain size={14} /></span>}</span>
-      <button type="button" onClick={onOpen} aria-label={`${T(TXT.pOpen)} @${e.name}`} className="rounded-full transition hover:scale-105"><HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} /></button>
+      <button type="button" onClick={onOpen} aria-label={`${T(TXT.pOpen)} @${e.name}`} className="rounded-full transition hover:scale-105"><HeroAvatar hero={e.hero} size={40} ring={HERO_COLOR[e.hero]} crowned={e.crowned} /></button>
       <div className="lb-name min-w-0">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-text">
           <button type="button" onClick={onOpen} className="truncate hover:underline"><bdi dir="ltr">@{e.name}</bdi></button>
@@ -1161,7 +1165,7 @@ function YouCard({ e, place, of, T, league }: { e: Entry; place: number | null; 
     <div className="lb-you relative flex h-[58px] w-[490px] max-w-full items-center gap-2 overflow-hidden rounded-[14px] border px-2.5">
       <span className="lb-you-blob lb-you-b1" style={{ background: c }} />
       <span className="lb-you-blob lb-you-b2" style={{ background: `color-mix(in srgb, ${c} 60%, #000)` }} />
-      <span className="relative"><HeroAvatar hero={e.hero} size={40} ring={c} /></span>
+      <span className="relative"><HeroAvatar hero={e.hero} size={40} ring={c} crowned={e.crowned} /></span>
       <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
         <bdi dir="ltr" className="truncate text-[15px] font-bold text-text">@{e.name}</bdi>
         <span className="lb-you-place text-[14px] font-bold tnum">
@@ -1218,7 +1222,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0, onOpen }: { e: Ranke
           <span className="flex w-12 shrink-0 justify-center">{move}</span>
           <span><ReturnRing value={e.returnPct} size={first ? 80 : 74} T={T} /></span>
         </div>
-        <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><button type="button" onClick={onOpen} className="truncate hover:underline"><bdi dir="ltr">@{e.name}</bdi></button>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}</p>
+        <p className="flex min-w-0 items-center gap-1.5 text-lg font-extrabold"><button type="button" onClick={onOpen} className="truncate hover:underline"><bdi dir="ltr">@{e.name}</bdi></button>{e.verified && <BadgeCheck size={16} className="shrink-0 text-sky-500" />}{e.crowned && <span title={T(TXT.crowned)} className="inline-flex shrink-0"><CrownIcon className="lb-crowned w-6" /></span>}</p>
         {/* the city under the name; its country's flag sits in the card's top corner */}
         {e.city && <p className="lb-city -mt-1 flex items-center gap-1 text-xs font-semibold"><MapPin size={12} className="shrink-0" /><bdi>{e.city}</bdi></p>}
         {/* how much the month won, then its curve: both as wide as the slots under them (124px), so the left column

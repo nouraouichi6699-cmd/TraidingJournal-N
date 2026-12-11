@@ -77,6 +77,8 @@ function legacyDetermine(s: GloriaMonthlyStats, radar: GloriaRadarStats) {
   const ranked = base.sort((a, b) => b.score - a.score);
   // the Joker (added after the rules table): three or more positive characters reached in the same month
   if (base.filter((c) => c.qualifies).length >= 3) return { primary: "joker" as GloriaCharacterId, secondary: ranked[0].id as GloriaCharacterId };
+  // and since the closest-profile fallback was dropped: no winning hero earned -> Rogue, closest one as the second
+  if (!ranked[0].qualifies) return { primary: "rogue" as GloriaCharacterId, secondary: ranked[0].id as GloriaCharacterId };
   return { primary: ranked[0].id as GloriaCharacterId, secondary: ranked[1].id as GloriaCharacterId };
 }
 
@@ -233,3 +235,11 @@ ok(pickCharacter(elfish, calculateRadarStats(elfish))?.primary === "elf", "the E
 }
 
 console.log(`gloriaHero.test: ${checks} checks passed`);
+
+// -- the "closest hero" fallback is gone: a slightly losing month that is neither Savage nor in the Rogue band is a Rogue
+{
+  const meh: GloriaMonthlyStats = { month: "2026-11", totalTrades: 20, winRate: 38, maxDrawdown: 18, avgRR: -0.1, profitFactor: 0.8, uniquePairsCount: 2, hadRevengeTrades: false, followedPlanRate: null, previousMonthWasLoss: false, netPnl: -120 };
+  const pk = pickCharacter(meh, calculateRadarStats(meh));
+  ok(pk?.primary === "rogue" && pk.reason === "closest", "no winning hero earned -> Rogue, not the closest winning hero");
+  ok(pk?.secondary != null && pk.secondary !== "rogue", "the closest winning hero is kept as the second");
+}

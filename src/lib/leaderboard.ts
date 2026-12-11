@@ -2,6 +2,8 @@
 // account size so a 100$ account never races a 50,000$ one. Traders are free to trade as they like; the guards
 // below only keep gamblers and cheats out of the ranking, they never add or remove points.
 import type { Account, Trade } from "../types";
+import { calculateRadarStats, pickCharacter } from "../services/gloriaCharacterRules";
+import type { GloriaMonthlyStats } from "../services/gloriaCharacterService";
 
 /** Two filters make a division: the kind of account, and its size. A Prop Medium trader races Prop Medium traders. */
 export type Kind = "live" | "prop" | "demo";
@@ -43,6 +45,8 @@ export interface Entry {
   country?: string; // ISO 3166-1 alpha-2, lower case (for the flag)
   city?: string;
   me?: boolean;
+  /** Last month's champion (the #1 of the division): wears the Elf this month as a trophy, whatever GLORIA says. */
+  crowned?: boolean;
 }
 
 export interface Asset { symbol: string; trades: number }
@@ -188,10 +192,10 @@ function rng(seed: number) {
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 /** A stable, believable field for a division and month: some break the guards on purpose. */
-export function demoField(kind: Kind, size: Size, month: string, count = 60): Entry[] {
+export function demoField(kind: Kind, size: Size, month: string, count = 60, heroes = true): Entry[] {
   const r = rng(hash(kind + size + month));
   const scale = { micro: 1.4, small: 1.1, medium: 0.8, large: 0.6 }[size] * { live: 1, prop: 0.8, demo: 1.5 }[kind];
-  return Array.from({ length: count }, (_, i) => {
+  const field: Entry[] = Array.from({ length: count }, (_, i) => {
     const trades = 6 + Math.floor(r() * 90);
     const ret = round((r() ** 1.6) * 40 * scale - 9);
     const swing = 2 + r() * (r() < 0.12 ? 35 : 16); // how rough the month is: sets the drawdown
@@ -203,7 +207,8 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
     curve[trades - 1] = ret;
     // every other figure follows from the trades: drawdown from the curve, win rate from whole wins, days <= trades
     const maxDD = ddOf(curve);
-    const wins = Math.round((0.35 + r() * 0.55) * trades);
+    r(); // was the drawn win count: wins now come from the curve itself
+    const wins = curve.filter((v, k) => v > (k ? curve[k - 1] : 0)).length;
     const days = Math.min(trades, 22, 3 + Math.floor(r() * 20));
     r(); r(); r(); // the old draws, kept so the rest of the sample stays the same
     const [lo, hi] = BAL[size];
@@ -217,6 +222,31 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
       ...placeOf(`${kind}-${size}-${i}`),
     };
   });
+  if (!heroes) return field;
+  // Every hero is GLORIA's verdict on the trader's own numbers (the drawn one above only keeps the sample stable),
+  // and last month's #1 wears the Elf as the champion's trophy for this month.
+  const prev = demoField(kind, size, monthKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 15), 1), count, false);
+  const champ = rank(prev)[0]?.id;
+  return field.map((e, i) => (e.id === champ ? { ...e, hero: "elf", crowned: true } : { ...e, hero: gloriaHeroOf(e, prev[i].returnPct < 0) }));
+}
+
+/** GLORIA's inputs from a leaderboard entry. A sample trader risks `maxRisk` % on every trade, so each trade's R is
+ *  its step on the curve divided by that; the average then follows GLORIA's own rule (outliers outside -3R..10R
+ *  left out, no average under 10 trades, see tradeLab). */
+export function gloriaStatsOf(e: Entry, prevLoss: boolean): GloriaMonthlyStats {
+  const steps = e.curve.map((v, k) => v - (k ? e.curve[k - 1] : 0));
+  const rs = e.maxRisk ? steps.map((d) => d / (e.maxRisk as number)).filter((x) => x >= -3 && x <= 10) : [];
+  const gains = steps.filter((d) => d > 0).reduce((a, b) => a + b, 0), losses = -steps.filter((d) => d < 0).reduce((a, b) => a + b, 0);
+  return {
+    month: "", totalTrades: e.trades, winRate: e.winRate, maxDrawdown: e.maxDD,
+    avgRR: rs.length >= 10 ? rs.reduce((a, b) => a + b, 0) / rs.length : null,
+    profitFactor: losses > 0 ? gains / losses : null, uniquePairsCount: e.assets.length,
+    hadRevengeTrades: false, followedPlanRate: null, previousMonthWasLoss: prevLoss, netPnl: e.returnPct,
+  };
+}
+export function gloriaHeroOf(e: Entry, prevLoss: boolean): Hero {
+  const s = gloriaStatsOf(e, prevLoss);
+  return (pickCharacter(s, calculateRadarStats(s))?.primary ?? "savage") as Hero;
 }
 
 /** Where a sample trader lives: a country (for its flag) and a city in it. Its own random draw, so adding it left

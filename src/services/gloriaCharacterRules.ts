@@ -209,7 +209,7 @@ export type HeroReason =
   | "savage"
   | "rogue" // the break-even band
   | "qualified" // a positive character whose gates all hold
-  | "closest"; // no positive character qualified, so the best-scoring profile was chosen
+  | "closest"; // no positive character qualified: Rogue, with the best-scoring positive one as the second
 
 export interface CharacterPick {
   primary: GloriaCharacterId;
@@ -217,7 +217,8 @@ export interface CharacterPick {
   reason: HeroReason;
 }
 
-/** Pure matching logic: Elf -> Savage -> Rogue -> Joker (3+ positive characters at once) -> top 2 of the 6 positive characters. No I/O. */
+/** Pure matching logic: Elf -> Savage -> Rogue -> Joker (3+ positive characters at once) -> the best qualifying positive
+ *  character -> otherwise Rogue (with the closest positive character as the second). No I/O. */
 export function pickCharacter(s: GloriaMonthlyStats, radar: GloriaRadarStats): CharacterPick | null {
   if (s.totalTrades === 0) return null;
   if (s.totalTrades < 5) return { primary: "rogue", secondary: null, reason: "newcomer" };
@@ -226,7 +227,10 @@ export function pickCharacter(s: GloriaMonthlyStats, radar: GloriaRadarStats): C
   if (qualifiesFor("rogue", s, radar)) return { primary: "rogue", secondary: null, reason: "rogue" };
   const ranked = scorePositives(s, radar).sort((a, b) => b.score - a.score);
   if (qualifiesFor("joker", s, radar)) return { primary: "joker", secondary: ranked[0].id, reason: "qualified" };
-  return { primary: ranked[0].id, secondary: ranked[1].id, reason: ranked[0].qualifies ? "qualified" : "closest" };
+  if (ranked[0].qualifies) return { primary: ranked[0].id, secondary: ranked[1].id, reason: "qualified" };
+  // No winning hero earned: stay the Rogue until one is (a winning hero must be earned, never handed out as the
+  // "closest" profile); the closest one is kept as the second, the hero to aim for.
+  return { primary: "rogue", secondary: ranked[0].id, reason: "closest" };
 }
 
 /** Same pick without the reason. `elfMeter` is accepted for call-site compatibility; the Elf gate reads the radar itself. */

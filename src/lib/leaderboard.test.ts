@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, biggestFaller, breaks, ddOf, demoField, historyOf, LEAGUE, ligueOne, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, ddOf, demoField, gloriaHeroOf, historyOf, LEAGUE, ligueOne, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -96,6 +96,18 @@ is("December is season XII, Frost", seasonOf("2026-12").n === "XII" && seasonOf(
   is("Ligue 1 holds 26 traders, last month's top 26", l1.size === LEAGUE && same([...l1], rank(demoField("live", "small", "2026-11")).slice(0, LEAGUE).map((e) => e.id)));
   is("January's Ligue 1 comes from December", same([...ligueOne("demo", "large", "2027-01")], rank(demoField("demo", "large", "2026-12")).slice(0, LEAGUE).map((e) => e.id)));
   is("a newcomer starts in Ligue 2", !l1.has("someone-new"));
+}
+
+// heroes come from GLORIA: each sample trader's hero is GLORIA's pick on his own numbers, except last month's #1,
+// who wears the crowned Elf; and every win rate follows from the curve
+{
+  const month = "2026-12", f = demoField("live", "small", month), prev = demoField("live", "small", "2026-11", 60, false);
+  const champ = rank(prev)[0].id;
+  is("last month's #1 wears the crowned Elf", f.some((e) => e.id === champ && e.hero === "elf" && e.crowned));
+  is("only one crowned trader", f.filter((e) => e.crowned).length === 1);
+  is("every other hero is GLORIA's pick", f.every((e, i) => e.crowned || e.hero === gloriaHeroOf(e, prev[i].returnPct < 0)));
+  is("win rate = winning steps of the curve", f.every((e) => e.winRate === Math.round((e.curve.filter((v, k) => v > (k ? e.curve[k - 1] : 0)).length / e.trades) * 100)));
+  is("no Savage pick without a losing month on the curve", f.every((e) => e.hero !== "savage" || e.returnPct < 0));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
