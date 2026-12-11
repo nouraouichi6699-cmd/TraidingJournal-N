@@ -1454,3 +1454,22 @@ h6 {
 .lb-day-time span { color: var(--muted, #94a3b8); }
 @keyframes lb-day-shine { from { background-position: 200% 0; } to { background-position: 0 0; } }
 @media (prefers-reduced-motion: reduce) { .lb-day-time b, .lb-day-title { animation: none; } }
+
+/* podium rewards: every place has a sealed reward card */
+.lb-rw-card { perspective: 600px; }
+.lb-rw-in { transition: transform .8s cubic-bezier(.3, 1.4, .5, 1); transform-style: preserve-3d; }
+.lb-rw-open .lb-rw-in { transform: rotateY(180deg); }
+.lb-rw-face { position: absolute; inset: 0; backface-visibility: hidden; }
+.lb-rw-front { background: linear-gradient(135deg, #1e1b4b, #3b0764); color: #e9d5ff; box-shadow: 0 0 0 1.5px #a855f7, 0 0 14px rgba(168,85,247,.55); animation: lb-rw-glow 2.2s ease-in-out infinite; }
+.lb-rw-back { transform: rotateY(180deg); color: #2a1d00; }
+.lb-rw-back-1 { background: linear-gradient(160deg, #fff3c4, #e6b84a 45%, #8a6414); box-shadow: 0 0 0 1.5px #fde047, 0 0 22px #fde047; }
+.lb-rw-back-2 { background: linear-gradient(160deg, #ffffff, #c3cad4 45%, #5f6875); box-shadow: 0 0 0 1.5px #e5e7eb, 0 0 18px rgba(196,181,253,.8); }
+.lb-rw-back-3 { background: linear-gradient(160deg, #ffd9b0, #cd8a4b 45%, #6e3f17); box-shadow: 0 0 0 1.5px #fdba74, 0 0 18px rgba(96,165,250,.8); }
+.lb-rw-pop { background: var(--surface); border: 1px solid; box-shadow: 0 14px 30px rgba(0,0,0,.5); animation: lb-rw-pop .35s cubic-bezier(.3, 1.4, .5, 1); }
+.lb-rw-pop-1 { border-color: #e6b84a; } .lb-rw-pop-1 > span:first-child { color: #f97316; }
+.lb-rw-pop-2 { border-color: #a855f7; } .lb-rw-pop-2 > span:first-child { color: #a855f7; }
+.lb-rw-pop-3 { border-color: #3b82f6; } .lb-rw-pop-3 > span:first-child { color: #3b82f6; }
+@keyframes lb-rw-glow { 0%, 100% { box-shadow: 0 0 0 1.5px #a855f7, 0 0 10px rgba(168,85,247,.45); } 50% { box-shadow: 0 0 0 1.5px #c084fc, 0 0 20px rgba(168,85,247,.85); } }
+@keyframes lb-rw-pop { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .lb-rw-front { animation: none; } .lb-rw-in { transition: none; } }
+.lb-fan-open .lb-rw { opacity: 0; pointer-events: none; } .lb-rw { transition: opacity .25s; }

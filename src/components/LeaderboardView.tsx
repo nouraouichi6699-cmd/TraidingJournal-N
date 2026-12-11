@@ -39,6 +39,11 @@ const TXT = {
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   myPlace: X("My place", "بلاصتي", "Ma place"),
+  rwTitle: X("Season reward", "جايزة الموسم", "Récompense de la saison"), rwTap: X("Tap to reveal", "انزل باش تشوف", "Touchez pour révéler"),
+  rw1: X("Gold skin · gold frame · certificate · 1 month Premium", "skin ذهبي · إطار ذهبي · شهادة · شهر Premium", "Skin doré · cadre or · certificat · 1 mois Premium"),
+  rw2: X("Silver skin · silver frame · ½ month Premium", "skin فضّي · إطار فضّي · نص شهر Premium", "Skin argent · cadre argent · ½ mois Premium"),
+  rw3: X("Bronze skin · bronze frame · ½ month Premium", "skin برونزي · إطار برونزي · نص شهر Premium", "Skin bronze · cadre bronze · ½ mois Premium"),
+  rwRank: X(["Legendary", "Epic", "Rare"].join("|"), ["أسطوري", "ملحمي", "نادر"].join("|"), ["Légendaire", "Épique", "Rare"].join("|")),
   dTitle: X("Daily update", "تحديث يومي", "Mise à jour quotidienne"), dToday: X("Today", "اليوم", "Aujourd'hui"), dNext: X("Next", "الجاي", "Prochaine"), dNextAt: X("Next one at", "الجاي على", "Prochaine à"),
   pBack: X("Leaderboard", "الترتيب", "Classement"), pMonth: X("This month", "هذا الشهر", "Ce mois"), pHist: X("History", "التاريخ", "Historique"),
   pSyms: X("Symbols", "الرموز", "Symboles"), pBadges: X("Badges", "الشارات", "Badges"), pRank: X("Rank", "المركز", "Classement"),
@@ -907,6 +912,54 @@ function DailyUpdate({ T }: { T: (l: L) => string }) {
   );
 }
 
+/** A gold crown, our own drawing: three points with gems, a band with a jewel. */
+function CrownIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 48" className={className} aria-hidden="true">
+      <defs><linearGradient id="lb-crown-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset=".45" stopColor="#e6b84a" /><stop offset="1" stopColor="#8a6414" /></linearGradient></defs>
+      <path d="M6 40 L3 12 L19 26 L32 4 L45 26 L61 12 L58 40 Z" fill="url(#lb-crown-g)" stroke="#6b4c0e" strokeWidth="1.5" strokeLinejoin="round" />
+      <rect x="6" y="38" width="52" height="8" rx="2" fill="url(#lb-crown-g)" stroke="#6b4c0e" strokeWidth="1.5" />
+      <circle cx="3" cy="11" r="3" fill="#fde047" /><circle cx="32" cy="4" r="3.4" fill="#f43f5e" /><circle cx="61" cy="11" r="3" fill="#fde047" />
+      <circle cx="32" cy="42" r="2.6" fill="#22d3ee" /><circle cx="18" cy="42" r="2" fill="#a855f7" /><circle cx="46" cy="42" r="2" fill="#a855f7" />
+    </svg>
+  );
+}
+
+/** The season's reward for a podium place, as a sealed "?" card in the corner: a tap flips it (rarity colour and the
+ *  reward), and a small panel lists what the place wins. Tap again, outside, or Esc to close. */
+function RewardCard({ n, T }: { n: 1 | 2 | 3; T: (l: L) => string }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const close = (ev: Event) => { if (!(ev.target as Element).closest?.(".lb-rw")) setOpen(false); };
+    const key = (ev: KeyboardEvent) => ev.key === "Escape" && setOpen(false);
+    addEventListener("pointerdown", close); addEventListener("keydown", key);
+    return () => { removeEventListener("pointerdown", close); removeEventListener("keydown", key); };
+  }, [open]);
+  const rarity = T(TXT.rwRank).split("|")[n - 1];
+  const what = T([TXT.rw1, TXT.rw2, TXT.rw3][n - 1]);
+  return (
+    <span className="lb-rw absolute bottom-3 end-3 z-30">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${T(TXT.rwTitle)}: ${open ? what : T(TXT.rwTap)}`}
+        title={open ? undefined : T(TXT.rwTap)} className={`lb-rw-card block h-[58px] w-[42px] ${open ? "lb-rw-open" : ""}`}>
+        <span className="lb-rw-in relative block h-full w-full">
+          <span className="lb-rw-face lb-rw-front grid place-items-center rounded-lg text-xl font-black">?</span>
+          <span className={`lb-rw-face lb-rw-back lb-rw-back-${n} grid place-items-center rounded-lg`}>
+            {n === 1 ? <CrownIcon className="w-7" /> : <span className="text-lg font-black">{n}</span>}
+          </span>
+        </span>
+      </button>
+      {open && (
+        <span role="dialog" className={`lb-rw-pop lb-rw-pop-${n} absolute bottom-[66px] end-0 w-[220px] rounded-xl p-3 text-start`}>
+          <span className="block text-[10px] font-black tracking-[.18em]">{rarity.toUpperCase()}</span>
+          <span className="mt-0.5 block text-xs font-bold text-text">{T(TXT.rwTitle)}</span>
+          <span className="mt-1 block text-xs leading-snug text-muted">{what}</span>
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A zone line across the table: gold under the Top 10, red over the relegation zone (the bottom 3). A thin engraved
  *  line with its label in the middle; a light runs along the gold one, the red one breathes and its arrow sinks. */
 function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
@@ -1128,6 +1181,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0, onOpen }: { e: Ranke
         {/* every hero looks toward the data or forward: the ones drawn looking away are turned round */}
         <img src={CUTOUT(e.hero)} alt="" aria-hidden="true" draggable={false} className={`h-full w-full ${FACES_AWAY.has(e.hero) ? "-scale-x-100" : ""}`} />
       </div>
+      <RewardCard n={n} T={T} />
       {/* the player's data in the empty half */}
       <div className="lb-hero-text relative flex h-full w-[58%] flex-col gap-1 p-4">
         <div className="flex items-center gap-1.5">
