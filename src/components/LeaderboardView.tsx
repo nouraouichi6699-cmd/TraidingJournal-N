@@ -39,7 +39,7 @@ const TXT = {
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   myPlace: X("My place", "بلاصتي", "Ma place"),
-  dTitle: X("Daily update", "تحديث يومي", "Mise à jour quotidienne"), dToday: X("Today", "اليوم", "Aujourd'hui"), dNext: X("Next", "الجاي", "Prochaine"),
+  dTitle: X("Daily update", "تحديث يومي", "Mise à jour quotidienne"), dToday: X("Today", "اليوم", "Aujourd'hui"), dNext: X("Next", "الجاي", "Prochaine"), dNextAt: X("Next one at", "الجاي على", "Prochaine à"),
   pBack: X("Leaderboard", "الترتيب", "Classement"), pMonth: X("This month", "هذا الشهر", "Ce mois"), pHist: X("History", "التاريخ", "Historique"),
   pSyms: X("Symbols", "الرموز", "Symboles"), pBadges: X("Badges", "الشارات", "Badges"), pRank: X("Rank", "المركز", "Classement"),
   pReturn: X("Return", "العائد", "Retour"), pRules: X("Rules kept", "القواعد المحترمة", "Règles respectées"), pBest: X("Best place", "أحسن مركز", "Meilleur rang"),
@@ -878,19 +878,30 @@ function TraderProfile({ e, place, of, division, history, T, lang, onBack }: {
   );
 }
 
-/** The ranking is refreshed once a day, at midnight: when it last was (today 00:00) and a live countdown to the next. */
+/** The ranking is refreshed once a day, at midnight: one countdown to the next refresh, inside a shining ring that
+ *  empties as the time left runs out. */
 function DailyUpdate({ T }: { T: (l: L) => string }) {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
   const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const { h, m, s } = timeLeft(next, now), p = (n: number) => String(n).padStart(2, "0");
+  const left = (h * 3600 + m * 60 + s) / 86400; // share of the day still to go
+  const R = 28, C = 2 * Math.PI * R;
   return (
-    <div className="lb-daily flex flex-col items-center gap-0.5" title={`${T(TXT.dNext)}: ${next.toLocaleString()}`}>
-      <span className="lb-daily-title flex items-center gap-2"><span className="lb-daily-dot" />⟳ {T(TXT.dTitle).toUpperCase()}</span>
-      <span className="flex items-center gap-4">
-        <span className="flex items-baseline gap-1.5"><small className="lb-daily-lab">{T(TXT.dToday).toUpperCase()}</small><b dir="ltr" className="lb-tt-gold lb-daily-num">00:00</b></span>
-        <span className="lb-daily-sep" />
-        <span className="flex items-baseline gap-1.5"><small className="lb-daily-lab">{T(TXT.dNext).toUpperCase()}</small><b dir="ltr" className="lb-daily-num tnum">{p(h)}:{p(m)}:{p(s)}</b></span>
+    <div className="flex items-center gap-3" title={`${T(TXT.dNext)}: ${next.toLocaleString()}`}>
+      <span className="relative grid h-[66px] w-[66px] shrink-0 place-items-center">
+        <svg width="66" height="66" viewBox="0 0 66 66" className="absolute inset-0 -rotate-90" aria-hidden="true">
+          <defs><linearGradient id="lb-day-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset=".5" stopColor="#4ade80" /><stop offset="1" stopColor="#e879f9" /></linearGradient></defs>
+          <circle cx="33" cy="33" r={R} fill="none" strokeWidth="5" className="lb-day-track" />
+          <circle cx="33" cy="33" r={R} fill="none" strokeWidth="5" stroke="url(#lb-day-g)" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - left)} className="lb-day-arc" />
+        </svg>
+        <span dir="ltr" className="lb-day-time relative flex flex-col items-center leading-none tnum">
+          <b className="text-[15px] font-black">{p(h)}:{p(m)}</b><span className="mt-0.5 text-[11px] font-bold">{p(s)}</span>
+        </span>
+      </span>
+      <span className="flex flex-col leading-tight">
+        <span className="lb-day-title text-[15px] font-extrabold">{T(TXT.dTitle)}</span>
+        <span className="text-[13px] text-muted">{T(TXT.dNextAt)} <bdi dir="ltr" className="font-bold text-text">00:00</bdi></span>
       </span>
     </div>
   );
