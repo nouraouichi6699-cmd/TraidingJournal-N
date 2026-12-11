@@ -90,7 +90,7 @@ export const PORTRAIT_FACE: Record<GloriaCharacterId, { x: number; y: number }> 
   mage: { x: 48, y: 24 },
   assassin: { x: 50, y: 24 },
   elf: { x: 60, y: 24 },
-  joker: { x: 63, y: 30 },
+  joker: { x: 63, y: 20 },
 };
 
 /** Fraction of the poster's height the square thumbnail shows: tighter on tiny avatars so a face still reads. */
