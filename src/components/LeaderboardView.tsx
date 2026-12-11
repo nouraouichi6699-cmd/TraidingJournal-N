@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ListChecks, MapPin, ArrowLeft, Medal as MedalIcon, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
-import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, timeLeft, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
+import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, ligueOne, MOVE, timeLeft, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
@@ -39,6 +39,9 @@ const TXT = {
   faller: X("Biggest drop this week", "أكبر هابط في الجمعة", "Plus grosse chute de la semaine"),
   bottom3: X("Bottom 3", "آخر 3", "3 derniers"),
   myPlace: X("My place", "بلاصتي", "Ma place"),
+  lg1: X("League 1", "الرابطة 1", "Ligue 1"), lg2: X("League 2", "الرابطة 2", "Ligue 2"), lgShort: X("L", "ر", "L"),
+  zoneUp: X("Promotion · the podium goes up to League 1", "الصعود · البوديوم يطلع للرابطة 1", "Promotion · le podium monte en Ligue 1"),
+  zoneDownL1: X("Relegation · down to League 2", "الهبوط · ينزلو للرابطة 2", "Relégation · descente en Ligue 2"),
   rwTitle: X("Season reward", "جايزة الموسم", "Récompense de la saison"), rwTap: X("Tap to reveal", "انزل باش تشوف", "Touchez pour révéler"),
   rw1: X("Gold skin · gold frame · certificate · 1 month Premium", "skin ذهبي · إطار ذهبي · شهادة · شهر Premium", "Skin doré · cadre or · certificat · 1 mois Premium"),
   rw2: X("Silver skin · silver frame · ½ month Premium", "skin فضّي · إطار فضّي · نص شهر Premium", "Skin argent · cadre argent · ½ mois Premium"),
@@ -356,24 +359,33 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
 
   const [kind, setKind] = useState<Kind>(() => mine?.kind ?? "live");
   const [size, setSize] = useState<Size>(() => mine?.size ?? "small");
+  // the two leagues: this month's Ligue 1 is last month's top 26 of the division (your own month included)
+  const l1 = useMemo(() => ligueOne(kind, size, month, joined && acc ? entryOf(acc, trades, lastMonth, { name: name || T(TXT.you), hero, showMoney, prop: isProp }) : null),
+    [kind, size, month, joined, acc, trades, name, hero, showMoney, isProp]); // eslint-disable-line react-hooks/exhaustive-deps
+  const myLeague: 1 | 2 = mine && l1.has(mine.id) ? 1 : 2;
+  const [league, setLeague] = useState<1 | 2>(() => (mine ? myLeague : 1));
+  const inLeague = (e: Entry) => (league === 1 ? l1.has(e.id) : !l1.has(e.id));
   const field = useMemo(() => {
     const list = demoField(kind, size, month);
-    return joined && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list;
-  }, [kind, size, month, joined, mine]);
+    return (joined && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list).filter(inLeague);
+  }, [kind, size, month, joined, mine, league, l1]); // eslint-disable-line react-hooks/exhaustive-deps
   const ranked = useMemo(() => rank(field), [field]);
   // where the table stood when the week began
   const week = weekStart(now);
   const moves = useMemo(() => {
     const before = demoLastWeek(demoField(kind, size, month), week);
     if (joined && acc && mine && mine.kind === kind && mine.size === size) before.push(entryOf(acc, trades, month, { name: mine.name, hero: mine.hero, showMoney, prop: isProp, until: week }));
-    return movesOf(ranked, rank(before));
+    return movesOf(ranked, rank(before.filter(inLeague)));
   }, [kind, size, month, week, joined, acc, mine, ranked, trades, showMoney, isProp]);
   const climber = useMemo(() => biggestClimber(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const faller = useMemo(() => biggestFaller(moves, ranked.slice(0, PLACES).map((e) => e.id)), [moves, ranked]);
   const myRank = ranked.find((r) => r.me);
   const top = ranked.slice(0, 3);
-  const rows = ranked.slice(3, PLACES);
-  if (myRank && myRank.rank > PLACES) rows.push(myRank); // still shown when outside the table, under it
+  // Ligue 1's relegation zone: its last 3 ranked places (fewer than 26 are ranked when some break a rule)
+  const downFrom = Math.max(4, Math.min(PLACES, ranked.length) - BOTTOM + 1);
+  // Ligue 1 shows its 26 places; Ligue 2 shows everyone in it
+  const rows = league === 1 ? ranked.slice(3, PLACES) : ranked.slice(3);
+  if (league === 1 && myRank && myRank.rank > PLACES) rows.push(myRank); // still shown when outside the table, under it
   const division = `${T(TXT[kind])} ${T(TXT[size])}`;
 
   // last month, for the history drawer: the final table, your own month included
@@ -442,10 +454,20 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
             </button>
           </span>
         </div>
+        {/* the two leagues; your own league is marked with a dot */}
+        <div role="tablist" aria-label={`${T(TXT.lg1)} / ${T(TXT.lg2)}`} className="flex rounded-2xl border border-border bg-surface p-1">
+          {([1, 2] as const).map((l) => (
+            <button key={l} type="button" role="tab" aria-selected={league === l} onClick={() => { setLeague(l); setProfile(null); }}
+              className={`lb-lg relative inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition ${league === l ? `lb-lg-on${l}` : "text-muted hover:text-text"}`}>
+              {l === 1 && <span aria-hidden="true">♛</span>}{T(l === 1 ? TXT.lg1 : TXT.lg2)}
+              {mine && myLeague === l && <span className="absolute -end-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#4ade80] shadow-[0_0_6px_#4ade80]" title={T(TXT.you)} />}
+            </button>
+          ))}
+        </div>
         {/* the daily refresh, centred in the free space of the bar */}
         <span className="mx-auto hidden xl:flex"><DailyUpdate T={T} /></span>
         <span className="flex items-center gap-2">
-          {mine && <YouCard e={mine} place={myRank?.rank ?? null} of={ranked.length} T={T} />}
+          {mine && <YouCard e={mine} place={league === myLeague ? myRank?.rank ?? null : null} of={ranked.length} T={T} league={myLeague} />}
           {mine && myRank && <JumpTicket place={myRank.rank} color={HERO_COLOR[mine.hero]} T={T} />}
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
@@ -479,14 +501,16 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       )}
 
       {/* list: compact rows, two columns only when each row still has room (1680px and up, drawer closed) */}
+      {/* Ligue 2: the podium is the promotion zone, the line under it says so */}
+      {!profile && league === 2 && ranked.length > MOVE && <ol className="-my-1"><ZoneLine kind="up" T={T} /></ol>}
       {!profile && <section className={`grid gap-x-4 gap-y-1.5 ${panel ? "" : "min-[1680px]:grid-cols-2"}`}>
         {(panel ? [rows] : [rows.slice(0, Math.ceil(rows.length / 2)), rows.slice(Math.ceil(rows.length / 2))]).map((col, ci) => (
           <ol key={ci} className="flex flex-col gap-1.5">
             {col.map((e) => {
-              const low = e.rank > PLACES - BOTTOM && e.rank <= PLACES;
-              return <Fragment key={e.id}><Row e={e} T={T} money={money} low={low} first={e.rank === PLACES - BOTTOM + 1} onOpen={() => setProfile(e)}
+              const low = league === 1 && e.rank >= downFrom && e.rank <= PLACES;
+              return <Fragment key={e.id}><Row e={e} T={T} money={money} low={low} first={league === 1 && e.rank === downFrom} onOpen={() => setProfile(e)}
                 move={<MoveMark m={moves.get(e.id)} now={e.rank} T={T} />} climber={e.id === climber} faller={e.id === faller} />
-                {e.rank === 10 && rows.some((x) => x.rank === 11) && <ZoneLine kind="top" T={T} />}</Fragment>;
+                {league === 1 && e.rank === 10 && rows.some((x) => x.rank === 11) && <ZoneLine kind="top" T={T} />}</Fragment>;
             })}
           </ol>
         ))}
@@ -962,12 +986,12 @@ function RewardCard({ n, T }: { n: 1 | 2 | 3; T: (l: L) => string }) {
 
 /** A zone line across the table: gold under the Top 10, red over the relegation zone (the bottom 3). A thin engraved
  *  line with its label in the middle; a light runs along the gold one, the red one breathes and its arrow sinks. */
-function ZoneLine({ kind, T }: { kind: "top" | "down"; T: (l: L) => string }) {
+function ZoneLine({ kind, T }: { kind: "top" | "down" | "up"; T: (l: L) => string }) {
   return (
     <li aria-hidden="true" className={`lb-zone lb-zone-${kind}`}>
       <span className="lb-zone-line" />
-      <span className="lb-zone-label">{kind === "top" ? <span className="lb-zone-crown">♛</span> : <span className="lb-zone-arrow">▼</span>}
-        <span className={kind === "top" ? "lb-tt-gold" : undefined}>{T(kind === "top" ? TXT.zoneTop : TXT.zoneDown).toUpperCase()}</span></span>
+      <span className="lb-zone-label">{kind === "top" ? <span className="lb-zone-crown">♛</span> : <span className="lb-zone-arrow">{kind === "up" ? "▲" : "▼"}</span>}
+        <span className={kind === "top" ? "lb-tt-gold" : undefined}>{T(kind === "top" ? TXT.zoneTop : kind === "up" ? TXT.zoneUp : TXT.zoneDownL1).toUpperCase()}</span></span>
       <span className="lb-zone-line" />
     </li>
   );
@@ -1123,7 +1147,7 @@ function Slots({ e, T, fan, pinned, setFan, rtl }: { e: Entry; T: (l: L) => stri
 
 /** "You" in the command bar: a glass card lit in your hero's colours, your place out of the division, then your
  *  month as four small slots like the podium's (return, drawdown, trades, rules kept). */
-function YouCard({ e, place, of, T }: { e: Entry; place: number | null; of: number; T: (l: L) => string }) {
+function YouCard({ e, place, of, T, league }: { e: Entry; place: number | null; of: number; T: (l: L) => string; league?: 1 | 2 }) {
   const out = breaks(e), kept = 6 - out.length; // the six guards: verified, trades, days, drawdown, one-trade month, risk
   const c = HERO_COLOR[e.hero];
   const slots: [ReactNode, string, string, string][] = [
@@ -1141,6 +1165,7 @@ function YouCard({ e, place, of, T }: { e: Entry; place: number | null; of: numb
         <bdi dir="ltr" className="truncate text-[15px] font-bold text-text">@{e.name}</bdi>
         <span className="lb-you-place text-[14px] font-bold tnum">
           {place ? <bdi dir="ltr">#{place} / {of}</bdi> : T(TXT.youOut)}
+          {league && <span className={`lb-you-lg lb-you-lg${league} ms-1.5 rounded px-1 text-[10px] font-black`}>{T(TXT.lgShort)}{league}</span>}
         </span>
       </span>
       {slots.map(([icon, value, color, label], i) => (

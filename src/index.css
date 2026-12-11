@@ -1473,3 +1473,14 @@ h6 {
 @keyframes lb-rw-pop { from { opacity: 0; transform: translateY(8px) scale(.95); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .lb-rw-front { animation: none; } .lb-rw-in { transition: none; } }
 .lb-fan-open .lb-rw { opacity: 0; pointer-events: none; } .lb-rw { transition: opacity .25s; }
+
+/* the two leagues: gold switch for Ligue 1, silver for Ligue 2, a green promotion line */
+.lb-lg-on1 { background: linear-gradient(135deg, #f5d77a, #c9971f); color: #2a1d00; box-shadow: 0 0 12px -4px #e6b84a; }
+.lb-lg-on2 { background: linear-gradient(135deg, #cbd5e1, #64748b); color: #0b1220; box-shadow: 0 0 12px -4px #94a3b8; }
+.lb-you-lg1 { background: rgba(230,184,74,.2); color: #e6b84a; } .lb-you-lg2 { background: rgba(148,163,184,.22); color: #cbd5e1; }
+[data-theme="light"] .lb-you-lg2 { color: #475569; } [data-theme="light"] .lb-you-lg1 { color: #8a6414; }
+.lb-zone-up .lb-zone-label { color: var(--profit); }
+.lb-zone-up .lb-zone-line { background-image: linear-gradient(90deg, rgba(74,222,128,.1), var(--profit) 40%, #d1fae5 50%, var(--profit) 60%, rgba(74,222,128,.1)); animation: lb-zone-run 3s linear infinite; box-shadow: 0 0 6px rgba(74,222,128,.35); }
+.lb-zone-up .lb-zone-line:last-child { animation-direction: reverse; }
+.lb-zone-up .lb-zone-arrow { animation: lb-zone-rise 1.4s ease-in-out infinite; }
+@keyframes lb-zone-rise { 0%, 100% { transform: translateY(1px); opacity: 1; } 50% { transform: translateY(-3px); opacity: .55; } }

@@ -239,6 +239,18 @@ export function ddOf(curve: number[]): number {
   return round(dd);
 }
 
+/** The two leagues of a division. Ligue 1 holds LEAGUE places; everyone else plays in Ligue 2. At the end of a month
+ *  the bottom MOVE of Ligue 1 go down and the top MOVE of Ligue 2 go up, so this month's Ligue 1 is simply last
+ *  month's top LEAGUE of the whole division. A newcomer (not ranked last month) starts in Ligue 2. */
+export const LEAGUE = 26, MOVE = 3;
+export function ligueOne(kind: Kind, size: Size, month: string, mineLast?: Entry | null): Set<string> {
+  const [y, m] = month.split("-").map(Number);
+  const prev = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, "0")}`;
+  const field = demoField(kind, size, prev);
+  if (mineLast && mineLast.kind === kind && mineLast.size === size) field.push(mineLast);
+  return new Set(rank(field).slice(0, LEAGUE).map((e) => e.id));
+}
+
 /** The podium of each past month (Master, 2nd, 3rd): the hall of legends and the podium history. */
 export function pastPodiums(kind: Kind, size: Size, now = new Date(), months = 6): { month: string; top: Ranked[] }[] {
   return Array.from({ length: months }, (_, i) => {

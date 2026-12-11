@@ -1,5 +1,5 @@
 // Monthly competition: guards, ranking, divisions, the trader's own month. Run: npx tsx src/lib/leaderboard.test.ts
-import { biggestClimber, biggestFaller, breaks, ddOf, demoField, historyOf, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
+import { biggestClimber, biggestFaller, breaks, ddOf, demoField, historyOf, LEAGUE, ligueOne, monthEnd, seasonOf, timeLeft, demoLastWeek, entryOf, kindOf, movesOf, pastPodiums, rank, sizeOf, tierOf, weekStart, worst, type Entry } from "./leaderboard";
 import type { Account, Trade } from "../types";
 
 let pass = 0, fail = 0;
@@ -88,6 +88,14 @@ is("December is season XII, Frost", seasonOf("2026-12").n === "XII" && seasonOf(
   is("history: six months back, newest first", h.length === 3 && h[0].month === "2026-11" && h[2].month === "2026-09");
   is("history: last month's winner was first", h[0].rank === 1 && h[0].returnPct === past[0].returnPct && h[0].of === past.length);
   is("history: unknown trader never ranked", historyOf("nobody", "live", "small", now, 2).every((x) => x.rank === null));
+}
+
+// the two leagues
+{
+  const l1 = ligueOne("live", "small", "2026-12");
+  is("Ligue 1 holds 26 traders, last month's top 26", l1.size === LEAGUE && same([...l1], rank(demoField("live", "small", "2026-11")).slice(0, LEAGUE).map((e) => e.id)));
+  is("January's Ligue 1 comes from December", same([...ligueOne("demo", "large", "2027-01")], rank(demoField("demo", "large", "2026-12")).slice(0, LEAGUE).map((e) => e.id)));
+  is("a newcomer starts in Ligue 2", !l1.has("someone-new"));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);
