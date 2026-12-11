@@ -20,6 +20,7 @@ export const ATTACK_STYLE: Record<GloriaCharacterId, AttackStyle | null> = {
   elf: "arrow",
   mage: "fireball",
   healer: "holy",
+  joker: "dagger", // her thrown cards read as a blade flurry
 };
 
 /** How long the flourish plays before GloriaLandCanvas removes it from the DOM (ms); matches the longest CSS

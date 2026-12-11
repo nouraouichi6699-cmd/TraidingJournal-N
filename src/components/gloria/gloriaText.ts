@@ -88,4 +88,5 @@ export const CHARACTER_INFO: Record<GloriaCharacterId, { name: L; level: GloriaC
   mage: { name: { en: "Mage", ar: "الساحر", fr: "Mage" }, level: "positive" },
   assassin: { name: { en: "Assassin", ar: "القاتل الصامت", fr: "Assassin" }, level: "positive" },
   elf: { name: { en: "Elf", ar: "الإلف", fr: "Elfe" }, level: "legendary" },
+  joker: { name: { en: "Joker", ar: "الجوكر", fr: "Joker" }, level: "positive" },
 };

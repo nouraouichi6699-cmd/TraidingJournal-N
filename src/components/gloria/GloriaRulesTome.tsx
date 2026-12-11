@@ -89,7 +89,7 @@ const TEXT = {
 const TIERS: { level: GloriaCharacterLevel; ids: GloriaCharacterId[] }[] = [
   { level: "negative", ids: ["savage"] },
   { level: "neutral", ids: ["rogue"] },
-  { level: "positive", ids: ["warrior", "sniper", "tank", "healer", "mage", "assassin"] },
+  { level: "positive", ids: ["warrior", "sniper", "tank", "healer", "mage", "assassin", "joker"] },
   { level: "legendary", ids: ["elf"] },
 ];
 

@@ -145,6 +145,7 @@ export const METRIC_LABEL: Record<CriterionMetric, L> = {
   pairs: { en: "Different pairs", ar: "أزواج مختلفة", fr: "Paires différentes" },
   prevLoss: { en: "Came back from a losing month", ar: "تعافٍ من شهر خاسر", fr: "Remonté d'un mois perdant" },
   radarMin: { en: "Weakest of your 7 stats", ar: "أضعف إحصاءاتك السبع", fr: "Plus faible de vos 7 stats" },
+  positives: { en: "Winning heroes reached at once", ar: "الأبطال الرابحون المحقَّقون معاً", fr: "Héros gagnants atteints à la fois" },
 };
 
 /** Integer as-is, otherwise up to 2 decimals without trailing zeros (1.50 -> 1.5). */

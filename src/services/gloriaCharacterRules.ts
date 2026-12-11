@@ -36,7 +36,7 @@ export function calculateElfMeter(radar: GloriaRadarStats): number {
 // ── Requirements ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Which number a criterion reads. A null reading (nothing measured yet) never satisfies a criterion. `radarMin` is the weakest of the 7 radar axes (Elf wants every axis above 70). */
-export type CriterionMetric = "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "radarMin";
+export type CriterionMetric = "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "radarMin" | "positives";
 /** gt/gte are floors ("more than"), lt/lte are ceilings, between is an inclusive band [value, hi], flag is a yes/no. */
 export type CriterionOp = "gt" | "gte" | "lt" | "lte" | "between" | "flag";
 
@@ -60,6 +60,9 @@ const c = (metric: CriterionMetric, op: CriterionOp, value: number, hi?: number)
  * drawdown are only ever null for a month with no closed trades, which never reaches the gates, so nothing changes.)
  */
 export const CHARACTER_PATHS: Record<GloriaCharacterId, Criterion[][]> = {
+  // Joker, the wildcard: like the card that can stand in for any other, she meets three or more of the six positive
+  // characters' gates in the same month (the Elf is checked before her, so she is the best just below it).
+  joker: [[c("trades", "gte", 5), c("positives", "gte", 3)]],
   elf: [[c("trades", "gte", 5), c("radarMin", "gt", 70), c("winRate", "gt", 60), c("drawdown", "lt", 5), c("rr", "gt", 0.7)]],
   savage: [[c("trades", "gte", 5), c("winRate", "lt", 35), c("drawdown", "gt", 20), c("rr", "lt", -0.2)]],
   rogue: [
@@ -91,6 +94,7 @@ export function metricValue(m: CriterionMetric, s: GloriaMonthlyStats, radar: Gl
     case "pairs": return s.uniquePairsCount;
     case "prevLoss": return s.previousMonthWasLoss ? 1 : 0;
     case "radarMin": return Math.min(...Object.values(radar));
+    case "positives": return POSITIVE_IDS.filter((id) => qualifiesFor(id, s, radar)).length;
   }
 }
 
@@ -213,7 +217,7 @@ export interface CharacterPick {
   reason: HeroReason;
 }
 
-/** Pure matching logic: Elf -> Savage -> Rogue -> top 2 of the 6 positive characters. No I/O. */
+/** Pure matching logic: Elf -> Savage -> Rogue -> Joker (3+ positive characters at once) -> top 2 of the 6 positive characters. No I/O. */
 export function pickCharacter(s: GloriaMonthlyStats, radar: GloriaRadarStats): CharacterPick | null {
   if (s.totalTrades === 0) return null;
   if (s.totalTrades < 5) return { primary: "rogue", secondary: null, reason: "newcomer" };
@@ -221,6 +225,7 @@ export function pickCharacter(s: GloriaMonthlyStats, radar: GloriaRadarStats): C
   if (qualifiesFor("savage", s, radar)) return { primary: "savage", secondary: null, reason: "savage" };
   if (qualifiesFor("rogue", s, radar)) return { primary: "rogue", secondary: null, reason: "rogue" };
   const ranked = scorePositives(s, radar).sort((a, b) => b.score - a.score);
+  if (qualifiesFor("joker", s, radar)) return { primary: "joker", secondary: ranked[0].id, reason: "qualified" };
   return { primary: ranked[0].id, secondary: ranked[1].id, reason: ranked[0].qualifies ? "qualified" : "closest" };
 }
 

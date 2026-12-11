@@ -148,7 +148,7 @@ const keep = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" 
 /** Where each hero's face sits in its picture (public/heroes, square, black background), as a share of it (x, y). */
 const FACE: Record<Hero, [number, number]> = {
   assassin: [0.53, 0.17], elf: [0.5, 0.2], healer: [0.5, 0.17], mage: [0.45, 0.19], rogue: [0.5, 0.2],
-  savage: [0.48, 0.18], sniper: [0.5, 0.17], tank: [0.45, 0.13], warrior: [0.55, 0.17],
+  savage: [0.48, 0.18], sniper: [0.5, 0.17], tank: [0.45, 0.13], warrior: [0.55, 0.17], joker: [0.5, 0.2],
 };
 const PORTRAIT = (h: Hero) => `/heroes/${h}.jpg`;
 /** The same hero cut out of its black (transparent WebP), so the card can take the theme's colour. */
@@ -160,7 +160,7 @@ const centre = (c: number, v: number) => `${Math.min(100, Math.max(0, ((c - v / 
 
 /** Each hero's own colour, taken from its outfit: the ring round its face in the table. */
 const HERO_COLOR: Record<Hero, string> = { assassin: "#dc2626", elf: "#facc15", healer: "#2dd4bf", mage: "#a855f7", rogue: "#6366f1",
-  savage: "#f59e0b", sniper: "#22c55e", tank: "#94a3b8", warrior: "#f97316" };
+  savage: "#f59e0b", sniper: "#22c55e", tank: "#94a3b8", warrior: "#f97316", joker: "#ec4899" };
 
 function HeroAvatar({ hero, size = 40, ring }: { hero: Hero; size?: number; ring?: string }) {
   const [x, y] = FACE[hero], v = 0.3; // under a third of the picture: the head and shoulders
@@ -781,6 +781,7 @@ const CLASS: Record<Hero, L> = {
   savage: X("Savage", "المتوحّش", "Sauvage"), rogue: X("Rogue", "المتسلّل", "Voleur"), warrior: X("Warrior", "المحارب", "Guerrier"),
   sniper: X("Sniper", "القنّاص", "Tireur"), tank: X("Guardian", "الحارس", "Gardien"), healer: X("Healer", "المعالج", "Soigneur"),
   mage: X("Mage", "الساحر", "Mage"), assassin: X("Assassin", "القاتل", "Assassin"), elf: X("Elf", "الإلف", "Elfe"),
+  joker: X("Joker", "الجوكر", "Joker"),
 };
 type PTab = "month" | "hist" | "syms" | "badges";
 

@@ -75,6 +75,8 @@ function legacyDetermine(s: GloriaMonthlyStats, radar: GloriaRadarStats) {
     { id: "assassin", qualifies: wr > 60 && hasRR && rr > 0.5 && dd < 8, score: radar.speed * 0.3 + radar.precision * 0.4 + radar.power * 0.3 },
   ].map((c) => ({ ...c, score: c.score + (c.qualifies ? 1000 : 0) }));
   const ranked = base.sort((a, b) => b.score - a.score);
+  // the Joker (added after the rules table): three or more positive characters reached in the same month
+  if (base.filter((c) => c.qualifies).length >= 3) return { primary: "joker" as GloriaCharacterId, secondary: ranked[0].id as GloriaCharacterId };
   return { primary: ranked[0].id as GloriaCharacterId, secondary: ranked[1].id as GloriaCharacterId };
 }
 
@@ -132,6 +134,16 @@ const few = { ...base, totalTrades: 3 };
 ok(characterProgress("rogue", few, calculateRadarStats(few)).qualifies, "rogue newcomer path (1-4 trades) qualifies");
 ok(pickCharacter(few, calculateRadarStats(few))?.reason === "newcomer", "reason: newcomer");
 ok(pickCharacter({ ...base, totalTrades: 0 }, r0) === null, "no trades -> no pick (the service falls back to the starter)");
+// the Joker: sniper, tank and assassin all reached at once (12 trades, 62% wins, 4% drawdown, 0.55R)
+const jp = pickCharacter(base, r0);
+ok(jp?.primary === "joker" && jp.reason === "qualified", "three positive heroes at once -> Joker");
+ok(jp?.secondary != null && jp.secondary !== "joker", "the Joker keeps a positive hero as her second");
+ok(characterProgress("joker", base, r0).qualifies, "joker progress: qualified");
+const two = { ...base, maxDrawdown: 6 }; // tank lost: sniper + assassin only
+ok(pickCharacter(two, calculateRadarStats(two))?.primary !== "joker", "two positive heroes -> not the Joker");
+ok(characterProgress("joker", two, calculateRadarStats(two)).percent < 100, "two of three -> joker progress under 100%");
+const elfish = { ...base, totalTrades: 25, winRate: 75, maxDrawdown: 2, avgRR: 0.9, profitFactor: 4, uniquePairsCount: 5, followedPlanRate: 95, previousMonthWasLoss: true };
+ok(pickCharacter(elfish, calculateRadarStats(elfish))?.primary === "elf", "the Elf still comes before the Joker");
 
 // signed progress for average R: a losing month climbs from -1R toward a gate, monotonically, and stays < 1 until met
 {

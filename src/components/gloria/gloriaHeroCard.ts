@@ -107,6 +107,7 @@ export const CHARACTER_COLOR: Record<GloriaCharacterId, string> = {
   mage: "#9b5cf6",
   assassin: "#c0182f",
   elf: "#f3dfa2",
+  joker: "#ec4899",
 };
 
 const METAL: Record<Metal, [string, string, string, string]> = {

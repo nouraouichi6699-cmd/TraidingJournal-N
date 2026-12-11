@@ -9,8 +9,10 @@ export const KINDS: Kind[] = ["live", "prop", "demo"];
 export type Size = "micro" | "small" | "medium" | "large";
 export const SIZES: Size[] = ["micro", "small", "medium", "large"];
 
-export type Hero = "savage" | "rogue" | "warrior" | "sniper" | "tank" | "healer" | "mage" | "assassin" | "elf";
-export const HEROES: Hero[] = ["savage", "rogue", "warrior", "sniper", "tank", "healer", "mage", "assassin", "elf"];
+export type Hero = "savage" | "rogue" | "warrior" | "sniper" | "tank" | "healer" | "mage" | "assassin" | "elf" | "joker";
+export const HEROES: Hero[] = ["savage", "rogue", "warrior", "sniper", "tank", "healer", "mage", "assassin", "elf", "joker"];
+/** The sample field draws from the first nine, so adding the Joker did not reshuffle every sample trader's hero. */
+const DEMO_HEROES = HEROES.filter((h) => h !== "joker");
 
 /** The guards. A trader who breaks one is out of this month's ranking (not penalised, just not ranked). */
 export const RULES = {
@@ -207,7 +209,7 @@ export function demoField(kind: Kind, size: Size, month: string, count = 60): En
     const [lo, hi] = BAL[size];
     const bal = Math.round(lo + r() * (hi - lo)); // the balance the month started with
     return {
-      id: `${kind}-${size}-${i}`, name: NAMES[(i + hash(month)) % NAMES.length] + (i >= NAMES.length ? `_${i}` : ""), hero: HEROES[Math.floor(r() * HEROES.length)],
+      id: `${kind}-${size}-${i}`, name: NAMES[(i + hash(month)) % NAMES.length] + (i >= NAMES.length ? `_${i}` : ""), hero: DEMO_HEROES[Math.floor(r() * DEMO_HEROES.length)],
       verified: r() > 0.04, kind, size, returnPct: ret, maxDD,
       winRate: Math.round((wins / trades) * 100), trades, days,
       bestShare: round(r() < 0.08 ? 55 + r() * 40 : 8 + r() * 35), maxRisk: round(0.5 + r() * (r() < 0.05 ? 14 : 4)),

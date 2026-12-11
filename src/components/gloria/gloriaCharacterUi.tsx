@@ -10,7 +10,7 @@
 // The animated overworld sprite (GloriaHeroSprite) is a separate thing and does not use any of this.
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Crosshair, HeartPulse, Lock, Shield, Shuffle, Skull, Sparkles, Sword, WandSparkles, X, Zap } from "lucide-react";
+import { Crosshair, HeartPulse, Lock, Shield, Shuffle, Skull, Spade, Sparkles, Sword, WandSparkles, X, Zap } from "lucide-react";
 import type { Lang } from "../../types";
 import type { GloriaCharacterLevel, GloriaStatFocus } from "../../types/gloria";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
@@ -27,6 +27,7 @@ export const CHARACTER_ICON: Record<GloriaCharacterId, typeof Sword> = {
   mage: WandSparkles,
   assassin: Zap,
   elf: Sparkles,
+  joker: Spade,
 };
 
 /** Mirrors gloria_characters.description / description_ar (supabase/migrations/20261114_gloria_characters_reseed.sql). */
@@ -39,6 +40,7 @@ export const CHARACTER_DESC: Record<GloriaCharacterId, L> = {
   healer: { en: "Came back from a losing month with renewed discipline.", ar: "عاد بعد شهر خاسر بانضباط متجدد.", fr: "Revenu d'un mois perdant avec une discipline renouvelée." },
   mage: { en: "Reads many markets at once, edge backed by numbers.", ar: "يقرأ أسواقاً متعددة في آن واحد، بميزة تدعمها الأرقام.", fr: "Lit plusieurs marchés à la fois, un avantage prouvé par les chiffres." },
   assassin: { en: "Fast, precise strikes with high conviction.", ar: "ضربات سريعة ودقيقة بثقة عالية.", fr: "Des frappes rapides et précises, avec conviction." },
+  joker: { en: "The wildcard: good enough to be three heroes at once.", ar: "الورقة الرابحة: قوية بما يكفي لتكون ثلاثة أبطال معاً.", fr: "La carte joker : assez forte pour être trois héros à la fois." },
   elf: { en: "Edge, risk and emotion, all finally in balance.", ar: "الميزة والمخاطرة والعاطفة، كلها في توازن تام أخيراً.", fr: "Avantage, risque et émotion, enfin en équilibre." },
 };
 
@@ -53,6 +55,7 @@ export const CHARACTER_FOCUS: Record<GloriaCharacterId, GloriaStatFocus> = {
   mage: "intelligence",
   assassin: "speed",
   elf: "precision",
+  joker: "intelligence",
 };
 
 export interface TierStyle { ring: string; bg: string; fg: string; badge: string }
@@ -87,6 +90,7 @@ export const PORTRAIT_FACE: Record<GloriaCharacterId, { x: number; y: number }> 
   mage: { x: 48, y: 24 },
   assassin: { x: 50, y: 24 },
   elf: { x: 60, y: 24 },
+  joker: { x: 64, y: 20 },
 };
 
 /** Fraction of the poster's height the square thumbnail shows: tighter on tiny avatars so a face still reads. */

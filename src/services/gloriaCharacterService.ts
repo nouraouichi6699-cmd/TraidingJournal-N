@@ -8,7 +8,7 @@ import { rStats, tiltSplit } from "../lib/tradeLab";
 import { readAnswers } from "../lib/tradeRules";
 import { calculateElfMeter, calculateRadarStats, pickCharacter, type HeroReason } from "./gloriaCharacterRules";
 
-export type GloriaCharacterId = "savage" | "rogue" | "warrior" | "sniper" | "tank" | "healer" | "mage" | "assassin" | "elf";
+export type GloriaCharacterId = "savage" | "rogue" | "warrior" | "sniper" | "tank" | "healer" | "mage" | "assassin" | "elf" | "joker";
 
 export interface GloriaMonthlyStats {
   month: string; // "YYYY-MM"
