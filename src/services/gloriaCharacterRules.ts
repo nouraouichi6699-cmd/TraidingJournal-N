@@ -36,7 +36,7 @@ export function calculateElfMeter(radar: GloriaRadarStats): number {
 // ── Requirements ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Which number a criterion reads. A null reading (nothing measured yet) never satisfies a criterion. `radarMin` is the weakest of the 7 radar axes (Elf wants every axis above 70). */
-export type CriterionMetric = "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "radarMin" | "positives";
+export type CriterionMetric = "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "stopRate" | "radarMin" | "positives";
 /** gt/gte are floors ("more than"), lt/lte are ceilings, between is an inclusive band [value, hi], flag is a yes/no. */
 export type CriterionOp = "gt" | "gte" | "lt" | "lte" | "between" | "flag";
 
@@ -64,7 +64,15 @@ export const CHARACTER_PATHS: Record<GloriaCharacterId, Criterion[][]> = {
   // characters' gates in the same month (the Elf is checked before her, so she is the best just below it).
   joker: [[c("trades", "gte", 5), c("positives", "gte", 3)]],
   elf: [[c("trades", "gte", 5), c("radarMin", "gt", 70), c("winRate", "gt", 60), c("drawdown", "lt", 5), c("rr", "gt", 0.7)]],
-  savage: [[c("trades", "gte", 5), c("winRate", "lt", 35), c("drawdown", "gt", 20), c("rr", "lt", -0.2)]],
+  // Savage is undiscipline, in three shapes. The first is the numbers saying it outright. The other two catch the
+  // behaviour it misses: trading without a stop-loss, and over-trading with no edge. Both also require the month to
+  // be LOSING -- by profit factor where there is no R to read, by average R where there is -- so a profitable trader
+  // is never demoted. Win rate is deliberately not used here: a 40% win rate with 3R winners is a style, not a fault.
+  savage: [
+    [c("trades", "gte", 5), c("winRate", "lt", 35), c("drawdown", "gt", 20), c("rr", "lt", -0.2)],
+    [c("trades", "gte", 10), c("stopRate", "lt", 30), c("profitFactor", "lt", 1), c("drawdown", "gt", 10)],
+    [c("trades", "gt", 40), c("rr", "lt", 0), c("drawdown", "gt", 10)],
+  ],
   rogue: [
     [c("trades", "between", 1, 4)],
     [c("trades", "gte", 5), c("winRate", "between", 40, 50), c("drawdown", "between", 10, 15), c("rr", "between", -0.15, 0.15)],
@@ -92,7 +100,9 @@ export function metricValue(m: CriterionMetric, s: GloriaMonthlyStats, radar: Gl
     case "profitFactor": return s.profitFactor;
     case "rr": return s.avgRR; // null stays null: no trade with a recorded stop-loss means no RR gate can pass
     case "pairs": return s.uniquePairsCount;
-    case "prevLoss": return s.previousMonthWasLoss ? 1 : 0;
+    // Recovery counts from a losing month OR a losing week: a trader who bounces back inside a month is a Healer too.
+    case "prevLoss": return s.previousMonthWasLoss || s.previousWeekWasLoss ? 1 : 0;
+    case "stopRate": return s.stopRate;
     case "radarMin": return Math.min(...Object.values(radar));
     case "positives": return POSITIVE_IDS.filter((id) => qualifiesFor(id, s, radar)).length;
   }

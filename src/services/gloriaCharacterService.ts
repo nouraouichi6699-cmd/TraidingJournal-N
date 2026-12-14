@@ -22,7 +22,11 @@ export interface GloriaMonthlyStats {
   uniquePairsCount: number;
   hadRevengeTrades: boolean;
   followedPlanRate: number | null; // percent, 0-100; null when no rule-answer data exists for the month
+  /** Percent of the period's closed trades that carry a usable R, i.e. a recorded stop-loss. null with no trades. */
+  stopRate: number | null;
   previousMonthWasLoss: boolean;
+  /** The seven days immediately before the period lost money. Recovery counts from a losing week, not only a losing month. */
+  previousWeekWasLoss: boolean;
   netPnl: number;
 }
 
@@ -50,6 +54,14 @@ export function mostRecentTradingMonth(allTrades: Trade[], now: string = new Dat
   if (!closedMonths.size || closedMonths.has(now)) return now;
   return [...closedMonths].sort().pop() as string;
 }
+
+/** The seven days ending the day before `day` (YYYY-MM-DD), as an inclusive [from, to] range. */
+const weekBefore = (day: string): { from: string; to: string } => {
+  const d = new Date(`${day}T00:00:00Z`);
+  const to = new Date(d.getTime() - 86400000);
+  const from = new Date(d.getTime() - 7 * 86400000);
+  return { from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
+};
 
 const prevMonth = (month: string): string => {
   const [y, m] = month.split("-").map(Number);
@@ -92,13 +104,13 @@ function equityBeforeMonth(allTrades: Trade[], accounts: Account[], month: strin
  * mean of rMultiple() over the shown trades), so the number matches what the player already sees there.
  * (It used to be a payoff ratio, mean win R / mean loss R, which blew up to figures like 8.7 when losses were small.)
  */
-function averageR(closed: Trade[]): { avg: number | null; used: number; flagged: number } {
+function averageR(closed: Trade[]): { avg: number | null; used: number; flagged: number; valid: number } {
   // lib/tradeLab.rStats: the one shared definition (the Dashboard card uses it too). Outlier R trades (likely stop-loss
   // data-entry errors) are left out of the mean, and under MIN_R_TRADES valid trades there is no average at all, so a
   // requirement can never be "met" on a handful of trades. The value is the precise one: thresholds compare THIS, the
   // rounded "1:X" is display only.
   const r = rStats(closed);
-  return { avg: r.avg, used: r.usedN, flagged: r.flagged.length };
+  return { avg: r.avg, used: r.usedN, flagged: r.flagged.length, valid: r.validN };
 }
 
 export function calculateMonthlyStats(allTrades: Trade[], month: string, accounts: Account[] = []): GloriaMonthlyStats {
@@ -116,6 +128,12 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
 
   const prevClosed = allTrades.filter((t) => isClosedInMonth(t, prevMonth(month)));
   const previousMonthWasLoss = prevClosed.length > 0 && tradeCore(prevClosed).net < 0;
+  const wk = weekBefore(`${month}-01`);
+  const wkClosed = allTrades.filter((t) => {
+    const d = closeKey(t).slice(0, 10);
+    return t.status === "closed" && t.pnl != null && d >= wk.from && d <= wk.to;
+  });
+  const previousWeekWasLoss = wkClosed.length > 0 && tradeCore(wkClosed).net < 0;
 
   return {
     month,
@@ -129,7 +147,9 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
     uniquePairsCount: new Set(closed.map((t) => t.symbol)).size,
     hadRevengeTrades: revenge,
     followedPlanRate,
+    stopRate: core.n ? (rAvg.valid / core.n) * 100 : null,
     previousMonthWasLoss,
+    previousWeekWasLoss,
     netPnl: core.net,
   };
 }
@@ -169,7 +189,13 @@ export function calculatePeriodStats(
     uniquePairsCount: new Set(closed.map((t) => t.symbol)).size,
     hadRevengeTrades: revenge,
     followedPlanRate,
+    stopRate: core.n ? (rAvg.valid / core.n) * 100 : null,
     previousMonthWasLoss: prevClosed.length > 0 && tradeCore(prevClosed).net < 0,
+    previousWeekWasLoss: (() => {
+      const wk = weekBefore(from);
+      const c = allTrades.filter((t) => inRange(t, wk.from, wk.to));
+      return c.length > 0 && tradeCore(c).net < 0;
+    })(),
     netPnl: core.net,
   };
 }

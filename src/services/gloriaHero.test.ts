@@ -54,13 +54,17 @@ eq(nextUpdateAt("2026-11-26T10:00:00Z", at("2026-11-27T00:00:00Z")).toISOString(
 
 // -- 2. legacy equivalence --------------------------------------------------------------------------------------
 // Copy of determineCharacters + scorePositives as they were before the rules table existed (same structure and
-// tie-break maths), with the avgRR thresholds re-tuned from the old payoff-ratio scale to average R per trade.
+// tie-break maths), with the avgRR thresholds re-tuned from the old payoff-ratio scale to average R per trade,
+// plus the two later Savage shapes (no stop-loss, over-trading) and the Healer's losing-week path.
 function legacyDetermine(s: GloriaMonthlyStats, radar: GloriaRadarStats) {
   if (s.totalTrades === 0) return null;
   if (s.totalTrades < 5) return { primary: "rogue" as GloriaCharacterId, secondary: null };
   const allAbove70 = Object.values(radar).every((v) => v > 70);
   if (allAbove70 && s.winRate != null && s.winRate > 60 && s.maxDrawdown != null && s.maxDrawdown < 5 && s.avgRR != null && s.avgRR > 0.7) return { primary: "elf" as GloriaCharacterId, secondary: null };
-  if (s.winRate != null && s.winRate < 35 && s.maxDrawdown != null && s.maxDrawdown > 20 && s.avgRR != null && s.avgRR < -0.2) return { primary: "savage" as GloriaCharacterId, secondary: null };
+  const savageNumbers = s.winRate != null && s.winRate < 35 && s.maxDrawdown != null && s.maxDrawdown > 20 && s.avgRR != null && s.avgRR < -0.2;
+  const savageNoStop = s.totalTrades >= 10 && s.stopRate != null && s.stopRate < 30 && s.profitFactor != null && s.profitFactor < 1 && s.maxDrawdown != null && s.maxDrawdown > 10;
+  const savageOverTrading = s.totalTrades > 40 && s.avgRR != null && s.avgRR < 0 && s.maxDrawdown != null && s.maxDrawdown > 10;
+  if (savageNumbers || savageNoStop || savageOverTrading) return { primary: "savage" as GloriaCharacterId, secondary: null };
   if (s.winRate != null && s.winRate >= 40 && s.winRate <= 50 && s.maxDrawdown != null && s.maxDrawdown >= 10 && s.maxDrawdown <= 15 && s.avgRR != null && s.avgRR >= -0.15 && s.avgRR <= 0.15) return { primary: "rogue" as GloriaCharacterId, secondary: null };
   const wr = s.winRate ?? 0, dd = s.maxDrawdown ?? 0, rr = s.avgRR ?? 0, pf = s.profitFactor ?? 0;
   const hasRR = s.avgRR != null;
@@ -70,7 +74,7 @@ function legacyDetermine(s: GloriaMonthlyStats, radar: GloriaRadarStats) {
     { id: "warrior", qualifies: s.totalTrades >= 20 && wr > 50 && hasRR && rr > 0.1 && dd < 15, score: radar.speed * 0.4 + radar.precision * 0.3 + radar.defense * 0.3 },
     { id: "sniper", qualifies: s.totalTrades <= 15 && wr > 55 && hasRR && rr > 0.4 && dd < 10, score: radar.precision * 0.4 + radar.power * 0.4 + radar.defense * 0.2 + fewTradesBonus },
     { id: "tank", qualifies: wr > 50 && dd < 5 && hasRR && rr > 0.1, score: radar.defense * 0.6 + radar.precision * 0.4 },
-    { id: "healer", qualifies: s.previousMonthWasLoss && wr > 55 && hasRR && rr > 0.2, score: radar.recovery * 0.6 + radar.precision * 0.4 },
+    { id: "healer", qualifies: (s.previousMonthWasLoss || s.previousWeekWasLoss) && wr > 55 && hasRR && rr > 0.2, score: radar.recovery * 0.6 + radar.precision * 0.4 },
     { id: "mage", qualifies: pf > 2.5 && s.uniquePairsCount >= 4 && wr > 50 && hasRR && rr > 0.3, score: radar.intelligence * 0.4 + radar.wisdom * 0.3 + pairBonus * 0.3 },
     { id: "assassin", qualifies: wr > 60 && hasRR && rr > 0.5 && dd < 8, score: radar.speed * 0.3 + radar.precision * 0.4 + radar.power * 0.3 },
   ].map((c) => ({ ...c, score: c.score + (c.qualifies ? 1000 : 0) }));
@@ -105,6 +109,8 @@ for (let i = 0; i < 60000; i++) {
     hadRevengeTrades: rnd() < 0.5,
     followedPlanRate: rnd() < 0.5 ? null : rnd() * 100,
     previousMonthWasLoss: rnd() < 0.4,
+    previousWeekWasLoss: rnd() < 0.3,
+    stopRate: rnd() < 0.15 ? rnd() * 30 : 40 + rnd() * 60,
     netPnl: (rnd() - 0.4) * 1000,
   };
   const radar = calculateRadarStats(s);
@@ -118,7 +124,7 @@ for (let i = 0; i < 60000; i++) {
 for (const id of Object.keys(CHARACTER_PATHS) as GloriaCharacterId[]) ok((counts[id] ?? 0) > 0, `sweep reaches ${id}: ${JSON.stringify(counts)}`);
 
 // -- 3. progress ------------------------------------------------------------------------------------------------
-const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, previousMonthWasLoss: false, netPnl: 500 };
+const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: 500 };
 const r0 = calculateRadarStats(base);
 const sniper = characterProgress("sniper", base, r0);
 ok(sniper.qualifies && sniper.percent === 100, "sniper profile -> 100%");
@@ -238,7 +244,7 @@ console.log(`gloriaHero.test: ${checks} checks passed`);
 
 // -- the "closest hero" fallback is gone: a slightly losing month that is neither Savage nor in the Rogue band is a Rogue
 {
-  const meh: GloriaMonthlyStats = { month: "2026-11", totalTrades: 20, winRate: 38, maxDrawdown: 18, avgRR: -0.1, profitFactor: 0.8, uniquePairsCount: 2, hadRevengeTrades: false, followedPlanRate: null, previousMonthWasLoss: false, netPnl: -120 };
+  const meh: GloriaMonthlyStats = { month: "2026-11", totalTrades: 20, winRate: 38, maxDrawdown: 18, avgRR: -0.1, profitFactor: 0.8, uniquePairsCount: 2, hadRevengeTrades: false, followedPlanRate: null, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: -120 };
   const pk = pickCharacter(meh, calculateRadarStats(meh));
   ok(pk?.primary === "rogue" && pk.reason === "closest", "no winning hero earned -> Rogue, not the closest winning hero");
   ok(pk?.secondary != null && pk.secondary !== "rogue", "the closest winning hero is kept as the second");

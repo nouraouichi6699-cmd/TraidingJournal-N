@@ -143,7 +143,8 @@ export const METRIC_LABEL: Record<CriterionMetric, L> = {
   rr: { en: "Average R per trade", ar: "متوسط R للصفقة", fr: "R moyen par trade" },
   profitFactor: { en: "Profit factor", ar: "عامل الربح", fr: "Facteur de profit" },
   pairs: { en: "Different pairs", ar: "أزواج مختلفة", fr: "Paires différentes" },
-  prevLoss: { en: "Came back from a losing month", ar: "تعافٍ من شهر خاسر", fr: "Remonté d'un mois perdant" },
+  prevLoss: { en: "Came back from a losing month or week", ar: "تعافٍ من شهر أو أسبوع خاسر", fr: "Remonté d'un mois ou d'une semaine perdante" },
+  stopRate: { en: "Trades with a stop-loss", ar: "صفقات بوقف خسارة", fr: "Trades avec stop-loss" },
   radarMin: { en: "Weakest of your 7 stats", ar: "أضعف إحصاءاتك السبع", fr: "Plus faible de vos 7 stats" },
   positives: { en: "Winning heroes reached at once", ar: "الأبطال الرابحون المحقَّقون معاً", fr: "Héros gagnants atteints à la fois" },
 };
@@ -151,7 +152,7 @@ export const METRIC_LABEL: Record<CriterionMetric, L> = {
 /** Integer as-is, otherwise up to 2 decimals without trailing zeros (1.50 -> 1.5). */
 export const fmtNum = (n: number): string => String(Math.round(n * 100) / 100);
 
-const UNIT: Partial<Record<CriterionMetric, string>> = { winRate: "%", drawdown: "%", rr: "R" };
+const UNIT: Partial<Record<CriterionMetric, string>> = { winRate: "%", drawdown: "%", stopRate: "%", rr: "R" };
 
 /** A measured value as text: "62%", "1.8", "Yes". `null` (not measurable yet) is an em dash. */
 export function fmtValue(metric: CriterionMetric, v: number | null, lang: Lang): string {
