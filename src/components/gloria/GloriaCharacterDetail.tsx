@@ -14,7 +14,7 @@ import { characterProgress, STARTER_CHARACTER, type CriterionResult } from "../.
 import type { GloriaCharacterId, GloriaMonthlyStats } from "../../services/gloriaCharacterService";
 import { nextUpdateAt } from "../../services/gloriaHeroSchedule";
 import type { GloriaHero } from "../../hooks/useGloriaHero";
-import { CHARACTER_DESC, CHARACTER_FOCUS, GloriaPoster, TIER_STYLE } from "./gloriaCharacterUi";
+import { CHARACTER_DESC, CHARACTER_FOCUS, CHARACTER_TAGLINE, GloriaPoster, TIER_STYLE } from "./gloriaCharacterUi";
 import { fmtDate, fmtRequirement, fmtValue, heroT, METRIC_LABEL } from "./gloriaHeroText";
 import { CHARACTER_INFO, LEVEL_TEXT, STAT_TEXT } from "./gloriaText";
 
@@ -153,6 +153,9 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
             ) : (
               <div className="text-xs text-stone-400" lang="ar">{name.ar}</div>
             )}
+            <p className="mt-1.5 text-[13px] font-semibold italic leading-snug" style={{ color: accent }}>
+              {CHARACTER_TAGLINE[id][lang]}
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ring-1 ${tier.badge}`}>{LEVEL_TEXT[level][lang]}</span>

@@ -32,16 +32,34 @@ export const CHARACTER_ICON: Record<GloriaCharacterId, typeof Sword> = {
 
 /** Mirrors gloria_characters.description / description_ar (supabase/migrations/20261114_gloria_characters_reseed.sql). */
 export const CHARACTER_DESC: Record<GloriaCharacterId, L> = {
-  savage: { en: "Trades on raw emotion, no plan, no limits.", ar: "يتداول بدافع العاطفة الخام، بلا خطة وبلا حدود.", fr: "Trade à l'émotion brute, sans plan ni limites." },
+  savage: { en: "Trades on raw emotion: no plan, no stop, no limits.", ar: "يتداول بدافع العاطفة الخام: بلا خطة ولا وقف خسارة ولا حدود.", fr: "Trade à l'émotion brute : sans plan, sans stop, sans limites." },
   rogue: { en: "Still breaking even, no clear edge yet.", ar: "لا يزال عند نقطة التعادل، بلا ميزة واضحة بعد.", fr: "Toujours à l'équilibre, sans avantage clair pour l'instant." },
   warrior: { en: "Executes often and keeps the plan under volume.", ar: "ينفذ بكثافة وثبات، صفقة بعد صفقة.", fr: "Exécute souvent et tient son plan malgré le volume." },
   sniper: { en: "Few shots, each one chosen with precision.", ar: "صفقات قليلة، كل واحدة مختارة بدقة.", fr: "Peu de tirs, chacun choisi avec précision." },
   tank: { en: "Puts capital first, barely dents the drawdown.", ar: "يضع حماية رأس المال فوق كل شيء.", fr: "Le capital d'abord, un drawdown à peine entamé." },
-  healer: { en: "Came back from a losing month with renewed discipline.", ar: "عاد بعد شهر خاسر بانضباط متجدد.", fr: "Revenu d'un mois perdant avec une discipline renouvelée." },
+  healer: { en: "Came back from a losing month or week with renewed discipline.", ar: "عاد بعد شهر أو أسبوع خاسر بانضباط متجدد.", fr: "Revenu d'un mois ou d'une semaine perdante avec une discipline renouvelée." },
   mage: { en: "Reads many markets at once, edge backed by numbers.", ar: "يقرأ أسواقاً متعددة في آن واحد، بميزة تدعمها الأرقام.", fr: "Lit plusieurs marchés à la fois, un avantage prouvé par les chiffres." },
   assassin: { en: "Fast, precise strikes with high conviction.", ar: "ضربات سريعة ودقيقة بثقة عالية.", fr: "Des frappes rapides et précises, avec conviction." },
   joker: { en: "The wildcard: good enough to be three heroes at once.", ar: "الورقة الرابحة: قوية بما يكفي لتكون ثلاثة أبطال معاً.", fr: "La carte joker : assez forte pour être trois héros à la fois." },
   elf: { en: "Edge, risk and emotion, all finally in balance.", ar: "الميزة والمخاطرة والعاطفة، كلها في توازن تام أخيراً.", fr: "Avantage, risque et émotion, enfin en équilibre." },
+};
+
+/**
+ * One line per character, the way the entry film says it: a motto, not a description. CHARACTER_DESC explains what
+ * the hero IS; this is what he would say. Shown on the hero reveal and at the top of the character page, so the
+ * film and the product speak with one voice.
+ */
+export const CHARACTER_TAGLINE: Record<GloriaCharacterId, L> = {
+  savage: { en: "He never stops. That's the problem.", ar: "لا يتوقف أبداً. وتلك هي المشكلة.", fr: "Il ne s'arrête jamais. C'est bien le problème." },
+  rogue: { en: "Still finding his edge.", ar: "لا يزال يبحث عن ميزته.", fr: "Il cherche encore son avantage." },
+  warrior: { en: "Twenty battles a month. Still standing.", ar: "عشرون معركة في الشهر. ولا يزال واقفاً.", fr: "Vingt batailles par mois. Toujours debout." },
+  sniper: { en: "One setup. One shot.", ar: "فرصة واحدة. طلقة واحدة.", fr: "Une occasion. Un seul tir." },
+  tank: { en: "Calm and defence beat risk.", ar: "الهدوء والدفاع يغلبان المخاطرة.", fr: "Le calme et la défense battent le risque." },
+  healer: { en: "Drawdown is not the end.", ar: "التراجع ليس النهاية.", fr: "Le drawdown n'est pas la fin." },
+  mage: { en: "Many spells. One hand.", ar: "تعاويذ كثيرة. يد واحدة.", fr: "Beaucoup de sorts. Une seule main." },
+  assassin: { en: "He strikes once. It's enough.", ar: "يضرب مرة واحدة. وتكفي.", fr: "Il frappe une fois. Cela suffit." },
+  joker: { en: "She masters more than one craft.", ar: "تتقن أكثر من مهارة.", fr: "Elle maîtrise plus d'un art." },
+  elf: { en: "Balance is the path to the light.", ar: "التوازن هو الطريق إلى النور.", fr: "L'équilibre est le chemin vers la lumière." },
 };
 
 /** Mirrors gloria_characters.stat_focus: the radar axis each character is built around. */

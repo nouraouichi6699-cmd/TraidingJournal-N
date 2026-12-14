@@ -10,7 +10,7 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import type { Lang } from "../../types";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
-import { CHARACTER_DESC, GloriaPortrait, TIER_STYLE } from "./gloriaCharacterUi";
+import { CHARACTER_DESC, CHARACTER_TAGLINE, GloriaPortrait, TIER_STYLE } from "./gloriaCharacterUi";
 import { heroT } from "./gloriaHeroText";
 import { CHARACTER_INFO, LEVEL_TEXT } from "./gloriaText";
 import "./gloria.css";
@@ -144,6 +144,11 @@ export default function GloriaHeroReveal({ character, previous, kind, lang, onDi
         <h2 id={titleId} className="gz-reveal-name mt-5 font-heading text-3xl font-bold leading-tight text-stone-50 sm:text-4xl" style={{ textShadow: `0 0 24px ${tier.ring}99` }}>
           {info.name[lang]}
         </h2>
+
+        {/* the motto the entry film gives this hero, so the reveal says what the trailer said */}
+        <p className="gz-reveal-meta mt-1.5 text-sm font-semibold italic leading-snug" style={{ color: tier.ring }}>
+          {CHARACTER_TAGLINE[character][lang]}
+        </p>
 
         <div className="gz-reveal-meta mt-2 flex flex-col items-center gap-2">
           <span className={`rounded-full px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider ring-1 ${tier.badge}`}>{LEVEL_TEXT[info.level][lang]}</span>
