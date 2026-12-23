@@ -5,8 +5,8 @@
 export const STAGE_W = 1920;
 export const STAGE_H = 1080;
 
-/** The gold ring of the mosaic on the floor. */
-export const RING = { cx: 972, cy: 654, rx: 650, ry: 219 };
+/** The gold rune ring on the floor, measured on the film (its outer edge). */
+export const RING = { cx: 962, cy: 650, rx: 667, ry: 222 };
 /** The seal over the bull's head, where the two captains' lines meet. */
 export const SEAL = { cx: 962, cy: 598, rx: 82, ry: 52 };
 

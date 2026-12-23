@@ -4,16 +4,21 @@ import "@fontsource/cinzel/400.css";
 import { cover, RING, SEAL, STAGE_H, STAGE_W, toStage, zoneAt, type Cover } from "../lib/entryStage";
 import { useReduceMotion } from "../useSettings";
 
-// The arena entry: the intro film plays once per browser (the heroes, the Elf lifting the scale, the gold light
-// running to the seal), then the arena loops. The seal over the bull's head is the way in.
+// The arena entry to the Leaderboard, full screen: the intro film plays once per browser (the heroes, the Elf lifting
+// the scale, the gold light running to the seal), then the arena loops. The seal over the bull's head is the way in.
 //  - mouse inside the big ring: its runes light up and turn
 //  - mouse on the seal: the gold light rising from it grows, the runes turn faster
-//  - click the seal (or press Enter): a burst of gold fills the screen and the login opens
+//  - click the seal (or press Enter): a burst of gold fills the screen and the Leaderboard opens
 
-const SEEN = "mizan-entry-seen";
-const SRC = { intro: "/entry/arena-intro.mp4", loop: "/entry/arena-loop.mp4", energy: "/entry/seal-energy.mp4", runes: "/entry/rune-ring.webp", poster: "/entry/arena-poster.jpg" };
-const RING_TEX = 1319;                  // the rune texture's size on the stage: its outer band lands on the floor ring
-const RING_SQUASH = 216 / 642;          // the floor ring is seen from above at this slant
+const SEEN = "mizan-lb-entry-seen";
+const SRC = {
+  intro: "/entry/arena-intro.mp4", loop: "/entry/arena-loop.mp4", poster: "/entry/arena-poster.jpg",
+  energy: "/entry/seal-energy.mp4", seal: "/entry/seal.webp",
+  band: "/entry/rune-band.webp", glyphs: "/entry/rune-glyphs.webp", heroes: "/entry/hero-mask.png",
+};
+const RING_TEX = Math.round(1400 * RING.rx / 690);   // the ring textures (1400px, outer band at 690) laid on the floor ring
+const RING_SQUASH = RING.ry / RING.rx;               // the floor ring is seen from above at this slant
+const SEAL_IMG = { w: 311, h: 197 };                 // seal.webp: the disc, its rim and glow
 
 type Zone = "seal" | "ring" | "out";
 
@@ -34,6 +39,7 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   const intro = useRef<HTMLVideoElement>(null);
   const loop = useRef<HTMLVideoElement>(null);
   const runes = useRef<HTMLImageElement>(null);
+  const energy = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
     const on = () => setBox(cover(window.innerWidth, window.innerHeight));
@@ -49,7 +55,7 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
     setPhase("loop");
   }, []);
   useEffect(() => {
-    if (phase === "loop") { markSeen(); void loop.current?.play().catch(() => { }); }
+    if (phase === "loop") { markSeen(); void loop.current?.play().catch(() => { }); void energy.current?.play().catch(() => { }); }
     else void intro.current?.play().catch(() => toLoop());      // autoplay refused: go straight to the arena
   }, [phase, toLoop]);
 
@@ -105,19 +111,25 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
         <video ref={loop} src={SRC.loop} poster={SRC.poster} muted playsInline loop preload="auto" style={video} />
         {phase === "intro" && <video ref={intro} src={SRC.intro} muted playsInline preload="auto" onEnded={toLoop} style={video} />}
 
-        {/* the runes of the big ring, laid flat on the floor and turned */}
-        <div style={{ position: "absolute", left: RING.cx - RING_TEX / 2, top: RING.cy - RING_TEX / 2, width: RING_TEX, height: RING_TEX,
-          transform: `scaleY(${RING_SQUASH})`, mixBlendMode: "screen", pointerEvents: "none", ...fade(runesOn, 500) }}>
-          <img ref={runes} src={SRC.runes} alt="" draggable={false} style={{ width: "100%", height: "100%", filter: sealHot ? "brightness(1.35)" : "none", transition: "filter .4s" }} />
+        {/* the big ring lit: a still band over the film's ring, the runes turning on it; the heroes stay in front */}
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", ...fade(runesOn, 500),
+          WebkitMaskImage: `url(${SRC.heroes})`, maskImage: `url(${SRC.heroes})`, WebkitMaskSize: "100% 100%", maskSize: "100% 100%" }}>
+          <div style={{ position: "absolute", left: RING.cx - RING_TEX / 2, top: RING.cy - RING_TEX / 2, width: RING_TEX, height: RING_TEX, transform: `scaleY(${RING_SQUASH})` }}>
+            <img src={SRC.band} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none" }} />
+            <img ref={runes} src={SRC.glyphs} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", maxWidth: "none",
+              filter: sealHot ? "brightness(1.4)" : "none", transition: "filter .4s" }} />
+          </div>
         </div>
 
-        {/* the seal: a disc of gold on the floor, and gold light rising out of it */}
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", mixBlendMode: "screen", ...fade(live, 900) }}>
-          <div style={{ position: "absolute", left: SEAL.cx - SEAL.rx * 2.2, top: SEAL.cy - SEAL.ry * 2.2, width: SEAL.rx * 4.4, height: SEAL.ry * 4.4, borderRadius: "50%",
-            background: "radial-gradient(closest-side, rgba(255,214,120,.95) 0%, rgba(255,190,70,.85) 38%, rgba(255,170,40,.55) 46%, rgba(255,160,40,.18) 62%, rgba(0,0,0,0) 100%)",
-            transform: `scale(${sealHot ? 1.12 : 1})`, transition: "transform .4s ease", animation: reduce ? undefined : "entry-breathe 2.4s ease-in-out infinite" }} />
-          <video src={SRC.energy} muted playsInline loop autoPlay preload="auto"
-            style={{ position: "absolute", width: 300, height: 433, maxWidth: "none", left: SEAL.cx - 150, top: SEAL.cy + SEAL.ry * 0.7 - 433, transformOrigin: "50% 100%",
+        {/* the seal: a gold disc on the floor where the captains' lines meet, and gold magic rising out of it */}
+        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", ...fade(live, 900) }}>
+          <img src={SRC.seal} alt="" draggable={false}
+            style={{ position: "absolute", left: SEAL.cx - SEAL_IMG.w / 2, top: SEAL.cy - SEAL_IMG.h / 2, width: SEAL_IMG.w, height: SEAL_IMG.h, maxWidth: "none",
+              transform: `scale(${sealHot ? 1.12 : 1})`, filter: sealHot ? "brightness(1.18)" : "none", transition: "transform .4s ease, filter .4s ease",
+              animation: reduce ? undefined : "entry-breathe 2.4s ease-in-out infinite" }} />
+          <video ref={energy} src={SRC.energy} muted playsInline loop preload="auto"
+            style={{ position: "absolute", width: 300, height: 433, maxWidth: "none", left: SEAL.cx - 150, top: SEAL.cy + SEAL.ry * 0.35 - 433, transformOrigin: "50% 100%",
+              mixBlendMode: "screen", WebkitMaskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)",
               transform: `scale(${sealHot ? 1.28 : 1})`, filter: sealHot ? "brightness(1.4)" : "none", transition: "transform .45s ease, filter .45s ease" }} />
         </div>
 
@@ -129,10 +141,11 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
       </div>
 
       {/* the words, kept on the screen (not the stage) so a wide window never crops them */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[5.5vh] flex flex-col items-center text-center" style={fade(live && !leaving, 900)}>
+      <div className="pointer-events-none absolute inset-x-0 bottom-[3.5vh] flex flex-col items-center pt-10 text-center"
+        style={{ ...fade(live && !leaving, 900), background: "radial-gradient(60% 100% at 50% 100%, rgba(0,0,0,.55), rgba(0,0,0,0) 70%)" }}>
         <div style={{ fontFamily: "Cinzel, Georgia, serif", fontWeight: 700, fontSize: "clamp(22px, 2.6vw, 50px)", letterSpacing: ".32em", paddingLeft: ".32em",
           background: "linear-gradient(180deg, #fbefc8 0%, #e8be69 50%, #a87732 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
-          filter: "drop-shadow(0 0 14px rgba(255,180,70,.45))", animation: reduce ? undefined : "entry-breathe 3.2s ease-in-out infinite" }}>
+          filter: "drop-shadow(0 2px 3px rgba(0,0,0,.9)) drop-shadow(0 0 14px rgba(255,180,70,.4))", animation: reduce ? undefined : "entry-breathe 3.2s ease-in-out infinite" }}>
           ENTER THE LEAGUE
         </div>
         <div aria-hidden="true" className="my-2 flex items-center gap-2" style={{ width: "min(56vw, 420px)" }}>
@@ -145,9 +158,9 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-0" style={{ background: "#fff3d6", opacity: leaving ? 1 : 0, transition: reduce ? "none" : "opacity .35s ease .45s" }} />
+      <div className="pointer-events-none absolute inset-0" style={{ background: "#120c04", opacity: leaving ? 1 : 0, transition: reduce ? "none" : "opacity .3s ease .5s" }} />
       {/* a real button for keyboards and screen readers, over the seal */}
-      <button type="button" onClick={phase === "loop" ? enter : toLoop} aria-label="Enter the league"
+      <button type="button" onClick={phase === "loop" ? enter : toLoop} aria-label="Enter the leaderboard"
         className="absolute rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f1cf86]"
         style={{ left: box.left + (SEAL.cx - SEAL.rx) * box.scale, top: box.top + (SEAL.cy - SEAL.ry) * box.scale, width: SEAL.rx * 2 * box.scale, height: SEAL.ry * 2 * box.scale }} />
 

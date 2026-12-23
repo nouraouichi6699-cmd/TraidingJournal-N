@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ListChecks, MapPin, ArrowLeft, Medal as MedalIcon, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, ligueOne, MOVE, timeLeft, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
 import LeaderboardShare from "./LeaderboardShare";
+const EntryScene = lazy(() => import("./EntryScene")); // the arena the board is entered through
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
 import StormBorder from "./StormBorder";
@@ -349,7 +350,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [showMoney, setShowMoney] = useState(() => store("mizan-lb-money", false));
   const [isProp, setIsProp] = useState(() => store("mizan-lb-prop", false));
   const [sharing, setSharing] = useState(false);
-  const [entered, setEntered] = useState(false); // the entry page is designed last: for now an empty page and a button
+  const [entered, setEntered] = useState(false); // the arena entry comes first, every time the board is opened
 
   const now = new Date();
   const month = monthKey(now), lastMonth = monthKey(now, 1);
@@ -424,13 +425,11 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} />{T(TXT.hidden)}</span>
     : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>;
 
+  // The way in: the GLORIA arena, full screen; the seal over the bull's head opens the board.
   if (!entered) return (
-    <div className="flex min-h-[70vh] w-full items-center justify-center rounded-3xl border border-border bg-surface">
-      <button type="button" onClick={() => setEntered(true)}
-        className="inline-flex min-h-[48px] items-center gap-2 rounded-2xl bg-[#e6b84a] px-8 text-base font-bold text-black hover:brightness-110">
-        <Crown size={18} />{T(TXT.enter)}
-      </button>
-    </div>
+    <Suspense fallback={<div className="fixed inset-0 z-[60] bg-black" />}>
+      <EntryScene onEnter={() => setEntered(true)} />
+    </Suspense>
   );
 
   const past = panel === "podium" || panel === "legends" ? pastPodiums(kind, size, now) : [];
