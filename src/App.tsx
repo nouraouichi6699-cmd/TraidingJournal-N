@@ -67,6 +67,7 @@ const DashboardView = lazy(loadDashboard);
 // check behind the loading screen, so it is normally ready by the time the screen lifts (no extra skeleton flash).
 void loadDashboard().catch(() => { /* LazyView's boundary reports a failed load when it renders */ });
 const AuthView = lazy(loadAuth);
+const EntryScene = lazy(() => import("./components/EntryScene")); // signed-out only: the arena, before the login
 const ConnectAccountModal = lazy(loadConnect);
 
 // The views switched to most often once signed in: prefetched in idle time so the first tab switch feels instant.
@@ -426,10 +427,15 @@ export default function App() {
   // Waiting for the session, or for the first sync of the signed-in user's rows.
   // Opened from a password-reset email: the link signs in, but the login screen asks for the new password first.
   const showAuth = session === null || holdAuth || (recovery && session !== undefined);
+  // A signed-out visitor first stands in the arena and enters through the seal. Not for a password-reset link.
+  const [entered, setEntered] = useState(false);
+  const showEntry = session === null && !entered && !recovery;
   const loading = !showAuth && (session === undefined || (session !== null && readyFor !== session.user.id));
   return (
     <>
-      {showAuth
+      {showEntry
+        ? <ChunkErrorBoundary t={t}><Suspense fallback={<div className="fixed inset-0 bg-black" />}><EntryScene onEnter={() => setEntered(true)} /></Suspense></ChunkErrorBoundary>
+        : showAuth
         ? <ChunkErrorBoundary t={t}><Suspense fallback={<LoadingScreen t={t} lang={lang} />}><AuthView t={t} lang={lang} onLang={setLang} onAttempt={() => setHoldAuth(true)} onDone={() => setHoldAuth(false)} recovery={recovery && !!session} onRecovered={() => setRecovery(false)} /></Suspense></ChunkErrorBoundary>
         : !loading && session
           ? <Main lang={lang} setLang={setLang} theme={theme} setTheme={setTheme} email={session.user.email ?? ""} userId={session.user.id} />
