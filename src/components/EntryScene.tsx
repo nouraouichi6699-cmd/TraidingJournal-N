@@ -121,17 +121,19 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
           </div>
         </div>
 
-        {/* the seal: a gold disc on the floor where the captains' lines meet, and gold magic rising out of it */}
-        <div style={{ position: "absolute", inset: 0, pointerEvents: "none", ...fade(live, 900) }}>
-          <img src={SRC.seal} alt="" draggable={false}
-            style={{ position: "absolute", left: SEAL.cx - SEAL_IMG.w / 2, top: SEAL.cy - SEAL_IMG.h / 2, width: SEAL_IMG.w, height: SEAL_IMG.h, maxWidth: "none",
-              transform: `scale(${sealHot ? 1.12 : 1})`, filter: sealHot ? "brightness(1.18)" : "none", transition: "transform .4s ease, filter .4s ease",
-              animation: reduce ? undefined : "entry-breathe 2.4s ease-in-out infinite" }} />
-          <video ref={energy} src={SRC.energy} muted playsInline loop preload="auto"
-            style={{ position: "absolute", width: 300, height: 433, maxWidth: "none", left: SEAL.cx - 150, top: SEAL.cy + SEAL.ry * 0.35 - 433, transformOrigin: "50% 100%",
-              mixBlendMode: "screen", WebkitMaskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)",
-              transform: `scale(${sealHot ? 1.28 : 1})`, filter: sealHot ? "brightness(1.4)" : "none", transition: "transform .45s ease, filter .45s ease" }} />
-        </div>
+        {/* the seal: a gold disc on the floor where the captains' lines meet, and gold magic rising out of it.
+            The magic is light on black, added with screen blending; it fades in on its own (not inside a fading
+            group), because a group with an opacity under 1 is blended on its own and shows the black. */}
+        <img src={SRC.seal} alt="" draggable={false}
+          style={{ position: "absolute", left: SEAL.cx - SEAL_IMG.w / 2, top: SEAL.cy - SEAL_IMG.h / 2, width: SEAL_IMG.w, height: SEAL_IMG.h, maxWidth: "none", pointerEvents: "none",
+            opacity: live ? 1 : 0, transform: `scale(${sealHot ? 1.12 : 1})`, filter: sealHot ? "brightness(1.18)" : "none",
+            transition: reduce ? "none" : "opacity .9s ease, transform .4s ease, filter .4s ease" }} />
+        <video ref={energy} src={SRC.energy} muted playsInline loop preload="auto"
+          style={{ position: "absolute", width: 300, height: 433, maxWidth: "none", left: SEAL.cx - 150, top: SEAL.cy + SEAL.ry * 0.35 - 433, transformOrigin: "50% 100%",
+            pointerEvents: "none", mixBlendMode: "screen", opacity: live ? 1 : 0,
+            WebkitMaskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)", maskImage: "linear-gradient(to bottom, #000 86%, transparent 100%)",
+            transform: `scale(${sealHot ? 1.28 : 1})`, filter: sealHot ? "brightness(1.4)" : "none",
+            transition: reduce ? "none" : "opacity .9s ease, transform .45s ease, filter .45s ease" }} />
 
         {/* entering: a burst of gold light from the seal, soft-edged, then the whole screen goes gold */}
         <div style={{ position: "absolute", left: SEAL.cx - 1600, top: SEAL.cy - 1600, width: 3200, height: 3200, pointerEvents: "none", mixBlendMode: "screen",
