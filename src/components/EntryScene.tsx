@@ -3,17 +3,18 @@ import "@fontsource/cinzel/700.css";
 import "@fontsource/cinzel/400.css";
 import { cover, RING, SEAL, STAGE_H, STAGE_W, toStage, zoneAt, type Cover } from "../lib/entryStage";
 import { useReduceMotion } from "../useSettings";
+import TrailerOverlay from "./TrailerOverlay";
 
-// The arena entry to the Leaderboard. The intro film plays once per browser, full screen (the heroes, the Elf lifting
-// the scale, the gold light running to the seal); then the arena loops inside the page, in the board's frame, with
-// the header and sidebar around it. The seal over the bull's head is the way in.
+// The arena entry to the Leaderboard. The first time (per browser), the MIZAN trailer plays full screen, opening on
+// a sound screen; then, and on every later visit, the arena loops inside the page, in the board's frame, with the
+// header and sidebar around it ("Trailer" in its corner plays it again). The seal over the bull's head is the way in.
 //  - mouse inside the big ring: its runes light up and turn
 //  - mouse on the seal: the gold light rising from it grows, the runes turn faster
 //  - click the seal (or press Enter): a burst of gold fills the screen and the Leaderboard opens
 
 const SEEN = "mizan-lb-entry-seen";
 const SRC = {
-  intro: "/entry/arena-intro.mp4", loop: "/entry/arena-loop.mp4", poster: "/entry/arena-poster.jpg",
+  loop: "/entry/arena-loop.mp4", poster: "/entry/arena-poster.jpg",
   energy: "/entry/seal-energy.mp4", seal: "/entry/seal.webp",
   band: "/entry/rune-band.webp", glyphs: "/entry/rune-glyphs.webp", heroes: "/entry/hero-mask.png",
 };
@@ -32,13 +33,12 @@ function markSeen() {
 
 export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   const reduce = useReduceMotion();
-  const [phase, setPhase] = useState<"intro" | "loop">(() => (seenBefore() || reduce ? "loop" : "intro"));
+  const [trailer, setTrailer] = useState(() => !seenBefore() && !reduce);
   const [box, setBox] = useState<Cover>(() => cover(window.innerWidth, window.innerHeight));
   const frame = useRef<HTMLDivElement>(null);
   const [zone, setZone] = useState<Zone>("out");
   const [leaving, setLeaving] = useState(false);
   const touch = useRef(typeof window.matchMedia === "function" && window.matchMedia("(hover: none)").matches).current;
-  const intro = useRef<HTMLVideoElement>(null);
   const loop = useRef<HTMLVideoElement>(null);
   const runes = useRef<HTMLImageElement>(null);
   const energy = useRef<HTMLVideoElement>(null);
@@ -54,20 +54,17 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
     return () => ro.disconnect();
   }, []);
 
-  // The loop is loaded and waiting under the intro, so the hand-over has no gap.
-  const toLoop = useCallback(() => {
-    markSeen();
-    const v = loop.current;
-    if (v) { v.currentTime = 0; void v.play().catch(() => { }); }
-    setPhase("loop");
-  }, []);
+  // The arena rests while the trailer plays over it, and starts again when the trailer closes.
+  const closeTrailer = useCallback(() => { markSeen(); setTrailer(false); }, []);
   useEffect(() => {
-    if (phase === "loop") { markSeen(); void loop.current?.play().catch(() => { }); void energy.current?.play().catch(() => { }); }
-    else void intro.current?.play().catch(() => toLoop());      // autoplay refused: go straight to the arena
-  }, [phase, toLoop]);
+    for (const v of [loop.current, energy.current]) {
+      if (!v) continue;
+      if (trailer) v.pause(); else void v.play().catch(() => { });
+    }
+  }, [trailer]);
 
   // The runes turn by the frame, at a speed that eases to where the mouse is, so a change never jumps.
-  const live = phase === "loop" && !leaving;
+  const live = !trailer && !leaving;
   const target = !live ? 0 : zone === "seal" ? 34 : zone === "ring" || touch ? 12 : 0;   // degrees a second
   const want = useRef(target);
   want.current = reduce ? 0 : target;
@@ -85,18 +82,20 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   }, []);
 
   const enter = useCallback(() => {
-    if (leaving || phase !== "loop") return;
+    if (leaving || trailer) return;
     setLeaving(true);
     window.setTimeout(onEnter, reduce ? 0 : 750);
-  }, [leaving, phase, onEnter, reduce]);
+  }, [leaving, trailer, onEnter, reduce]);
   useEffect(() => {
+    if (trailer) return;                                    // the trailer has the keys while it is open
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); phase === "loop" ? enter() : toLoop(); }
-      if (e.key === "Escape" && phase === "intro") toLoop();
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "BUTTON") return;
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enter(); }
     };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [enter, phase, toLoop]);
+  }, [enter, trailer]);
 
   const at = (e: React.PointerEvent) => {
     const r = frame.current?.getBoundingClientRect();
@@ -116,13 +115,10 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
 
   return (
     <div ref={frame} onPointerMove={onMove} onPointerLeave={() => setZone("out")} onPointerUp={onClick} role="presentation"
-      className={phase === "intro"
-        ? "fixed inset-0 z-[60] overflow-hidden bg-black select-none"                                   // the trailer: full screen
-        : "relative w-full overflow-hidden rounded-3xl border border-border bg-black select-none"}     // the arena: in the page
-      style={{ cursor: sealHot ? "pointer" : "default", height: phase === "intro" ? undefined : "max(420px, calc(100dvh - 7.5rem))" }}>
+      className="relative w-full overflow-hidden rounded-3xl border border-border bg-black select-none"
+      style={{ cursor: sealHot ? "pointer" : "default", height: "max(420px, calc(100dvh - 7.5rem))" }}>
       <div style={stage} aria-hidden="true">
         <video ref={loop} src={SRC.loop} poster={SRC.poster} muted playsInline loop preload="auto" style={video} />
-        {phase === "intro" && <video ref={intro} src={SRC.intro} muted playsInline preload="auto" onEnded={toLoop} style={video} />}
 
         {/* the big ring lit: a still band over the film's ring, the runes turning on it; the heroes stay in front */}
         <div style={{ position: "absolute", inset: 0, pointerEvents: "none", ...fade(runesOn, 500),
@@ -176,17 +172,18 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
 
       <div className="pointer-events-none absolute inset-0" style={{ background: "#120c04", opacity: leaving ? 1 : 0, transition: reduce ? "none" : "opacity .3s ease .5s" }} />
       {/* a real button for keyboards and screen readers, over the seal */}
-      <button type="button" onClick={phase === "loop" ? enter : toLoop} aria-label="Enter the leaderboard"
+      <button type="button" onClick={enter} aria-label="Enter the leaderboard"
         className="absolute rounded-full opacity-0 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f1cf86]"
         style={{ left: box.left + (SEAL.cx - SEAL.rx) * box.scale, top: box.top + (SEAL.cy - SEAL.ry) * box.scale, width: SEAL.rx * 2 * box.scale, height: SEAL.ry * 2 * box.scale }} />
 
-      {phase === "intro" && (
-        <button type="button" onClick={toLoop}
-          className="absolute bottom-5 right-5 rounded-full border border-[#e2b867]/50 bg-black/40 px-4 py-1.5 text-xs tracking-[.3em] text-[#f1dfb5] backdrop-blur-sm transition hover:bg-black/60"
-          style={{ fontFamily: "Cinzel, Georgia, serif" }}>
-          SKIP
-        </button>
-      )}
+      {/* the trailer again, whenever the visitor wants it */}
+      <button type="button" onClick={() => setTrailer(true)} onPointerUp={(e) => e.stopPropagation()}
+        className="absolute right-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#e2b867]/45 bg-black/45 px-3.5 py-1.5 text-[11px] tracking-[.3em] text-[#f1dfb5] backdrop-blur-sm transition hover:bg-black/65"
+        style={{ fontFamily: "Cinzel, Georgia, serif", ...fade(live, 900) }}>
+        <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 1l7 4-7 4z" fill="currentColor" /></svg>TRAILER
+      </button>
+
+      {trailer && <TrailerOverlay onDone={closeTrailer} />}
       <style>{`@keyframes entry-breathe { 0%,100% { opacity: .82 } 50% { opacity: 1 } }`}</style>
     </div>
   );
