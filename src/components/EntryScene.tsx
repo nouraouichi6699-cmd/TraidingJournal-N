@@ -155,20 +155,21 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
           transition: reduce ? "none" : "transform .8s cubic-bezier(.5,0,.7,.4), opacity .25s ease" }} />
       </div>
 
-      {/* the words, kept on the screen (not the stage) so a wide window never crops them */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-[3.5vh] flex flex-col items-center pt-10 text-center"
-        style={{ ...fade(live && !leaving, 900), background: "radial-gradient(60% 100% at 50% 100%, rgba(0,0,0,.55), rgba(0,0,0,0) 70%)" }}>
-        <div style={{ fontFamily: "Cinzel, Georgia, serif", fontWeight: 700, fontSize: "clamp(22px, 2.6vw, 50px)", letterSpacing: ".32em", paddingLeft: ".32em",
+      {/* the words, up in the top-left corner over the sky, where nothing of the arena runs under them; kept on the
+          screen (not the stage) so a wide frame never crops them */}
+      <div className="pointer-events-none absolute left-0 top-0 flex flex-col items-start pb-10 pl-[3.2%] pr-16 pt-[2.6%] text-left"
+        style={{ ...fade(live && !leaving, 900), background: "radial-gradient(100% 100% at 0% 0%, rgba(0,0,0,.5), rgba(0,0,0,0) 72%)" }}>
+        <div style={{ fontFamily: "Cinzel, Georgia, serif", fontWeight: 700, fontSize: "clamp(20px, 2.2vw, 44px)", letterSpacing: ".28em",
           background: "linear-gradient(180deg, #fbefc8 0%, #e8be69 50%, #a87732 100%)", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent",
           filter: "drop-shadow(0 2px 3px rgba(0,0,0,.9)) drop-shadow(0 0 14px rgba(255,180,70,.4))", animation: reduce ? undefined : "entry-breathe 3.2s ease-in-out infinite" }}>
           ENTER THE LEAGUE
         </div>
-        <div aria-hidden="true" className="my-2 flex items-center gap-2" style={{ width: "min(56vw, 420px)" }}>
-          <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, transparent, #e2b867)" }} />
+        <div aria-hidden="true" className="my-2 flex items-center gap-2" style={{ width: "min(40vw, 360px)" }}>
           <span style={{ width: 8, height: 8, transform: "rotate(45deg)", background: "#f1cf86", boxShadow: "0 0 8px #ffbf55" }} />
           <span className="h-px flex-1" style={{ background: "linear-gradient(90deg, #e2b867, transparent)" }} />
         </div>
-        <div style={{ fontFamily: "Cinzel, Georgia, serif", fontSize: "clamp(11px, 1vw, 18px)", letterSpacing: ".4em", paddingLeft: ".4em", color: "#e9dcc0", opacity: 0.85 }}>
+        <div style={{ fontFamily: "Cinzel, Georgia, serif", fontSize: "clamp(11px, .95vw, 17px)", letterSpacing: ".4em", color: "#e9dcc0", opacity: 0.85,
+          textShadow: "0 1px 3px rgba(0,0,0,.9)" }}>
           {touch ? "TAP THE SEAL" : "CLICK THE SEAL"}
         </div>
       </div>
