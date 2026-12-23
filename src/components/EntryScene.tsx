@@ -170,7 +170,7 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
         </div>
         <div style={{ fontFamily: "Cinzel, Georgia, serif", fontSize: "clamp(11px, .95vw, 17px)", letterSpacing: ".4em", color: "#e9dcc0", opacity: 0.85,
           textShadow: "0 1px 3px rgba(0,0,0,.9)" }}>
-          {touch ? "TAP THE SEAL" : "CLICK THE SEAL"}
+          {touch ? "TAP THE SCALE" : "CLICK THE SCALE"}
         </div>
       </div>
 
