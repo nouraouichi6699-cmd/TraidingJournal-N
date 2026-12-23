@@ -425,9 +425,9 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} />{T(TXT.hidden)}</span>
     : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>;
 
-  // The way in: the GLORIA arena, full screen; the seal over the bull's head opens the board.
+  // The way in: the GLORIA arena (its trailer full screen the first time, then in the page); the seal opens the board.
   if (!entered) return (
-    <Suspense fallback={<div className="fixed inset-0 z-[60] bg-black" />}>
+    <Suspense fallback={<div className="w-full rounded-3xl border border-border bg-black" style={{ height: "max(420px, calc(100dvh - 7.5rem))" }} />}>
       <EntryScene onEnter={() => setEntered(true)} />
     </Suspense>
   );

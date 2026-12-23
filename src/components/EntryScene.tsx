@@ -4,8 +4,9 @@ import "@fontsource/cinzel/400.css";
 import { cover, RING, SEAL, STAGE_H, STAGE_W, toStage, zoneAt, type Cover } from "../lib/entryStage";
 import { useReduceMotion } from "../useSettings";
 
-// The arena entry to the Leaderboard, full screen: the intro film plays once per browser (the heroes, the Elf lifting
-// the scale, the gold light running to the seal), then the arena loops. The seal over the bull's head is the way in.
+// The arena entry to the Leaderboard. The intro film plays once per browser, full screen (the heroes, the Elf lifting
+// the scale, the gold light running to the seal); then the arena loops inside the page, in the board's frame, with
+// the header and sidebar around it. The seal over the bull's head is the way in.
 //  - mouse inside the big ring: its runes light up and turn
 //  - mouse on the seal: the gold light rising from it grows, the runes turn faster
 //  - click the seal (or press Enter): a burst of gold fills the screen and the Leaderboard opens
@@ -33,6 +34,7 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   const reduce = useReduceMotion();
   const [phase, setPhase] = useState<"intro" | "loop">(() => (seenBefore() || reduce ? "loop" : "intro"));
   const [box, setBox] = useState<Cover>(() => cover(window.innerWidth, window.innerHeight));
+  const frame = useRef<HTMLDivElement>(null);
   const [zone, setZone] = useState<Zone>("out");
   const [leaving, setLeaving] = useState(false);
   const touch = useRef(typeof window.matchMedia === "function" && window.matchMedia("(hover: none)").matches).current;
@@ -42,9 +44,14 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   const energy = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
-    const on = () => setBox(cover(window.innerWidth, window.innerHeight));
-    window.addEventListener("resize", on);
-    return () => window.removeEventListener("resize", on);
+    // the stage covers whatever box the scene has: the whole screen for the intro, the board's frame after it
+    const el = frame.current;
+    if (!el) return;
+    const on = () => setBox(cover(el.clientWidth, el.clientHeight));
+    on();
+    const ro = new ResizeObserver(on);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   // The loop is loaded and waiting under the intro, so the hand-over has no gap.
@@ -91,7 +98,10 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
     return () => window.removeEventListener("keydown", k);
   }, [enter, phase, toLoop]);
 
-  const at = (e: React.PointerEvent) => zoneAt(toStage(box, e.clientX, e.clientY));
+  const at = (e: React.PointerEvent) => {
+    const r = frame.current?.getBoundingClientRect();
+    return zoneAt(toStage(box, e.clientX - (r?.left ?? 0), e.clientY - (r?.top ?? 0)));
+  };
   const onMove = (e: React.PointerEvent) => { if (e.pointerType === "mouse") setZone(at(e)); };
   const onClick = (e: React.PointerEvent) => { if (live && at(e) === "seal") enter(); };
 
@@ -105,8 +115,11 @@ export default function EntryScene({ onEnter }: { onEnter: () => void }) {
   const fade = (on: boolean, ms = 600): React.CSSProperties => ({ opacity: on ? 1 : 0, transition: `opacity ${reduce ? 0 : ms}ms ease` });
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-hidden bg-black select-none" onPointerMove={onMove} onPointerLeave={() => setZone("out")}
-      onPointerUp={onClick} style={{ cursor: sealHot ? "pointer" : "default" }} role="presentation">
+    <div ref={frame} onPointerMove={onMove} onPointerLeave={() => setZone("out")} onPointerUp={onClick} role="presentation"
+      className={phase === "intro"
+        ? "fixed inset-0 z-[60] overflow-hidden bg-black select-none"                                   // the trailer: full screen
+        : "relative w-full overflow-hidden rounded-3xl border border-border bg-black select-none"}     // the arena: in the page
+      style={{ cursor: sealHot ? "pointer" : "default", height: phase === "intro" ? undefined : "max(420px, calc(100dvh - 7.5rem))" }}>
       <div style={stage} aria-hidden="true">
         <video ref={loop} src={SRC.loop} poster={SRC.poster} muted playsInline loop preload="auto" style={video} />
         {phase === "intro" && <video ref={intro} src={SRC.intro} muted playsInline preload="auto" onEnded={toLoop} style={video} />}
