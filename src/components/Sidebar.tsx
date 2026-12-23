@@ -58,7 +58,7 @@ export default function Sidebar({ t, view, onView, lang = "en" }: Props) {
   return (
     <nav
       aria-label={t("mainNav")}
-      className={`sticky top-3 m-3 flex shrink-0 flex-col self-start rounded-2xl border border-border bg-surface p-2 transition-[width] duration-300 ${open ? "w-[208px]" : "w-[60px]"}`}
+      className={`sticky top-3 m-3 flex max-h-[calc(100dvh-8rem)] shrink-0 flex-col self-start overflow-y-auto overflow-x-hidden rounded-2xl border [scrollbar-width:thin] border-border bg-surface p-2 transition-[width] duration-300 ${open ? "w-[208px]" : "w-[60px]"}`}
     >
       {groups.map((g, gi) => (
         <div key={g.id} className={gi ? "mt-3" : ""}>

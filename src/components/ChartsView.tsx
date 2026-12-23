@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Crosshair, Download, X, Wallet, CandlestickChart, FileSpreadsheet, CalendarRange, ArrowRight, SlidersHorizontal, Info, TrendingUp, TrendingDown, CalendarDays, Activity, BarChart3, Ruler, Grid3x3, Flame, FlaskConical, ShieldCheck, Dices, Scale, type LucideIcon } from "lucide-react";
+import { ChevronDown, Pin, Crosshair, Download, X, Wallet, CandlestickChart, FileSpreadsheet, CalendarRange, ArrowRight, SlidersHorizontal, Info, TrendingUp, TrendingDown, CalendarDays, Activity, BarChart3, Ruler, Grid3x3, Flame, FlaskConical, ShieldCheck, Dices, Scale, type LucideIcon } from "lucide-react";
 import RangePicker from "./RangePicker";
 import Dropdown from "./Dropdown";
 import SymbolIcon from "./SymbolIcon";
@@ -501,7 +501,7 @@ function Chart({ series, lang, money, cur, pct, height, label, title, smooth, ki
         <div className={`${pinned != null ? "pointer-events-auto" : "pointer-events-none"} absolute top-3 z-10 min-w-[200px] rounded-xl border border-icon/40 bg-surface/80 px-3 py-2.5 text-xs shadow-2xl backdrop-blur-md`} style={{ left: tipLeft ? undefined : ax + 14, right: tipLeft ? w - ax + 14 : undefined }}>
           {bars ? (
             <>
-              <p className="mb-1 text-muted">{bidi(barList[active]?.tip ?? barList[active]?.label ?? "")}{pinned != null ? " 📌" : ""}</p>
+              <p className="mb-1 text-muted">{bidi(barList[active]?.tip ?? barList[active]?.label ?? "")}{pinned != null && <Pin size={11} className="ms-1 inline-block align-[-1px]" aria-label="pinned" />}</p>
               {barList[active]?.sub ? (
                 <p className="tnum text-sm font-bold" style={{ color: barList[active]?.color }}>{bidi(barList[active]?.sub ?? "")}</p>
               ) : (
@@ -519,7 +519,7 @@ function Chart({ series, lang, money, cur, pct, height, label, title, smooth, ki
             </>
           ) : (
             <>
-              <p className="mb-1 text-muted">{fmtDate(active)}{xFmt ? "" : " · UTC"}{pinned != null ? " 📌" : ""}</p>
+              <p className="mb-1 text-muted">{fmtDate(active)}{xFmt ? "" : " · UTC"}{pinned != null && <Pin size={11} className="ms-1 inline-block align-[-1px]" aria-label="pinned" />}</p>
               {hoverSeries.map((s) => {
                 const v = valueAt(s.pts, active);
                 return (

@@ -79,8 +79,8 @@ export default function TradeModeBadge({ mode, lang, showMessage = false, classN
   if (unverified) {
     return (
       <>
-        {badge}
-        <span className="ms-2 text-xs text-zinc-400 dark:text-zinc-500">{message}</span>
+        <span title={message} className="shrink-0">{badge}</span>
+        <span className="ms-2 hidden min-w-0 max-w-[240px] text-[11px] leading-tight text-zinc-400 dark:text-zinc-500 2xl:line-clamp-2">{message}</span>
       </>
     );
   }

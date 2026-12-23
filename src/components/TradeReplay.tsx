@@ -2,7 +2,7 @@
 // result, the best and worst points, and what price did after the exit.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MessagesSquare, Pause, Play, RotateCcw, SkipForward, StepBack, StepForward, X } from "lucide-react";
+import { MessagesSquare, Mic, Pause, Play, RotateCcw, SkipForward, StepBack, StepForward, X } from "lucide-react";
 import type { Lang, Trade } from "../types";
 import { fmtMoney, ltrNumbers } from "../lib/money";
 import { numberLocale } from "../lib/numberFormat";
@@ -409,7 +409,7 @@ export default function TradeReplay({ lang, trade, trades, currency, onClose, on
           </div>
           {voices.map((v, i) => (
             <p key={i} className="mt-2 rounded-lg bg-primary-tint px-3 py-2 text-sm">
-              <span className="mb-0.5 block text-xs font-semibold text-muted">🎙️ {L(T.voice)} · <bdi dir="ltr">{new Date(v.at).toLocaleString(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {lang === "ar" ? `${v.d} ث` : `${v.d} s`}</bdi></span>
+              <span className="mb-0.5 block text-xs font-semibold text-muted"><Mic size={12} className="me-1 inline-block align-[-2px]" aria-hidden="true" />{L(T.voice)} · <bdi dir="ltr">{new Date(v.at).toLocaleString(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {lang === "ar" ? `${v.d} ث` : `${v.d} s`}</bdi></span>
               {v.t}
             </p>
           ))}

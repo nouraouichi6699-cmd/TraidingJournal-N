@@ -3,7 +3,7 @@
 // "mizan-advisor-chat". Also the number helpers shared with the Advisor page.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, BookOpen, Youtube, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, FlaskConical, Lightbulb, BookOpen, Youtube, Check, Maximize2, Minimize2, Mic, MicOff, Volume2, VolumeX, Clock3, Coins, CornerDownRight, Flag, Flame, Footprints, Layers, Lock, RotateCcw, SendHorizontal, ThumbsDown, ThumbsUp, TrendingUp, X as Close, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import type { Tone } from "./profileUi";
 import { cachedAnswer, countToday, DAILY_LIMIT, fingerprint, keepAnswer, keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
@@ -31,7 +31,7 @@ const TXT = {
   busy: X("The free AI quota is used up for now. Try again in a minute; if it keeps happening, tomorrow.", "انتهت حصة الذكاء الاصطناعي المجانية مؤقتاً. حاول بعد دقيقة، وإن تكرّر ذلك فغداً.", "Le quota gratuit de l'IA est épuisé pour l'instant. Réessayez dans une minute ; si cela continue, demain."),
   tooBig: X("This question plus your journal is too long for the free AI. Start a new conversation or pick a shorter period.", "هذا السؤال مع سجلك طويل جداً على الذكاء الاصطناعي المجاني. ابدأ محادثة جديدة أو اختر فترة أقصر.", "Cette question avec votre journal est trop longue pour l'IA gratuite. Démarrez une nouvelle conversation ou choisissez une période plus courte."),
   signIn: X("Sign in to use the chat.", "سجّل الدخول لاستخدام المحادثة.", "Connectez-vous pour utiliser le chat."),
-  hi: X("Got a question? Ask me 👋", "عندك سؤال؟ اسألني 👋", "Une question ? Demandez-moi 👋"),
+  hi: X("Got a question? Ask me", "عندك سؤال؟ اسألني", "Une question ? Demandez-moi"),
   drag: X("Drag me anywhere", "اسحبني إلى أي مكان", "Déplacez-moi où vous voulez"),
   everyone: X("All four", "الأربعة معاً", "Les quatre"),
   basis: X("Written from your {n} closed trades, {a} → {b}. The AI can make mistakes: check the key figures in your reports.", "مكتوب من صفقاتك المغلقة الـ{n}، {a} ← {b}. قد يخطئ الذكاء الاصطناعي: تحقّق من الأرقام المهمة في تقاريرك.", "Écrit à partir de vos {n} trades clôturés, {a} → {b}. L'IA peut se tromper : vérifiez les chiffres clés dans vos rapports."),
@@ -588,7 +588,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                     const ad = adoptFor?.(m.rule);
                     return (
                       <div className="mt-4 flex flex-wrap gap-2">
-                        {onTryRule && <button type="button" onClick={() => onTryRule(m.rule as Partial<Rules>)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 text-xs font-bold text-black hover:brightness-110"><Sparkles size={14} />{T(TXT.tryRule)}</button>}
+                        {onTryRule && <button type="button" onClick={() => onTryRule(m.rule as Partial<Rules>)} className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#d4a017] px-3.5 text-xs font-bold text-black hover:brightness-110"><FlaskConical size={14} />{T(TXT.tryRule)}</button>}
                         {ad && <button type="button" aria-pressed={ad.on} onClick={ad.toggle} className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border px-3.5 text-xs font-bold ${ad.on ? "border-[#d4a017] bg-[#d4a017]/15 text-[#d4a017]" : "border-[#d4a017]/60 text-[#d4a017] hover:bg-[#d4a017]/10"}`}>{ad.on ? <Check size={14} /> : <Flag size={14} />}{T(ad.on ? TXT.adoptedRule : TXT.adoptRule)}</button>}
                       </div>
                     );
@@ -599,7 +599,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                   <div className="mt-1.5 flex flex-wrap items-center gap-1">
                     {i === turns.length - 1 && !busy && <>
                       <button type="button" onClick={() => void ask(T(TXT.deeperQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Layers size={13} />{T(TXT.deeper)}</button>
-                      <button type="button" onClick={() => void ask(T(TXT.simplerQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Sparkles size={13} />{T(TXT.simpler)}</button>
+                      <button type="button" onClick={() => void ask(T(TXT.simplerQ))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-xs font-semibold text-muted hover:text-[#d4a017]"><Lightbulb size={13} />{T(TXT.simpler)}</button>
                     </>}
                     <span className="ms-auto flex gap-0.5">
                       {canSpeak && <button type="button" aria-pressed={speaking === i} title={T(speaking === i ? TXT.listenStop : TXT.listen)} aria-label={T(speaking === i ? TXT.listenStop : TXT.listen)} onClick={() => speak(i, m.content)} className={`grid h-9 w-9 place-items-center rounded-lg ${speaking === i ? "text-[#d4a017]" : "text-muted hover:text-text"}`}>{speaking === i ? <VolumeX size={14} /> : <Volume2 size={14} />}</button>}

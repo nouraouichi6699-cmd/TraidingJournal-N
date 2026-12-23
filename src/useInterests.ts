@@ -94,7 +94,7 @@ export function useInterests(extra: Omit<Notice, "unread">[] = [], openSyms: str
       const hit = n.impact?.level === "high" ? openSyms.find((sym) => (n.impact?.assets ?? []).some((a) => assetHits(a.sym, sym, "high"))) : undefined;
       if (!shock && !hit) continue;
       const id = `a:${n.id}`;
-      out.push({ id, kind: "alert", title: `${shock ? "🚨 " : "⚠️ "}${n.title}`, sub: [hit, n.sources.join(" · ")].filter(Boolean).join(" · "), time: t, soon: false, unread: !read.has(id) });
+      out.push({ id, kind: "alert", title: n.title, sub: [hit, n.sources.join(" · ")].filter(Boolean).join(" · "), time: t, soon: false, unread: !read.has(id) });
     }
     for (const x of extra) out.push({ ...x, unread: !read.has(x.id) });
     const rank = { alert: 0, edge: 1, week: 2, event: 3, news: 4 } as const; // trading alerts and the weekly report first, then upcoming events, then news

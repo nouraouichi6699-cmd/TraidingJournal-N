@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, Sparkles, Star, Wrench, X as Drop, UserRound, Pencil, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ArrowUpDown, Check, Clock3, Coins, Crosshair, Eye, Flag, Flame, Info, MessagesSquare, Route, ScanSearch, ShieldCheck, FlaskConical, Scale, Star, Wrench, X as Drop, UserRound, Pencil, type LucideIcon } from "lucide-react";
 import AdvisorChat, { dly, PERSONA, tint } from "./AdvisorChat";
 import type { Mood } from "./Mascot";
 import PlanCard from "./PlanCard";
@@ -513,7 +513,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                   {on ? <Check size={13} /> : <Flag size={13} />}{T(on ? TXT.adopted : TXT.adopt)}
                 </button>
               )}
-              {a.rules && <button type="button" onClick={() => tryRules(a.rules)} className={quiet}><Sparkles size={13} />{T(TXT.tryOne)}</button>}
+              {a.rules && <button type="button" onClick={() => tryRules(a.rules)} className={quiet}><FlaskConical size={13} />{T(TXT.tryOne)}</button>}
               <button type="button" onClick={() => askAbout(a)} className={quiet}><MessagesSquare size={13} />{T(TXT.askIt)}</button>
             </div>
           </div>
@@ -634,7 +634,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
 
       {res.trades < MIN_TRADES ? (
         <div className="tone-sky tone-panel adv-pop rounded-3xl p-8 text-center">
-          <span className="tone-tile mx-auto h-14 w-14 rounded-2xl"><Sparkles size={24} className="adv-twinkle" /></span>
+          <span className="tone-tile mx-auto h-14 w-14 rounded-2xl"><Scale size={24} className="adv-twinkle" /></span>
           <p className="mx-auto mt-4 max-w-md font-heading text-lg font-semibold text-text">{ltrNumbers(T(TXT.few).replace("{n}", String(MIN_TRADES)).replace("{m}", String(res.trades)))}</p>
           <div className="mx-auto mt-5 h-2 max-w-xs overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--tone) 15%, var(--border))" }}>
             <div className="adv-grow h-full rounded-full" style={{ width: `${Math.min(100, (res.trades / MIN_TRADES) * 100)}%`, background: "var(--tone)" }} />

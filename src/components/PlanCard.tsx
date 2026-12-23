@@ -2,7 +2,7 @@
 // against the plan's, both equity curves, the rules with what each adds, and the honest check in one quiet line.
 // Dark and gold in every theme (styles: index.css, .pc-*).
 import { useEffect, useId, useState, type CSSProperties } from "react";
-import { CircleCheck, Info, Sparkles, type LucideIcon } from "lucide-react";
+import { CircleCheck, Crown, Info, Play, type LucideIcon } from "lucide-react";
 import { fmtMoney, ltrNumbers } from "../lib/money";
 import type { Lang } from "../types";
 
@@ -73,7 +73,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, steps
       <div aria-hidden="true" className="pc-grid pointer-events-none absolute inset-0" />
       <div className="relative flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="pc-chip-gold inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"><Sparkles size={13} />{T(TXT.yourPlan)}</span>
+          <span className="pc-chip-gold inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"><Crown size={13} />{T(TXT.yourPlan)}</span>
           <span className="pc-muted text-xs">{ltrNumbers(T(TXT.analysed).replace("{n}", String(trades)))}</span>
         </div>
         {impact != null ? (
@@ -132,7 +132,7 @@ export default function PlanCard({ lang, currency, trades, impact, actual, steps
                 {ltrNumbers(T(test.gain > 0 ? TXT.testShortUp : TXT.testShortDown).replace("{g}", money(test.gain, true)))}
               </p>
             )}
-            <button type="button" onClick={onTry} className="pc-cta inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold"><Sparkles size={16} />{T(TXT.tryPlan)}</button>
+            <button type="button" onClick={onTry} className="pc-cta inline-flex items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-bold"><Play size={15} />{T(TXT.tryPlan)}</button>
           </>
         )}
       </div>

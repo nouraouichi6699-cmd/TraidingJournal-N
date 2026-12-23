@@ -2,7 +2,7 @@
 // and the candle answers at once, go, careful or stop, with the reasons from your adopted rules, your plan, your history
 // and today so far (the checks: lib/tradeCheck.ts).
 import { useMemo, useState } from "react";
-import { AlertTriangle, Ban, CircleCheck, Clock3, ScanSearch, ShieldCheck, Sparkles, TrendingDown, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, CircleCheck, Clock3, ScanSearch, ShieldCheck, ListChecks, TrendingDown, type LucideIcon } from "lucide-react";
 import Mascot, { type Mood } from "./Mascot";
 import { SectionHead, type Tone } from "./profileUi";
 import { dly, tint } from "./AdvisorChat";
@@ -104,7 +104,7 @@ export default function TradeCheck({ lang, accounts, acc, trades, currency, adop
   const reasons: { tone: Tone; icon: LucideIcon; text: string }[] = [
     ...ownHits.map((t) => ({ tone: "rose" as Tone, icon: Ban, text: T(TXT.broken).replace("{r}", t) })),
     ...res.broken.map((r) => ({ tone: "rose" as Tone, icon: Ban, text: T(TXT.broken).replace("{r}", titleOf(r)) })),
-    ...res.plan.map((r) => ({ tone: "amber" as Tone, icon: Sparkles, text: T(TXT.plan).replace("{r}", titleOf(r)) })),
+    ...res.plan.map((r) => ({ tone: "amber" as Tone, icon: ListChecks, text: T(TXT.plan).replace("{r}", titleOf(r)) })),
     ...(res.today.run >= 2 ? [{ tone: "amber" as Tone, icon: TrendingDown, text: run(res.today.run) }] : []),
     ...res.signs.filter((s) => !s.good).map((s) => ({ tone: "amber" as Tone, icon: AlertTriangle, text: signText(s) })),
     ...res.signs.filter((s) => s.good).map((s) => ({ tone: "emerald" as Tone, icon: CircleCheck, text: signText(s) })),

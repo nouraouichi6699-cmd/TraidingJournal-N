@@ -80,11 +80,11 @@ export default function Header({ lang, t, name, accounts, avatar, onProfile, onN
     <header className="grid grid-cols-[1fr_auto_1fr] items-center gap-x-4 border-b border-border px-3 py-2">
       {/* left: the brand and who is signed in */}
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2">
-          <Brand lang={lang} />
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="shrink-0"><Brand lang={lang} /></div>
           <TradeModeBadge mode={tradeMode} lang={lang} showMessage />
         </div>
-        <div className="hidden min-w-0 flex-col border-s border-border ps-3 leading-tight 2xl:flex">
+        <div className="hidden shrink-0 flex-col border-s border-border ps-3 leading-tight 2xl:flex">
           <span className="text-[11px] text-muted">{t("greeting")}</span>
           <span className="max-w-[200px] truncate font-heading text-sm font-bold">{name}</span>
         </div>

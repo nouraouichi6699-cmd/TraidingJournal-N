@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { HeatCell, PropOdds, RuleIdea, SizeLevel, Sizing, WhatIfRules } from "../lib/tradeLab";
 import { fmt } from "../lib/stats";
-import { Sparkles } from "lucide-react";
+import { Star } from "lucide-react";
 import { currencySuffix, ltrNumbers } from "../lib/money";
 import type { Key } from "../i18n";
 
@@ -113,7 +113,7 @@ export function GoldenRules({ ideas, base, current, onApply, t, money, weekdays,
   const plus = (n: number) => `${n > 0 ? "+" : ""}${money(n)}`;
   return (
     <div className="rounded-xl border border-border bg-bg/40 p-3">
-      <p className="flex items-center gap-2 text-sm font-bold"><Sparkles size={15} className="text-icon" />{t("chGolden")}</p>
+      <p className="flex items-center gap-2 text-sm font-bold"><Star size={15} className="text-icon" />{t("chGolden")}</p>
       <p className="mb-1 text-xs text-muted">{t("chGoldenHint")}</p>
       {ideas.length === 0 && <p className="py-2 text-xs text-muted">{t("chNoRule")}</p>}
       {ideas.map((i) => {
