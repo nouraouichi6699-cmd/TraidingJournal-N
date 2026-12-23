@@ -28,6 +28,8 @@ const T = {
   accountSub: { en: "The email you sign in with. Signing out keeps all your data.", ar: "البريد الذي تسجّل به الدخول. تسجيل الخروج يحتفظ بكل بياناتك.", fr: "L'e-mail de connexion. Se déconnecter garde toutes vos données." },
   photo: { en: "Photo", ar: "الصورة", fr: "Photo" },
   tzHelp: { en: "The 08:00 morning plan and the Sunday summary follow this time zone.", ar: "خطة الصباح (الثامنة) وملخص الأحد يتبعان هذه المنطقة الزمنية.", fr: "Le plan du matin (8 h) et le bilan du dimanche suivent ce fuseau." },
+  city: { en: "City", ar: "المدينة", fr: "Ville" },
+  cityHelp: { en: "Shown with your flag in the league", ar: "تظهر مع العلم متاعك في الدوري", fr: "Affichée avec votre drapeau dans la ligue" },
   noCountry: { en: "No country yet", ar: "لم تُحدَّد الدولة", fr: "Pays non défini" },
   unsaved: { en: "You have unsaved changes", ar: "لديك تغييرات غير محفوظة", fr: "Vous avez des modifications non enregistrées" },
   discard: { en: "Discard", ar: "تراجع", fr: "Annuler" },
@@ -139,6 +141,11 @@ export default function ProfileView({ t, lang, email, profile, onSave, onDeleteA
               <option value="">{t("selectCountry")}</option>
               {countries.map(({ c, n }) => <option key={c} value={c}>{n}</option>)}
             </select>
+          </label>
+          <label className={lbl}>
+            {L(T.city)}
+            <input className="field" value={draft.city ?? ""} maxLength={40} dir="auto" onChange={(e) => setDraft({ ...draft, city: e.target.value })} />
+            <span className={help}>{L(T.cityHelp)}</span>
           </label>
           <label className={lbl}>
             {t("timezone")}
