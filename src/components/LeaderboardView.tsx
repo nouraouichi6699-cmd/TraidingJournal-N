@@ -1,7 +1,7 @@
 import { Fragment, lazy, Suspense, useEffect, useId, useMemo, useState, type ReactNode } from "react";
 import { BadgeCheck, BookOpen, ListChecks, MapPin, ArrowLeft, Medal as MedalIcon, TrendingUp, CalendarDays, Shield, Swords, Target, CandlestickChart, Check, History, PieChart, Wallet, X as Close, ChevronDown, ChevronUp, CloudRain, Crown, Flame, Minus, EyeOff, Info, Lock, Settings2, Share2, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { biggestClimber, biggestFaller, breaks, demoField, demoLastWeek, entryOf, historyOf, ligueOne, MOVE, timeLeft, movesOf, weekStart, type Move, KINDS, monthKey, pastPodiums, rank, RULES, SIZES, worst, type Asset, type Break, type Entry, type Hero, type Kind, type Ranked, type Size, type Tier } from "../lib/leaderboard";
-import { isOpen, joinLeague, leaveLeague, loadLeague, LEAGUE_MIN, type League } from "../lib/leagueApi";
+import { joinLeague, realCount, leaveLeague, loadLeague, LEAGUE_MIN, type League } from "../lib/leagueApi";
 import LeaderboardShare from "./LeaderboardShare";
 const EntryScene = lazy(() => import("./EntryScene")); // the arena the board is entered through
 import FireBorder from "./FireBorder";
@@ -80,7 +80,7 @@ const TXT = {
   join: X("Join the competition", "شارك في المسابقة", "Participer"),
   joined: X("You're in", "أنت مشارك", "Vous participez"),
   starts: X("The league starts at {m} traders: {n}/{m}", "الدوري يبدا كي يوصلو {m} متداولين: {n}/{m}", "La ligue démarre à {m} traders : {n}/{m}"),
-  startsSub: X("Until then, the table is an example.", "لين يوصلو، الجدول هذا مثال.", "D'ici là, le tableau est un exemple."),
+  startsSub: X("Until then, sample traders fill the table.", "لين يوصلو، متداولين تجريبيين يعمّرو الجدول.", "D'ici là, des traders fictifs remplissent le tableau."),
   joinTitle: X("Join the league", "ادخل للدوري", "Rejoindre la ligue"),
   joinWhy: X("Your month is computed from your synced trades every night at 00:00. Others see your name, hero, country, city and percentages, never your balance or $.", "شهرك يتحسب من صفقاتك المتزامنة كل ليلة على 00:00. الناس يشوفو اسمك، البطل، البلاد، المدينة والنسب، عمرهم ما يشوفو رصيدك ولا الدولارات.", "Votre mois est calculé chaque nuit à 00:00 à partir de vos trades synchronisés. Les autres voient nom, héros, pays, ville et pourcentages, jamais votre solde ni vos $."),
   pseudo: X("League name (optional)", "اسم في الدوري (اختياري)", "Nom dans la ligue (facultatif)"),
@@ -386,9 +386,13 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
 
   const [kind, setKind] = useState<Kind>(() => mine?.kind ?? "live");
   const [size, setSize] = useState<Size>(() => mine?.size ?? "small");
-  // a division plays for real from LEAGUE_MIN members: one table per kind of account, no size split and no Ligue 1 / 2 yet
-  const members = real?.board[kind] ?? [];
-  const live = isOpen(members);
+  // The database's table for the kind: one per kind of account, no size split and no Ligue 1 / 2 yet. Until it has
+  // LEAGUE_MIN real traders, sample traders fill it (the database drops them by itself at 4). With no database
+  // (offline, or the SQL not run yet), the page's own example stays.
+  const board = real?.board[kind] ?? [];
+  const live = board.length > 0;
+  const nReal = realCount(board);
+  const open = nReal >= LEAGUE_MIN;
   const preview = !live; // in the example, your own month is shown among the sample traders, joined or not
   // the two leagues: this month's Ligue 1 is last month's top 26 of the division (your own month included)
   const l1 = useMemo(() => ligueOne(kind, size, month, preview && acc ? entryOf(acc, trades, lastMonth, { name: name || T(TXT.you), hero, showMoney, prop: isProp }) : null),
@@ -397,10 +401,14 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
   const [league, setLeague] = useState<1 | 2>(() => (mine ? myLeague : 1));
   const inLeague = (e: Entry) => live || (league === 1 ? l1.has(e.id) : !l1.has(e.id));
   const field = useMemo(() => {
-    if (live) return members;
+    if (live) {
+      const list = board.map((e) => (e.me ? { ...e, hero } : e)); // your own row wears your GLORIA hero
+      // not in yet: your own month as a preview among the samples
+      return !joined && !open && mine && mine.kind === kind ? [...list, { ...mine, profit: null }] : list;
+    }
     const list = demoField(kind, size, month);
     return (preview && mine && mine.kind === kind && mine.size === size ? [...list, mine] : list).filter(inLeague);
-  }, [kind, size, month, joined, mine, league, l1, live, members]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, size, month, joined, mine, league, l1, live, board, open, hero]); // eslint-disable-line react-hooks/exhaustive-deps
   const ranked = useMemo(() => rank(field), [field]);
   // where the table stood when the week began
   const week = weekStart(now);
@@ -530,13 +538,13 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
       </section>
 
       {/* until the division has enough real traders: say so, and that the table is an example */}
-      {!live && real && (
+      {!open && real && (
         <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-[#e6b84a]/35 bg-[#e6b84a]/[0.06] px-4 py-3">
           <span className="flex gap-1" aria-hidden="true">
-            {Array.from({ length: LEAGUE_MIN }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < members.length ? "bg-[#e6b84a] shadow-[0_0_6px_#e6b84a]" : "border border-[#e6b84a]/50"}`} />)}
+            {Array.from({ length: LEAGUE_MIN }, (_, i) => <span key={i} className={`h-2.5 w-2.5 rounded-full ${i < nReal ? "bg-[#e6b84a] shadow-[0_0_6px_#e6b84a]" : "border border-[#e6b84a]/50"}`} />)}
           </span>
           <span className="min-w-0 flex-1 text-sm">
-            <b className="text-text">{fill(T(TXT.starts), { n: members.length, m: LEAGUE_MIN })}</b> <span className="text-muted">· {T(TXT[kind])} · {T(TXT.startsSub)}</span>
+            <b className="text-text">{fill(T(TXT.starts), { n: nReal, m: LEAGUE_MIN })}</b> <span className="text-muted">· {T(TXT[kind])} · {T(TXT.startsSub)}</span>
           </span>
           {!joined && acc && <button type="button" onClick={() => setJoining(true)} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-4 text-sm font-bold text-[#1a1205] transition hover:brightness-110"
             style={{ background: "linear-gradient(135deg, #f3d27a, #e6b84a 50%, #b98a22)" }}><Check size={14} />{T(TXT.joinTitle)}</button>}

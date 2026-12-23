@@ -45,6 +45,8 @@ export interface Entry {
   country?: string; // ISO 3166-1 alpha-2, lower case (for the flag)
   city?: string;
   me?: boolean;
+  /** A sample trader of the league's example (shown until a division has enough real traders). */
+  sample?: boolean;
   /** Last month's champion (the #1 of the division): wears the Elf this month as a trophy, whatever GLORIA says. */
   crowned?: boolean;
 }

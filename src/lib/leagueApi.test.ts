@@ -1,6 +1,6 @@
 // Run: npx tsx src/lib/leagueApi.test.ts
 import assert from "node:assert/strict";
-import { entryFromRow, isOpen, LEAGUE_MIN } from "./leagueApi";
+import { dressSamples, entryFromRow, isOpen, LEAGUE_MIN, realCount } from "./leagueApi";
 import { breaks, rank } from "./leaderboard";
 
 let pass = 0, fail = 0;
@@ -33,6 +33,22 @@ test("a division opens at 4 members", () => {
   assert.equal(LEAGUE_MIN, 4);
   const four = Array.from({ length: 4 }, (_, i) => entryFromRow(row({ public_id: String(i) })));
   assert.equal(isOpen(four.slice(0, 3)), false); assert.equal(isOpen(four), true); assert.equal(isOpen(undefined), false);
+});
+
+test("samples do not count toward the 4", () => {
+  const list = [...Array.from({ length: 3 }, (_, i) => entryFromRow(row({ public_id: "r" + i }))), ...Array.from({ length: 30 }, (_, i) => entryFromRow(row({ public_id: "s" + i, sample: true })))];
+  assert.equal(realCount(list), 3); assert.equal(isOpen(list), false);
+  assert.equal(entryFromRow(row({ sample: true })).sample, true); assert.equal(entryFromRow(row()).sample, undefined);
+});
+test("the sample risk reaches the rules", () => {
+  assert.deepEqual(breaks(entryFromRow(row({ max_risk: "12.5" }))), ["risk"]); assert.equal(entryFromRow(row({ max_risk: null })).maxRisk, null);
+});
+test("last month's #1 sample wears the Elf; real members keep their hero", () => {
+  const last = [entryFromRow(row({ public_id: "s1", sample: true, return_pct: "20" })), entryFromRow(row({ public_id: "s2", sample: true, return_pct: "5" }))];
+  const now = [entryFromRow(row({ public_id: "s1", sample: true })), entryFromRow(row({ public_id: "s2", sample: true })), entryFromRow(row({ public_id: "me", hero: "tank" }))];
+  const out = dressSamples(now, last);
+  assert.equal(out[0].hero, "elf"); assert.equal(out[0].crowned, true);
+  assert.notEqual(out[1].hero, "elf"); assert.equal(out[2].hero, "tank");
 });
 
 console.log(`${pass} passed, ${fail} failed`);

@@ -3,7 +3,7 @@
 // money, and joins or leaves through two functions. A division (live / prop / demo) opens once it has LEAGUE_MIN
 // members; until then the page keeps showing the marked example.
 import { supabase } from "./supabase";
-import { HEROES, type Entry, type Hero, type Kind, type Size } from "./leaderboard";
+import { gloriaHeroOf, HEROES, rank, type Entry, type Hero, type Kind, type Size } from "./leaderboard";
 
 export const LEAGUE_MIN = 4;
 
@@ -12,6 +12,7 @@ interface Row {
   kind: Kind; size: Size; verified: boolean; return_pct: number | string; max_dd: number | string; win_rate: number;
   trades: number; days: number; best_share: number | string; assets: { symbol: string; trades: number }[] | null;
   curve: (number | string)[] | null; rank: number | null; me: boolean | null;
+  sample?: boolean | null; max_risk?: number | string | null;
 }
 
 /** A row of a view, as the page's own entry shape (numbers come back from Postgres numerics as strings). */
@@ -20,10 +21,20 @@ export function entryFromRow(r: Row): Entry {
     id: r.public_id, name: r.name, hero: (HEROES as string[]).includes(r.hero) ? (r.hero as Hero) : "rogue",
     verified: r.verified, kind: r.kind, size: r.size,
     returnPct: Number(r.return_pct), maxDD: Number(r.max_dd), winRate: r.win_rate, trades: r.trades, days: r.days,
-    bestShare: Number(r.best_share), maxRisk: null,
+    bestShare: Number(r.best_share), maxRisk: r.max_risk == null ? null : Number(r.max_risk),
     assets: r.assets ?? [], curve: (r.curve ?? []).map(Number), profit: null,
-    country: r.country ?? undefined, city: r.city ?? undefined, me: !!r.me,
+    country: r.country ?? undefined, city: r.city ?? undefined, me: !!r.me, ...(r.sample ? { sample: true } : {}),
   };
+}
+
+/** The sample traders wear GLORIA's verdict on their own month, like real traders; last month's #1 of the kind wears
+ *  the Elf as the champion's trophy. Real members keep the hero the database gives them. */
+export function dressSamples(now: Entry[], last: Entry[]): Entry[] {
+  const before = new Map(last.map((e) => [e.id, e]));
+  const champ = rank(last)[0]?.id;
+  return now.map((e) => !e.sample ? e
+    : e.id === champ ? { ...e, hero: "elf", crowned: true }
+    : { ...e, hero: gloriaHeroOf(e, (before.get(e.id)?.returnPct ?? 0) < 0) });
 }
 
 export interface League {
@@ -49,8 +60,15 @@ export async function loadLeague(month: string, pastMonths: string[]): Promise<L
   const pastBy: League["past"] = {};
   for (const r of (past.data ?? []) as Row[]) (pastBy[r.month] ??= { live: [], prop: [], demo: [] })[r.kind].push(entryFromRow(r));
   const m = ((me.data ?? []) as { account_id: string; pseudonym: string | null; is_prop: boolean }[])[0];
+  const now = byKind(((board.data ?? []) as Row[]).map(entryFromRow));
+  const last = pastMonths[0] ? pastBy[pastMonths[0]] : undefined;
+  for (const k of ["live", "prop", "demo"] as Kind[]) now[k] = dressSamples(now[k], last?.[k] ?? []);
+  for (const [i, m] of pastMonths.entries()) {
+    const p = pastBy[m];
+    if (p) for (const k of ["live", "prop", "demo"] as Kind[]) p[k] = dressSamples(p[k], pastBy[pastMonths[i + 1]]?.[k] ?? []);
+  }
   return {
-    board: byKind(((board.data ?? []) as Row[]).map(entryFromRow)),
+    board: now,
     past: pastBy,
     me: m ? { accountId: m.account_id, pseudonym: m.pseudonym, isProp: m.is_prop } : null,
   };
@@ -66,5 +84,7 @@ export async function leaveLeague(): Promise<void> {
   if (error) throw error;
 }
 
-/** Whether a division plays for real: enough members, else the page shows the example. */
-export const isOpen = (list: Entry[] | undefined) => (list?.length ?? 0) >= LEAGUE_MIN;
+/** Real traders in a list (the samples left out). */
+export const realCount = (list: Entry[] | undefined) => (list ?? []).filter((e) => !e.sample).length;
+/** Whether a division plays for real: enough real members (the database then stops sending the samples). */
+export const isOpen = (list: Entry[] | undefined) => realCount(list) >= LEAGUE_MIN;
