@@ -5,20 +5,60 @@ import "@fontsource/cinzel/400.css";
 // The MIZAN trailer, full screen, before the arena. It opens on a sound screen: browsers only let a film play with
 // its sound after a click, so the visitor is asked to turn the sound on, and that click starts the trailer, sound
 // and all. "Continue without sound" plays it muted. Skip, Escape, or the trailer's end close it.
+// The trailer is downloaded in full first (a progress ring on the emblem), so it then plays in full quality without
+// stopping to buffer; the downloaded copy is kept for the rest of the visit, so "TRAILER" reopens it at once.
 
 import { media } from "../lib/media";
 const SRC = { trailer: media("mizan-trailer.mp4"), poster: "/entry/arena-poster.jpg", logo: "/entry/mizan-gold.png" };
 const cinzel = "Cinzel, Georgia, serif";
 
+// the downloaded trailer, kept for the rest of the visit
+let cached: string | null = null;
+
+/** Downloads the trailer in full and reports the progress (0..1, or null while the size is unknown). If the download
+ *  fails, it falls back to the address itself, which the browser then streams as usual. */
+function useFullDownload(url: string) {
+  const [src, setSrc] = useState<string | null>(cached);
+  const [progress, setProgress] = useState<number | null>(cached ? 1 : 0);
+  useEffect(() => {
+    if (cached) return;
+    const stop = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch(url, { signal: stop.signal });
+        if (!res.ok || !res.body) throw new Error(String(res.status));
+        const total = Number(res.headers.get("content-length")) || 0;
+        const reader = res.body.getReader();
+        const parts: Uint8Array[] = [];
+        let got = 0;
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          parts.push(value); got += value.length;
+          setProgress(total ? Math.min(1, got / total) : null);
+        }
+        cached = URL.createObjectURL(new Blob(parts as BlobPart[], { type: "video/mp4" }));
+        setProgress(1); setSrc(cached);
+      } catch {
+        if (stop.signal.aborted) return;
+        setProgress(1); setSrc(url); // could not download it first: stream it instead
+      }
+    })();
+    return () => stop.abort();
+  }, [url]);
+  return { src, progress, ready: src != null };
+}
+
 export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
   const [stage, setStage] = useState<"gate" | "play">("gate");
   const [muted, setMuted] = useState(false);
   const film = useRef<HTMLVideoElement>(null);
+  const { src, progress, ready } = useFullDownload(SRC.trailer);
 
   // started inside the click itself, so the browser counts it as the visitor's own and lets the sound play
   const start = (withSound: boolean) => {
     const v = film.current;
-    if (!v) return;
+    if (!v || !ready) return;
     v.muted = !withSound; setMuted(!withSound);
     v.currentTime = 0;
     void v.play().catch(() => { v.muted = true; setMuted(true); void v.play().catch(onDone); });
@@ -37,11 +77,11 @@ export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[70] overflow-hidden bg-black select-none" role="dialog" aria-label="MIZAN trailer">
-      <video ref={film} src={SRC.trailer} playsInline preload="auto" onEnded={onDone} onError={onDone}
+      <video ref={film} src={src ?? undefined} playsInline preload="auto" onEnded={onDone} onError={onDone}
         className="absolute inset-0 h-full w-full object-contain" style={{ opacity: stage === "play" ? 1 : 0, transition: "opacity .6s ease" }} />
 
       {stage === "gate" && (
-        <div className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center" onClick={() => start(true)}
+        <div className={`absolute inset-0 flex flex-col items-center justify-center ${ready ? "cursor-pointer" : "cursor-progress"}`} onClick={() => start(true)}
           style={{ ["--e" as string]: "clamp(130px, 17vmin, 200px)" }}>
           {/* the arena, far away and dark, so the visitor already stands at its gate */}
           <div aria-hidden="true" className="absolute inset-0" style={{ backgroundImage: `url(${SRC.poster})`, backgroundSize: "cover", backgroundPosition: "center",
@@ -53,11 +93,21 @@ export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
 
           {/* the sound emblem; its rings pulse outward, and the words sit clear below the widest ring */}
           <div className="relative" style={{ width: "var(--e)", height: "var(--e)" }}>
-            {[0, 1, 2].map((i) => (
+            {ready && [0, 1, 2].map((i) => (
               <span key={i} aria-hidden="true" className="absolute inset-0 rounded-full"
                 style={{ border: "2px solid rgba(240,200,120,.55)", animation: `trailer-pulse 2.4s ease-out ${i * 0.8}s infinite` }} />
             ))}
-            <button type="button" aria-label="Turn on the sound and play the trailer" onClick={(e) => { e.stopPropagation(); start(true); }}
+            {/* while the trailer downloads, a gold ring fills around the emblem */}
+            {!ready && (
+              <svg aria-hidden="true" viewBox="0 0 100 100" className="absolute" style={{ inset: -14, width: "calc(100% + 28px)", height: "calc(100% + 28px)", transform: "rotate(-90deg)" }}>
+                <circle cx="50" cy="50" r="47" fill="none" stroke="rgba(240,200,120,.18)" strokeWidth="2.2" />
+                <circle cx="50" cy="50" r="47" fill="none" stroke="#f4d48c" strokeWidth="2.2" strokeLinecap="round" pathLength={100}
+                  strokeDasharray={progress == null ? "18 82" : `${progress * 100} 100`}
+                  style={{ filter: "drop-shadow(0 0 6px rgba(255,190,80,.8))", transition: "stroke-dasharray .25s linear",
+                    animation: progress == null ? "trailer-spin 1.2s linear infinite" : undefined, transformOrigin: "50% 50%" }} />
+              </svg>
+            )}
+            <button type="button" disabled={!ready} aria-label={ready ? "Turn on the sound and play the trailer" : "Loading the trailer"} onClick={(e) => { e.stopPropagation(); start(true); }}
               className="absolute inset-0 grid place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#f1cf86]"
               style={{ border: "3px solid #f4d48c", boxShadow: "0 0 24px rgba(255,190,80,.55), inset 0 0 24px rgba(255,190,80,.25)",
                 background: "radial-gradient(circle, rgba(60,40,10,.55), rgba(10,8,4,.75))" }}>
@@ -75,14 +125,14 @@ export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
               filter: "drop-shadow(0 0 12px rgba(255,180,70,.35))" }}>
               TURN ON THE SOUND
             </div>
-            <div style={{ fontFamily: cinzel, fontSize: "clamp(11px, 1vw, 17px)", letterSpacing: ".4em", paddingLeft: ".4em", color: "#e6dac0", marginTop: 12 }}>
-              CLICK TO BEGIN THE TRAILER
+            <div aria-live="polite" style={{ fontFamily: cinzel, fontSize: "clamp(11px, 1vw, 17px)", letterSpacing: ".4em", paddingLeft: ".4em", color: "#e6dac0", marginTop: 12 }}>
+              {ready ? "CLICK TO BEGIN THE TRAILER" : `LOADING THE TRAILER${progress == null ? "…" : ` ${Math.floor(progress * 100)}%`}`}
             </div>
           </div>
-          <button type="button" onClick={(e) => { e.stopPropagation(); start(false); }}
+          <button type="button" onClick={(e) => { e.stopPropagation(); if (ready) start(false); else onDone(); }}
             className="absolute bottom-[6vh] left-1/2 -translate-x-1/2 text-xs tracking-[.3em] text-[#a89a80] underline-offset-4 hover:text-[#e6dac0] hover:underline"
             style={{ fontFamily: cinzel }}>
-            continue without sound
+            {ready ? "continue without sound" : "skip the trailer"}
           </button>
         </div>
       )}
@@ -105,7 +155,8 @@ export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
           </button>
         </>
       )}
-      <style>{`@keyframes trailer-pulse { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(1.75); opacity: 0 } }`}</style>
+      <style>{`@keyframes trailer-pulse { 0% { transform: scale(1); opacity: .7 } 100% { transform: scale(1.75); opacity: 0 } }
+        @keyframes trailer-spin { to { transform: rotate(360deg) } }`}</style>
     </div>
   );
 }
