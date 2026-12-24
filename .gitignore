@@ -15,3 +15,7 @@ vitest.config.cts.timestamp-*.mjs
 dist
 *.tsbuildinfo
 supabase/.temp/
+
+# big videos live in Supabase Storage (media bucket), not in git
+public/entry/*.mp4
+!public/entry/seal-energy.mp4

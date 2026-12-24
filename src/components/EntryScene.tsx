@@ -13,8 +13,9 @@ import TrailerOverlay from "./TrailerOverlay";
 //  - click the seal (or press Enter): a burst of gold fills the screen and the Leaderboard opens
 
 const SEEN = "mizan-lb-entry-seen";
+import { media } from "../lib/media";
 const SRC = {
-  loop: "/entry/arena-loop.mp4", poster: "/entry/arena-poster.jpg",
+  loop: media("arena-loop.mp4"), poster: "/entry/arena-poster.jpg",
   energy: "/entry/seal-energy.mp4", seal: "/entry/seal.webp",
   band: "/entry/rune-band.webp", glyphs: "/entry/rune-glyphs.webp", heroes: "/entry/hero-mask.png",
 };

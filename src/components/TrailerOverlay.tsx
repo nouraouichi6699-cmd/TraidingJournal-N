@@ -6,7 +6,8 @@ import "@fontsource/cinzel/400.css";
 // its sound after a click, so the visitor is asked to turn the sound on, and that click starts the trailer, sound
 // and all. "Continue without sound" plays it muted. Skip, Escape, or the trailer's end close it.
 
-const SRC = { trailer: "/entry/mizan-trailer.mp4", poster: "/entry/arena-poster.jpg", logo: "/entry/mizan-gold.png" };
+import { media } from "../lib/media";
+const SRC = { trailer: media("mizan-trailer.mp4"), poster: "/entry/arena-poster.jpg", logo: "/entry/mizan-gold.png" };
 const cinzel = "Cinzel, Georgia, serif";
 
 export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
@@ -36,7 +37,7 @@ export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[70] overflow-hidden bg-black select-none" role="dialog" aria-label="MIZAN trailer">
-      <video ref={film} src={SRC.trailer} playsInline preload="auto" onEnded={onDone}
+      <video ref={film} src={SRC.trailer} playsInline preload="auto" onEnded={onDone} onError={onDone}
         className="absolute inset-0 h-full w-full object-contain" style={{ opacity: stage === "play" ? 1 : 0, transition: "opacity .6s ease" }} />
 
       {stage === "gate" && (
