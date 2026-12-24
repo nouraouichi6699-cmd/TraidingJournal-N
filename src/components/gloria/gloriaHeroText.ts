@@ -106,9 +106,9 @@ const INTRO: Record<HeroReason, Record<Lang, (c: IntroCtx) => string>> = {
     fr: (c) => `Pour l'instant : ${c.trades} trade${c.trades === 1 ? "" : "s"} clôturé${c.trades === 1 ? "" : "s"}. Moins de 5 trades, ou des trades sur moins de 3 jours, c'est trop peu pour lire un style : vous êtes donc ${c.name} pour le moment. Continuez : un mois plus fourni donnera une lecture plus précise.`,
   },
   elf: {
-    en: (c) => `A month above +15% with a win rate over 60%, a drawdown under 5% and a profit factor above 2.5. Rare air: the ${c.name}.`,
-    ar: (c) => `شهر فوق +15% بنسبة ربح أعلى من 60% وتراجع أقل من 5% وعامل ربح فوق 2.5. مستوى نادر: ${c.name}.`,
-    fr: (c) => `Un mois au-dessus de +15 % avec plus de 60 % de réussite, un drawdown sous 5 % et un facteur de profit au-dessus de 2,5. Air rare : ${c.name}.`,
+    en: (c) => `A month above +20% over 15 trades or more, with a win rate over 65%, a drawdown under 5% and a profit factor above 2.5. Rare air: the ${c.name}.`,
+    ar: (c) => `شهر فوق +20% على 15 صفقة أو أكثر، بنسبة ربح أعلى من 65% وتراجع أقل من 5% وعامل ربح فوق 2.5. مستوى نادر: ${c.name}.`,
+    fr: (c) => `Un mois au-dessus de +20 % sur 15 trades ou plus, avec plus de 65 % de réussite, un drawdown sous 5 % et un facteur de profit au-dessus de 2,5. Air rare : ${c.name}.`,
   },
   savage: {
     en: (c) => `The month lost more than 5% of your balance, so you are the ${c.name}. It is a starting point, not a verdict; each line below shows what to move.`,

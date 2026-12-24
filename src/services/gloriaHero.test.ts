@@ -65,7 +65,7 @@ function specDetermine(s: GloriaMonthlyStats) {
   if (ret <= 3) return "rogue";
   if (s.bestTradeShare == null || s.bestTradeShare > 50) return "rogue"; // not proven: not yet an edge
   if (s.stopRate == null || s.stopRate < 30) return "rogue";
-  if (s.totalTrades >= 10 && ret > 15 && wr != null && wr > 60 && dd != null && dd < 5 && pf != null && pf > 2.5) return "elf";
+  if (s.totalTrades >= 15 && ret > 20 && wr != null && wr > 65 && dd != null && dd < 5 && pf != null && pf > 2.5) return "elf";
   const styles: [GloriaCharacterId, boolean][] = [
     ["sniper", s.totalTrades <= 15 && wr != null && wr >= 55],
     ["assassin", s.totalTrades >= 20 && wr != null && wr >= 58 && dd != null && dd < 8],
@@ -91,7 +91,7 @@ for (let i = 0; i < 80000; i++) {
   const s: GloriaMonthlyStats = {
     month: "2026-11",
     totalTrades,
-    winRate: totalTrades === 0 ? null : near([54.99, 55, 57.99, 58, 60, 60.01], 0, 100),
+    winRate: totalTrades === 0 ? null : near([54.99, 55, 57.99, 58, 65, 65.01], 0, 100),
     maxDrawdown: totalTrades === 0 ? null : near([2.99, 3, 4.99, 5, 7.99, 8, 20, 20.01], 0, 30),
     avgRR: rnd() < 0.1 ? null : near([0, 0.5], -1, 1.2),
     profitFactor: rnd() < 0.05 ? null : near([0.79, 0.8, 1.2, 1.21, 1.8, 1.81, 2.5, 2.51], 0, 6),
@@ -102,7 +102,7 @@ for (let i = 0; i < 80000; i++) {
     previousWeekWasLoss: rnd() < 0.4,
     stopRate: rnd() < 0.05 ? null : near([29.99, 30], 0, 100),
     netPnl: (rnd() - 0.4) * 1000,
-    returnPct: rnd() < 0.08 ? null : near([-5.01, -5, 3, 3.01, 15, 15.01], -25, 40),
+    returnPct: rnd() < 0.08 ? null : near([-5.01, -5, 3, 3.01, 20, 20.01], -25, 40),
     tradingDays: pick([1, 2, 3, 4, 10, 20]),
     bestTradeShare: rnd() < 0.1 ? null : near([50, 50.01], 0, 100),
   };
@@ -147,7 +147,9 @@ eq(heroOf({})?.primary, "sniper", "12 trades at 62%: Sniper");
 eq(heroOf({ totalTrades: 25 })?.primary, "assassin", "25 trades at 62% with a small drawdown: Assassin");
 eq(heroOf({ totalTrades: 25, maxDrawdown: 2, uniquePairsCount: 5 })?.primary, "joker", "Assassin + Mage + Tank at once -> Joker");
 eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 22, previousMonthWasLoss: true })?.primary, "elf", "the Elf comes before the Joker");
-eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 14 })?.primary !== "elf", true, "the Elf needs more than +15%");
+eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 19 })?.primary !== "elf", true, "the Elf needs more than +20%");
+eq(heroOf({ totalTrades: 25, winRate: 64, maxDrawdown: 2, profitFactor: 4, returnPct: 25 })?.primary !== "elf", true, "the Elf needs a win rate over 65%");
+eq(heroOf({ totalTrades: 14, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 25 })?.primary !== "elf", true, "the Elf needs 15 trades or more");
 eq(heroOf({ totalTrades: 3 })?.reason, "newcomer", "under 5 trades: newcomer Rogue");
 ok(pickCharacter({ ...base, totalTrades: 0 }, r0) === null, "no trades -> no pick (the service falls back to the starter)");
 ok(heroOf({ returnPct: -12 })?.secondary != null, "a Savage keeps a winning style to aim for");

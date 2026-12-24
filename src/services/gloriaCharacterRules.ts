@@ -69,7 +69,8 @@ const ENTRY = [c("trades", "gte", 5), c("days", "gte", 3)];
 /** What every winning hero needs: a winning month, no reckless drawdown, no single lucky trade, stop-losses used. */
 export const WIN_GUARDS: Criterion[] = [...ENTRY, c("return", "gt", 3), c("drawdown", "lte", 20), c("bestShare", "lte", 50), c("stopRate", "gte", 30)];
 export const CHARACTER_PATHS: Record<GloriaCharacterId, Criterion[][]> = {
-  elf: [[...WIN_GUARDS, c("trades", "gte", 10), c("return", "gt", 15), c("winRate", "gt", 60), c("drawdown", "lt", 5), c("profitFactor", "gt", 2.5)]],
+  // the legend: hard but reachable (about 1 winning month in 40 on the sample league)
+  elf: [[...WIN_GUARDS, c("trades", "gte", 15), c("return", "gt", 20), c("winRate", "gt", 65), c("drawdown", "lt", 5), c("profitFactor", "gt", 2.5)]],
   joker: [[...WIN_GUARDS, c("positives", "gte", 3)]],
   savage: [
     [...ENTRY, c("return", "lt", -5)],
