@@ -5,24 +5,44 @@ import "@fontsource/cinzel/400.css";
 // The MIZAN trailer, full screen, before the arena. It opens on a sound screen: browsers only let a film play with
 // its sound after a click, so the visitor is asked to turn the sound on, and that click starts the trailer, sound
 // and all. "Continue without sound" plays it muted. Skip, Escape, or the trailer's end close it.
-// The trailer is downloaded in full first (a progress ring on the emblem), so it then plays in full quality without
-// stopping to buffer; the downloaded copy is kept for the rest of the visit, so "TRAILER" reopens it at once.
+// The trailer loads in full quality behind a progress ring on the emblem, and the click is accepted as soon as it can
+// play to the end without stopping (see useTrailer).
 
 import { media } from "../lib/media";
-const SRC = { trailer: media("mizan-trailer.mp4"), poster: "/entry/arena-poster.jpg", logo: "/entry/mizan-gold.png" };
+const SRC = { trailer: media("mizan-trailer-v2.mp4"), poster: "/entry/arena-poster.jpg", logo: "/entry/mizan-gold.png" };
 const cinzel = "Cinzel, Georgia, serif";
 
-// the downloaded trailer, kept for the rest of the visit
+// The trailer is a fragmented MP4 (one-second pieces; same picture and sound as the master export, re-packed with
+// ffmpeg -c copy -movflags +empty_moov+default_base_moof -frag_duration 1000000), so it can play while it downloads.
+const MIME = 'video/mp4; codecs="avc1.640028, mp4a.40.2"';
+// the trailer's length in seconds (a fragmented MP4 does not carry it): update it with the file
+const SECONDS = 75.14;
+// the whole trailer once downloaded, kept for the rest of the visit ("TRAILER" reopens it at once)
 let cached: string | null = null;
 
-/** Downloads the trailer in full and reports the progress (0..1, or null while the size is unknown). If the download
- *  fails, it falls back to the address itself, which the browser then streams as usual. */
-function useFullDownload(url: string) {
+const concat = (list: Uint8Array[]) => {
+  const out = new Uint8Array(list.reduce((n, b) => n + b.length, 0));
+  let at = 0;
+  for (const b of list) { out.set(b, at); at += b.length; }
+  return out;
+};
+
+/**
+ * Smart start. The trailer downloads in full quality, and the click is accepted as soon as the rest can arrive before
+ * the film reaches it: it measures the download speed, and once what is already loaded covers the gap (with a 25%
+ * safety margin), it is ready. On a fast connection that is 2-3 seconds; on a slow one it waits only as long as needed,
+ * then plays to the end without stopping. Progress (0..1) is measured toward that point.
+ * Browsers without MediaSource download it in full first; if anything fails it falls back to plain streaming.
+ */
+function useTrailer(url: string) {
   const [src, setSrc] = useState<string | null>(cached);
   const [progress, setProgress] = useState<number | null>(cached ? 1 : 0);
+  const [ready, setReady] = useState(cached != null);
   useEffect(() => {
     if (cached) return;
     const stop = new AbortController();
+    let isReady = false;
+    const done = () => { if (!isReady) { isReady = true; setReady(true); } setProgress(1); };
     (async () => {
       try {
         const res = await fetch(url, { signal: stop.signal });
@@ -30,30 +50,69 @@ function useFullDownload(url: string) {
         const total = Number(res.headers.get("content-length")) || 0;
         const reader = res.body.getReader();
         const parts: Uint8Array[] = [];
-        let got = 0;
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          parts.push(value); got += value.length;
-          setProgress(total ? Math.min(1, got / total) : null);
+        let got = 0, appended = 0, finished = false;
+        const t0 = performance.now();
+
+        // stream it into the player while it downloads, where the browser can
+        let ms: MediaSource | null = null, sb: SourceBuffer | null = null;
+        let queue: Uint8Array[] = [];
+        if (total && typeof MediaSource !== "undefined" && MediaSource.isTypeSupported(MIME)) {
+          ms = new MediaSource();
+          setSrc(URL.createObjectURL(ms));
+          await new Promise((r) => ms!.addEventListener("sourceopen", r, { once: true }));
+          sb = ms.addSourceBuffer(MIME);
+          ms.duration = SECONDS;
         }
+        const loaded = () => { const b = sb!.buffered; return b.length ? b.end(b.length - 1) : 0; };
+        const check = () => {
+          if (isReady || !sb) return;
+          const secs = (performance.now() - t0) / 1000, have = loaded();
+          if (secs < 1.5 || !have || !appended) { setProgress(Math.min(0.08, secs / 20)); return; }
+          // The film is played from its start; what is loaded covers `have` seconds. The rest of the film needs, on
+          // average, `per` bytes per second of film (the intro is light, the action heavier, so the average is taken
+          // over what is still to come). Downloading at `speed`, the rest arrives at `rate` seconds of film per second;
+          // under 1, the player gains on the download, and starting is safe once `have` absorbs that gap until the end.
+          const speed = got / secs / 1.25;                                      // bytes per second, pessimistic
+          const per = (total - appended) / Math.max(1, SECONDS - have);         // bytes per second of the film still to come
+          const rate = speed / per;                                             // seconds of film downloaded per second
+          const left = (total - got) / speed;                                   // seconds until the download ends
+          const need = Math.min(SECONDS, rate >= 1 ? 3 : left * (1 - rate) + 3); // seconds that must be loaded first
+          setProgress(Math.min(1, have / need));
+          if (have >= need) done();
+        };
+        const pump = () => {
+          if (!sb || !ms || sb.updating || ms.readyState !== "open") return;
+          if (queue.length) { const buf = concat(queue); queue = []; appended += buf.length; sb.appendBuffer(buf); return; }
+          if (finished) { ms.endOfStream(); done(); }
+          check();
+        };
+        sb?.addEventListener("updateend", pump);
+
+        for (;;) {
+          const { done: end, value } = await reader.read();
+          if (end) break;
+          parts.push(value); got += value.length;
+          if (sb) { queue.push(value); pump(); } else setProgress(total ? got / total : null);
+        }
+        finished = true;
         cached = URL.createObjectURL(new Blob(parts as BlobPart[], { type: "video/mp4" }));
-        setProgress(1); setSrc(cached);
+        if (sb) pump();
+        else { setSrc(cached); done(); }
       } catch {
         if (stop.signal.aborted) return;
-        setProgress(1); setSrc(url); // could not download it first: stream it instead
+        setSrc(url); done(); // could not stream it: let the browser play the address itself
       }
     })();
     return () => stop.abort();
   }, [url]);
-  return { src, progress, ready: src != null };
+  return { src, progress, ready };
 }
 
 export default function TrailerOverlay({ onDone }: { onDone: () => void }) {
   const [stage, setStage] = useState<"gate" | "play">("gate");
   const [muted, setMuted] = useState(false);
   const film = useRef<HTMLVideoElement>(null);
-  const { src, progress, ready } = useFullDownload(SRC.trailer);
+  const { src, progress, ready } = useTrailer(SRC.trailer);
 
   // started inside the click itself, so the browser counts it as the visitor's own and lets the sound play
   const start = (withSound: boolean) => {
