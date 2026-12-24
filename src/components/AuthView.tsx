@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Eye, EyeOff, Lock } from "lucide-react";
 import { useReduceMotion } from "../useSettings";
 import { supabase } from "../lib/supabase";
 import LoginChart, { type Anchor, type LoginChartHandle } from "./LoginChart";
@@ -6,12 +7,9 @@ import NewsCandle, { type NewsKind } from "./NewsCandle";
 import { languages, type Key } from "../i18n";
 import type { Lang } from "../types";
 
-const GOLD = "#C99520"; // the wordmark on white
-const GOLD_LINK = "#9A6B12"; // darker, so a link stays readable on white
 const GOLD_BTN = "#F5B83D";
 const BLACK = "#0b0b0c";
 const FRAME = "#2c2c2a"; // the window frame around the dashboard picture
-const SOFT = "#F3F2EE"; // the light provider pills
 const SHOT = "/login/dashboard.webp";
 
 // Providers are only called once they are listed here, so the buttons can ship before Supabase is set up.
@@ -21,6 +19,17 @@ const CELEBRATE_MS = 1500;
 const ERUPT_MS = 350; // the green candle's run to the top, before the panel starts rearranging
 
 const field = "w-full rounded-full border px-4 py-2.5 text-sm outline-none transition placeholder:text-[#9a9a9a] focus:border-[#C99520]";
+
+// The form side follows the theme chosen on this device (dark unless "light" was picked); the chart panel is black in both.
+const LIGHT = { bg: "#ffffff", ink: "#141414", sub: "#5d5d5d", field: "#fafafa", line: "#dcdcdc", soft: "#F3F2EE", rule: "#e4e4e4", muted: "#8b8b8b", link: "#9A6B12", gold: "#C99520" };
+const DARK = { bg: "#0b0a0d", ink: "#f1ead9", sub: "#a89a80", field: "#141218", line: "#2e2a24", soft: "#17151a", rule: "#2a2620", muted: "#7d7465", link: "#e2b867", gold: "#e2b867" };
+const pickTheme = () => {
+  try {
+    const forced = new URLSearchParams(location.search).get("authTheme");
+    if (forced === "light" || forced === "dark") return forced === "dark";
+    return (localStorage.getItem("mizan-theme") ?? "dark") !== "light";
+  } catch { return true; }
+};
 const provider = "flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-2.5 text-sm font-medium transition hover:brightness-95 disabled:opacity-60";
 
 const GoogleMark = () => (
@@ -67,6 +76,9 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
   const chart = useRef<LoginChartHandle | null>(null);
   const form = useRef<HTMLFormElement | null>(null);
   const still = !!useReduceMotion();
+  const [dark] = useState(pickTheme);
+  const C = dark ? DARK : LIGHT;
+  const [show, setShow] = useState(false);
 
   // The giant candle starts from wherever the chart has the price right now. Reduced motion skips it entirely.
   const news = (kind: NewsKind) => {
@@ -154,19 +166,20 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
     // ltr whatever the language, so the two columns never trade sides; only the text inside the form turns around.
     // The white sits on this root alone: the black panel needs something behind its cut corner, and no other
     // screen should inherit a light background.
-    <div dir="ltr" className="flex min-h-screen flex-col bg-white lg:flex-row">
+    <div dir="ltr" className="flex min-h-screen flex-col lg:flex-row" style={{ background: C.bg }}>
       {/* The form: under the chart band on a phone, the left column on a desktop. It stays put on sign-in. */}
       <section className="order-2 flex flex-col justify-center px-6 py-10 sm:px-10 lg:order-1 lg:w-[42%] lg:px-10">
         <div dir={lang === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-[360px] flex-col items-center text-center">
           {/* The wordmark, in the same three faces as the loading screen. */}
           <div aria-hidden="true" className="flex flex-col items-center" dir="ltr">
-            <span style={{ fontFamily: "'Aref Ruqaa', serif", color: GOLD, fontSize: "clamp(28px, 7vw, 40px)", lineHeight: 1.15 }}>ميزان</span>
-            <span style={{ fontFamily: "'Cinzel', serif", fontWeight: 500, color: GOLD, fontSize: 13, letterSpacing: "0.45em", paddingInlineStart: "0.45em" }}>MIZAN</span>
-            <span style={{ fontFamily: "'Parisienne', cursive", color: GOLD, fontSize: 15, marginTop: 3 }}>by Nour Aouichi</span>
+            <img src="/entry/mizan-gold.png" alt="" draggable={false} style={{ height: 64, filter: dark ? "drop-shadow(0 0 14px rgba(255,190,80,.3))" : undefined }} />
+            <span style={{ fontFamily: "'Aref Ruqaa', serif", color: C.gold, fontSize: "clamp(26px, 6vw, 34px)", lineHeight: 1.15, marginTop: 6 }}>ميزان</span>
+            <span style={{ fontFamily: "'Cinzel', serif", fontWeight: 500, color: C.gold, fontSize: 13, letterSpacing: "0.45em", paddingInlineStart: "0.45em" }}>MIZAN</span>
+            <span style={{ fontFamily: "'Parisienne', cursive", color: C.gold, fontSize: 15, marginTop: 3 }}>by Nour Aouichi</span>
           </div>
 
-          <h1 className="mt-7 font-heading text-2xl font-bold text-[#141414]">{head[0]}</h1>
-          <p className="mt-1.5 text-sm text-[#5d5d5d]">{head[1]}</p>
+          <h1 className="mt-6 font-heading text-2xl font-bold" style={{ color: C.ink }}>{head[0]}</h1>
+          <p className="mt-1.5 text-sm" style={{ color: C.sub }}>{head[1]}</p>
 
           <form ref={form} onSubmit={submit} className="mt-7 flex w-full flex-col gap-3">
             {/* The placeholders carry the names on screen; the labels stay for anything that reads the page. */}
@@ -175,27 +188,34 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
               <input
                 id="au-email" className={field} type="email" required autoComplete="email" placeholder={t("email")} value={email}
                 onChange={(e) => { setEmail(e.target.value); typed(); }}
-                style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
+                style={{ borderColor: C.line, background: C.field, color: C.ink }}
               />
             </>}
             {mode !== "forgot" && <>
               <label className="sr-only" htmlFor="au-password">{mode === "reset" ? t("newPassword") : t("password")}</label>
-              <input
-                id="au-password" className={field} type="password" required minLength={6} placeholder={mode === "reset" ? t("newPassword") : t("password")}
-                autoComplete={mode === "in" ? "current-password" : "new-password"} value={password}
-                onChange={(e) => { setPassword(e.target.value); typed(); }}
-                style={{ borderColor: "#dcdcdc", background: "#fafafa", color: "#141414" }}
-              />
+              <div className="relative">
+                <input
+                  id="au-password" className={`${field} pe-11`} type={show ? "text" : "password"} required minLength={6} placeholder={mode === "reset" ? t("newPassword") : t("password")}
+                  autoComplete={mode === "in" ? "current-password" : "new-password"} value={password}
+                  onChange={(e) => { setPassword(e.target.value); typed(); }}
+                  style={{ borderColor: C.line, background: C.field, color: C.ink }}
+                />
+                {/* show / hide what was typed */}
+                <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show}
+                  className="absolute end-3 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full transition hover:opacity-80" style={{ color: C.muted }}>
+                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </>}
 
             {mode === "in" && (
-              <button type="button" onClick={() => go("forgot")} className="mx-auto text-xs font-medium underline-offset-2 hover:underline" style={{ color: GOLD_LINK }}>
+              <button type="button" onClick={() => go("forgot")} className="mx-auto text-xs font-medium underline-offset-2 hover:underline" style={{ color: C.link }}>
                 {t("forgotPassword")}
               </button>
             )}
 
             {/* Politely announced, so a screen reader is not interrupted mid-sentence. */}
-            <p role="status" aria-live="polite" className="min-h-5 text-center text-xs font-medium" style={{ color: msg?.ok ? GOLD_LINK : "#C0392B" }}>
+            <p role="status" aria-live="polite" className="min-h-5 text-center text-xs font-medium" style={{ color: msg?.ok ? C.link : "#e05a4a" }}>
               {msg?.text ?? ""}
             </p>
 
@@ -209,24 +229,24 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
           </form>
 
           {mode === "forgot" && (
-            <button type="button" onClick={() => go("in")} className="mt-6 text-xs font-medium underline-offset-2 hover:underline" style={{ color: GOLD_LINK }}>
+            <button type="button" onClick={() => go("in")} className="mt-6 text-xs font-medium underline-offset-2 hover:underline" style={{ color: C.link }}>
               {t("backToSignIn")}
             </button>
           )}
           {(mode === "in" || mode === "up") && <>
 
           <div aria-hidden="true" className="my-5 flex w-full items-center gap-3">
-            <span className="h-px flex-1" style={{ background: "#e4e4e4" }} />
-            <span className="text-xs text-[#8b8b8b]">{t("orDivider")}</span>
-            <span className="h-px flex-1" style={{ background: "#e4e4e4" }} />
+            <span className="h-px flex-1" style={{ background: C.rule }} />
+            <span className="text-xs" style={{ color: C.muted }}>{t("orDivider")}</span>
+            <span className="h-px flex-1" style={{ background: C.rule }} />
           </div>
 
           {/* Short labels on screen, the full sentence left as the accessible name. */}
           <div className="flex w-full gap-2.5">
-            <button type="button" disabled={busy} aria-label={t("withGoogle")} onClick={() => void oauth("google")} className={provider} style={{ background: SOFT, color: "#141414" }}>
+            <button type="button" disabled={busy} aria-label={t("withGoogle")} onClick={() => void oauth("google")} className={provider} style={{ background: C.soft, color: C.ink, border: dark ? `1px solid ${C.line}` : undefined }}>
               <GoogleMark />Google
             </button>
-            <button type="button" disabled={busy} aria-label={t("withFacebook")} onClick={() => void oauth("facebook")} className={provider} style={{ background: SOFT, color: "#141414" }}>
+            <button type="button" disabled={busy} aria-label={t("withFacebook")} onClick={() => void oauth("facebook")} className={provider} style={{ background: C.soft, color: C.ink, border: dark ? `1px solid ${C.line}` : undefined }}>
               <FacebookMark />Facebook
             </button>
           </div>
@@ -235,19 +255,24 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
             type="button"
             onClick={() => { setMode(mode === "in" ? "up" : "in"); setMsg(null); }}
             className="mt-6 text-xs font-medium underline-offset-2 hover:underline"
-            style={{ color: GOLD_LINK }}
+            style={{ color: C.link }}
           >
             {mode === "in" ? t("noAccount") : t("haveAccount")}
           </button>
           </>}
 
+          {/* a line of trust under the form */}
+          <p className="mt-6 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: C.muted }}>
+            <Lock size={11} />Your journal is private · Free to start
+          </p>
+
           {onLang && (
-            <div className="mt-6 flex items-center justify-center gap-1.5" dir="ltr">
+            <div className="mt-4 flex items-center justify-center gap-1.5" dir="ltr">
               {languages.map((l) => (
                 <button
                   key={l.code} type="button" onClick={() => onLang(l.code)} aria-pressed={lang === l.code}
                   className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
-                  style={lang === l.code ? { borderColor: GOLD, background: GOLD, color: "#fff" } : { borderColor: "#dcdcdc", color: "#6b6b6b" }}
+                  style={lang === l.code ? { borderColor: C.gold, background: C.gold, color: dark ? "#1a1205" : "#fff" } : { borderColor: C.line, color: C.muted }}
                 >
                   {l.code.toUpperCase()}
                 </button>
