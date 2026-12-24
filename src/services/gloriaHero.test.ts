@@ -1,10 +1,9 @@
 // Run: npx tsx src/services/gloriaHero.test.ts
 // Checks the pure parts of the scheduled-hero system (no Supabase, no DOM):
 //  1. gloriaHeroSchedule: weekly (Saturday 00:00 UTC) / monthly / initial due-checks and the next-date helpers.
-//  2. gloriaCharacterRules: the refactored pickCharacter/determineCharacters behaves exactly like the original
-//     hard-coded implementation (kept below as legacyDetermine) over a large randomized sweep -- the refactor moved
-//     the thresholds into a data table, and this guards against any drift.
-//  3. characterProgress: 100% only when a path is fully met, always < 100 otherwise, monotone toward the target.
+//  2. gloriaCharacterRules: the table-driven pickCharacter gives exactly the rules written out plainly (specDetermine)
+//     over a large randomized sweep.
+//  3. the cases that started the December 2026 rules, and characterProgress (100% only when a path is fully met).
 import assert from "node:assert/strict";
 import type { GloriaRadarStats } from "../types/gloria";
 import type { GloriaCharacterId, GloriaMonthlyStats } from "./gloriaCharacterService";
@@ -52,38 +51,35 @@ eq(nextUpdateAt("2026-11-18T10:00:00Z", at("2026-11-19T00:00:00Z")).toISOString(
 eq(nextUpdateAt("2026-11-29T10:00:00Z", at("2026-11-29T12:00:00Z")).toISOString(), "2026-12-01T00:00:00.000Z", "month start comes first (Dec 1 is before Saturday Dec 5)");
 eq(nextUpdateAt("2026-11-26T10:00:00Z", at("2026-11-27T00:00:00Z")).toISOString(), "2026-11-28T00:00:00.000Z", "Saturday Nov 28 comes before Dec 1");
 
-// -- 2. legacy equivalence --------------------------------------------------------------------------------------
-// Copy of determineCharacters + scorePositives as they were before the rules table existed (same structure and
-// tie-break maths), with the avgRR thresholds re-tuned from the old payoff-ratio scale to average R per trade,
-// plus the two later Savage shapes (no stop-loss, over-trading) and the Healer's losing-week path.
-function legacyDetermine(s: GloriaMonthlyStats, radar: GloriaRadarStats) {
+// -- 2. the rules, written out plainly ----------------------------------------------------------------------------
+// The hero rules as the user agreed them (December 2026), written as plain ifs, independent of the CHARACTER_PATHS
+// table: the sweep below checks the table-driven pickCharacter gives exactly the same answer.
+//  < 5 trades: Rogue | return < -5%: Savage | -5%..+3%: Rogue | > +3%: Elf, else Joker (3+ styles), else the first
+//  style in the order Healer, Sniper, Assassin, Mage, Tank, else Warrior. No balance known: the profit factor decides.
+function specDetermine(s: GloriaMonthlyStats) {
   if (s.totalTrades === 0) return null;
-  if (s.totalTrades < 5) return { primary: "rogue" as GloriaCharacterId, secondary: null };
-  const allAbove70 = Object.values(radar).every((v) => v > 70);
-  if (allAbove70 && s.winRate != null && s.winRate > 60 && s.maxDrawdown != null && s.maxDrawdown < 5 && s.avgRR != null && s.avgRR > 0.7) return { primary: "elf" as GloriaCharacterId, secondary: null };
-  const savageNumbers = s.winRate != null && s.winRate < 35 && s.maxDrawdown != null && s.maxDrawdown > 20 && s.avgRR != null && s.avgRR < -0.2;
-  const savageNoStop = s.totalTrades >= 10 && s.stopRate != null && s.stopRate < 30 && s.profitFactor != null && s.profitFactor < 1 && s.maxDrawdown != null && s.maxDrawdown > 10;
-  const savageOverTrading = s.totalTrades > 40 && s.avgRR != null && s.avgRR < 0 && s.maxDrawdown != null && s.maxDrawdown > 10;
-  if (savageNumbers || savageNoStop || savageOverTrading) return { primary: "savage" as GloriaCharacterId, secondary: null };
-  if (s.winRate != null && s.winRate >= 40 && s.winRate <= 50 && s.maxDrawdown != null && s.maxDrawdown >= 10 && s.maxDrawdown <= 15 && s.avgRR != null && s.avgRR >= -0.15 && s.avgRR <= 0.15) return { primary: "rogue" as GloriaCharacterId, secondary: null };
-  const wr = s.winRate ?? 0, dd = s.maxDrawdown ?? 0, rr = s.avgRR ?? 0, pf = s.profitFactor ?? 0;
-  const hasRR = s.avgRR != null;
-  const pairBonus = Math.min(100, s.uniquePairsCount * 20);
-  const fewTradesBonus = Math.max(0, 15 - s.totalTrades) * 2;
-  const base = [
-    { id: "warrior", qualifies: s.totalTrades >= 20 && wr > 50 && hasRR && rr > 0.1 && dd < 15, score: radar.speed * 0.4 + radar.precision * 0.3 + radar.defense * 0.3 },
-    { id: "sniper", qualifies: s.totalTrades <= 15 && wr > 55 && hasRR && rr > 0.4 && dd < 10, score: radar.precision * 0.4 + radar.power * 0.4 + radar.defense * 0.2 + fewTradesBonus },
-    { id: "tank", qualifies: wr > 50 && dd < 5 && hasRR && rr > 0.1, score: radar.defense * 0.6 + radar.precision * 0.4 },
-    { id: "healer", qualifies: (s.previousMonthWasLoss || s.previousWeekWasLoss) && wr > 55 && hasRR && rr > 0.2, score: radar.recovery * 0.6 + radar.precision * 0.4 },
-    { id: "mage", qualifies: pf > 2.5 && s.uniquePairsCount >= 4 && wr > 50 && hasRR && rr > 0.3, score: radar.intelligence * 0.4 + radar.wisdom * 0.3 + pairBonus * 0.3 },
-    { id: "assassin", qualifies: wr > 60 && hasRR && rr > 0.5 && dd < 8, score: radar.speed * 0.3 + radar.precision * 0.4 + radar.power * 0.3 },
-  ].map((c) => ({ ...c, score: c.score + (c.qualifies ? 1000 : 0) }));
-  const ranked = base.sort((a, b) => b.score - a.score);
-  // the Joker (added after the rules table): three or more positive characters reached in the same month
-  if (base.filter((c) => c.qualifies).length >= 3) return { primary: "joker" as GloriaCharacterId, secondary: ranked[0].id as GloriaCharacterId };
-  // and since the closest-profile fallback was dropped: no winning hero earned -> Rogue, closest one as the second
-  if (!ranked[0].qualifies) return { primary: "rogue" as GloriaCharacterId, secondary: ranked[0].id as GloriaCharacterId };
-  return { primary: ranked[0].id as GloriaCharacterId, secondary: ranked[1].id as GloriaCharacterId };
+  if (s.totalTrades < 5) return "rogue";
+  const wr = s.winRate, dd = s.maxDrawdown, pf = s.profitFactor;
+  let ret = s.returnPct;
+  if (ret == null) {
+    const p = pf ?? (s.netPnl > 0 ? Infinity : 0);
+    if (p < 0.8) return "savage";
+    if (p <= 1.2) return "rogue";
+    ret = 3.01;
+  }
+  if (ret < -5) return "savage";
+  if (ret <= 3) return "rogue";
+  if (s.totalTrades >= 10 && ret > 15 && wr != null && wr > 60 && dd != null && dd < 5 && pf != null && pf > 2.5) return "elf";
+  const styles: [GloriaCharacterId, boolean][] = [
+    ["healer", s.previousMonthWasLoss || s.previousWeekWasLoss],
+    ["sniper", s.totalTrades <= 15 && wr != null && wr >= 55],
+    ["assassin", wr != null && wr >= 58 && dd != null && dd < 8],
+    ["mage", s.uniquePairsCount >= 4 && pf != null && pf > 1.8],
+    ["tank", dd != null && dd < 3],
+  ];
+  const met = styles.filter(([, ok]) => ok).map(([id]) => id);
+  if (met.length >= 3) return "joker";
+  return met[0] ?? "warrior";
 }
 
 // deterministic PRNG so a failure is reproducible
@@ -95,75 +91,68 @@ const near = (vals: number[], lo: number, hi: number) => (rnd() < 0.5 ? pick(val
 
 const counts: Partial<Record<GloriaCharacterId, number>> = {};
 for (let i = 0; i < 60000; i++) {
-  const totalTrades = rnd() < 0.5 ? pick([0, 1, 4, 5, 6, 14, 15, 16, 19, 20, 21]) : Math.floor(rnd() * 45);
-  // win rate / drawdown are only ever null for a month with no closed trades (see the rules header); avgRR and
-  // profit factor can be null with trades (no wins or no losses yet)
+  const totalTrades = rnd() < 0.5 ? pick([0, 1, 4, 5, 6, 9, 10, 14, 15, 16, 19, 20, 21]) : Math.floor(rnd() * 45);
   const s: GloriaMonthlyStats = {
     month: "2026-11",
     totalTrades,
-    winRate: totalTrades === 0 ? null : near([34.9, 35, 40, 50, 50.01, 55, 60, 60.01], 0, 100),
-    maxDrawdown: totalTrades === 0 ? null : near([4.99, 5, 7.99, 8, 9.99, 10, 14.99, 15, 20, 20.01], 0, 40),
-    avgRR: rnd() < 0.1 ? null : near([-0.21, -0.2, -0.15, 0, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.51, 0.7, 0.71], -1, 1.2),
-    profitFactor: rnd() < 0.05 ? null : near([2.5, 2.51], 0, 6),
+    winRate: totalTrades === 0 ? null : near([54.99, 55, 57.99, 58, 60, 60.01], 0, 100),
+    maxDrawdown: totalTrades === 0 ? null : near([2.99, 3, 4.99, 5, 7.99, 8], 0, 30),
+    avgRR: rnd() < 0.1 ? null : near([0, 0.5], -1, 1.2),
+    profitFactor: rnd() < 0.05 ? null : near([0.79, 0.8, 1.2, 1.21, 1.8, 1.81, 2.5, 2.51], 0, 6),
     uniquePairsCount: Math.floor(rnd() * 8),
     hadRevengeTrades: rnd() < 0.5,
     followedPlanRate: rnd() < 0.5 ? null : rnd() * 100,
-    previousMonthWasLoss: rnd() < 0.4,
-    previousWeekWasLoss: rnd() < 0.3,
+    previousMonthWasLoss: rnd() < 0.3,
+    previousWeekWasLoss: rnd() < 0.2,
     stopRate: rnd() < 0.15 ? rnd() * 30 : 40 + rnd() * 60,
     netPnl: (rnd() - 0.4) * 1000,
+    returnPct: rnd() < 0.08 ? null : near([-5.01, -5, 3, 3.01, 15, 15.01], -25, 40),
   };
   const radar = calculateRadarStats(s);
-  const expected = legacyDetermine(s, radar);
+  const expected = specDetermine(s);
   const got = determineCharacters(s, radar, calculateElfMeter(radar));
   checks++;
-  assert.deepEqual(got, expected, `determineCharacters drifted from the original at i=${i}: ${JSON.stringify({ s, radar })}`);
+  assert.deepEqual(got?.primary ?? null, expected, `pickCharacter differs from the written rules at i=${i}: ${JSON.stringify(s)}`);
   if (got) counts[got.primary] = (counts[got.primary] ?? 0) + 1;
 }
 // every character is actually reachable in the sweep (otherwise the sweep would prove little)
 for (const id of Object.keys(CHARACTER_PATHS) as GloriaCharacterId[]) ok((counts[id] ?? 0) > 0, `sweep reaches ${id}: ${JSON.stringify(counts)}`);
 
-// -- 3. progress ------------------------------------------------------------------------------------------------
-const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: 500 };
+// -- 3. the cases that started it, and progress -------------------------------------------------------------------
+const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: 500, returnPct: 8 };
 const r0 = calculateRadarStats(base);
-const sniper = characterProgress("sniper", base, r0);
-ok(sniper.qualifies && sniper.percent === 100, "sniper profile -> 100%");
-
-const weak = { ...base, winRate: 30, maxDrawdown: 25, avgRR: -0.4 };
-const p = characterProgress("tank", weak, calculateRadarStats(weak));
-ok(!p.qualifies && p.percent < 100, "tank not reached with a weak month, percent < 100");
-const better = { ...weak, winRate: 45 };
-ok(characterProgress("tank", better, calculateRadarStats(better)).best.progress > p.best.progress, "improving win rate raises tank progress");
-const noRR = { ...base, avgRR: null };
-ok(characterProgress("sniper", noRR, calculateRadarStats(noRR)).best.results.find((r) => r.criterion.metric === "rr")?.progress === 0, "no average R yet (no stop-losses) -> RR criterion at 0");
-ok(characterProgress("warrior", { ...base, totalTrades: 25, winRate: 50 }, r0).percent < 100, "a strict bound exactly on the line is not 100%");
-// rogue has two paths: 3 trades satisfies the newcomer path
-const few = { ...base, totalTrades: 3 };
-ok(characterProgress("rogue", few, calculateRadarStats(few)).qualifies, "rogue newcomer path (1-4 trades) qualifies");
-ok(pickCharacter(few, calculateRadarStats(few))?.reason === "newcomer", "reason: newcomer");
+const heroOf = (x: Partial<GloriaMonthlyStats>) => { const st = { ...base, ...x }; return pickCharacter(st, calculateRadarStats(st)); };
+eq(heroOf({ totalTrades: 34, winRate: 48, maxDrawdown: 8.8, profitFactor: 1.4, returnPct: 11.44 })?.primary, "warrior", "+11% with a 48% win rate is a winner (the Warrior), never the Rogue");
+eq(heroOf({ returnPct: 2.9 })?.primary, "rogue", "+2.9%: still finding the edge -> Rogue");
+eq(heroOf({ returnPct: 3 })?.primary, "rogue", "exactly +3% is still the Rogue band");
+eq(heroOf({ returnPct: -5 })?.primary, "rogue", "exactly -5% is still the Rogue band");
+eq(heroOf({ returnPct: -5.01 })?.primary, "savage", "below -5% -> Savage");
+eq(heroOf({ returnPct: -4, maxDrawdown: 30, winRate: 10 })?.reason, "rogue", "a -4% month is the Rogue whatever the other numbers");
+ok(heroOf({ returnPct: -12 })?.secondary != null, "a Savage keeps a winning style to aim for");
+eq(heroOf({ totalTrades: 3 })?.reason, "newcomer", "under 5 trades: newcomer Rogue");
 ok(pickCharacter({ ...base, totalTrades: 0 }, r0) === null, "no trades -> no pick (the service falls back to the starter)");
-// the Joker: sniper, tank and assassin all reached at once (12 trades, 62% wins, 4% drawdown, 0.55R)
-const jp = pickCharacter(base, r0);
-ok(jp?.primary === "joker" && jp.reason === "qualified", "three positive heroes at once -> Joker");
-ok(jp?.secondary != null && jp.secondary !== "joker", "the Joker keeps a positive hero as her second");
-ok(characterProgress("joker", base, r0).qualifies, "joker progress: qualified");
-const two = { ...base, maxDrawdown: 6 }; // tank lost: sniper + assassin only
-ok(pickCharacter(two, calculateRadarStats(two))?.primary !== "joker", "two positive heroes -> not the Joker");
-ok(characterProgress("joker", two, calculateRadarStats(two)).percent < 100, "two of three -> joker progress under 100%");
-const elfish = { ...base, totalTrades: 25, winRate: 75, maxDrawdown: 2, avgRR: 0.9, profitFactor: 4, uniquePairsCount: 5, followedPlanRate: 95, previousMonthWasLoss: true };
-ok(pickCharacter(elfish, calculateRadarStats(elfish))?.primary === "elf", "the Elf still comes before the Joker");
-
-// signed progress for average R: a losing month climbs from -1R toward a gate, monotonically, and stays < 1 until met
-{
-  const prog = (avgRR: number) => characterProgress("warrior", { ...base, totalTrades: 25, winRate: 60, maxDrawdown: 4, avgRR }, calculateRadarStats({ ...base, avgRR })).best.results.find((r) => r.criterion.metric === "rr")!;
-  const [a, b, c2, d] = [-0.8, -0.3, 0.05, 0.1].map(prog);
-  ok(a.progress < b.progress && b.progress < c2.progress, "average-R progress rises as the month improves, through negative values");
-  ok(!d.met && d.progress < 1, "avgR exactly on a strict '> 0.1' gate is not met");
-  ok(prog(0.11).met, "just above the gate is met");
-  ok(prog(-5).progress === 0, "a disastrous month reads 0 progress, never negative");
-  const ceil = (avgRR: number) => characterProgress("savage", { ...base, totalTrades: 25, winRate: 30, maxDrawdown: 25, avgRR }, calculateRadarStats({ ...base, avgRR })).best.results.find((r) => r.criterion.metric === "rr")!;
-  ok(ceil(-0.5).met && !ceil(-0.1).met && ceil(0.4).progress < ceil(-0.1).progress, "savage 'avgR < -0.2' ceiling: closer as the month worsens");
-}
+// base: sniper (12 trades, 62%), assassin (62%, dd 4) -> two styles; +tank needs dd < 3
+eq(heroOf({})?.primary, "sniper", "two styles: the first in order wins (Sniper before Assassin)");
+eq(heroOf({})?.secondary, "assassin", "and the next style is the second");
+eq(heroOf({ maxDrawdown: 2 })?.primary, "joker", "three styles at once -> Joker");
+ok(characterProgress("joker", { ...base, maxDrawdown: 2 }, r0).qualifies, "joker progress: qualified");
+ok(characterProgress("joker", base, r0).percent < 100, "two of three styles -> joker progress under 100%");
+eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 22, previousMonthWasLoss: true })?.primary, "elf", "the Elf comes before the Joker and the Healer");
+eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 14 })?.primary !== "elf", true, "the Elf needs more than +15%");
+eq(heroOf({ previousMonthWasLoss: true, winRate: 50 })?.primary, "healer", "back in profit after a losing month -> Healer first");
+eq(heroOf({ previousMonthWasLoss: true })?.primary, "joker", "Healer + Sniper + Assassin -> Joker");
+eq(heroOf({ returnPct: null, profitFactor: 0.7 })?.primary, "savage", "no balance: profit factor under 0.8 -> Savage");
+eq(heroOf({ returnPct: null, profitFactor: 1.1 })?.primary, "rogue", "no balance: profit factor 0.8-1.2 -> Rogue");
+eq(heroOf({ returnPct: null, profitFactor: 2 })?.primary, "sniper", "no balance: profit factor above 1.2 -> a winning hero by style");
+// progress
+ok(characterProgress("sniper", base, r0).percent === 100, "sniper profile -> 100%");
+const loss = { ...base, returnPct: -2 };
+const p = characterProgress("warrior", loss, calculateRadarStats(loss));
+ok(!p.qualifies && p.percent < 100, "warrior not reached at -2%, percent < 100");
+ok(characterProgress("warrior", { ...base, returnPct: 1 }, r0).best.progress > p.best.progress, "a better return raises warrior progress");
+ok(characterProgress("warrior", { ...base, returnPct: 3 }, r0).percent < 100, "a strict bound exactly on the line is not 100%");
+ok(characterProgress("rogue", { ...base, totalTrades: 3 }, r0).qualifies, "rogue newcomer path (1-4 trades) qualifies");
+ok(characterProgress("warrior", { ...base, returnPct: null }, r0).best.results.find((r) => r.criterion.metric === "return")?.progress === 0, "no balance -> return criterion at 0");
 
 // calculateMonthlyStats: avgRR is the PRECISE mean R over closed trades with a valid R, outliers (R outside -3..10) left
 // out, and null until 10 such trades exist
@@ -242,10 +231,3 @@ ok(pickCharacter(elfish, calculateRadarStats(elfish))?.primary === "elf", "the E
 
 console.log(`gloriaHero.test: ${checks} checks passed`);
 
-// -- the "closest hero" fallback is gone: a slightly losing month that is neither Savage nor in the Rogue band is a Rogue
-{
-  const meh: GloriaMonthlyStats = { month: "2026-11", totalTrades: 20, winRate: 38, maxDrawdown: 18, avgRR: -0.1, profitFactor: 0.8, uniquePairsCount: 2, hadRevengeTrades: false, followedPlanRate: null, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: -120 };
-  const pk = pickCharacter(meh, calculateRadarStats(meh));
-  ok(pk?.primary === "rogue" && pk.reason === "closest", "no winning hero earned -> Rogue, not the closest winning hero");
-  ok(pk?.secondary != null && pk.secondary !== "rogue", "the closest winning hero is kept as the second");
-}

@@ -28,6 +28,9 @@ export interface GloriaMonthlyStats {
   /** The seven days immediately before the period lost money. Recovery counts from a losing week, not only a losing month. */
   previousWeekWasLoss: boolean;
   netPnl: number;
+  /** The month's net P&L as a percent of the equity it started with. null when no balance is known. Picks the hero
+   *  first: below -5% Savage, -5% to +3% Rogue (still finding the edge), above +3% a winning hero. */
+  returnPct: number | null;
 }
 
 export interface GloriaCharacterAssignmentResult {
@@ -116,6 +119,7 @@ function averageR(closed: Trade[]): { avg: number | null; used: number; flagged:
 export function calculateMonthlyStats(allTrades: Trade[], month: string, accounts: Account[] = []): GloriaMonthlyStats {
   const closed = allTrades.filter((t) => isClosedInMonth(t, month));
   const core = tradeCore(closed);
+  const equity = equityBeforeMonth(allTrades, accounts, month);
   const rAvg = averageR(closed);
 
   const revenge = tiltSplit(allTrades).afterLossBigger.some((t) => monthOf(t) === month);
@@ -139,7 +143,7 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
     month,
     totalTrades: core.n,
     winRate: core.winRate,
-    maxDrawdown: monthlyDrawdownPct(closed, equityBeforeMonth(allTrades, accounts, month)),
+    maxDrawdown: monthlyDrawdownPct(closed, equity),
     avgRR: rAvg.avg,
     rTradesUsed: rAvg.used,
     rTradesFlagged: rAvg.flagged,
@@ -151,6 +155,7 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
     previousMonthWasLoss,
     previousWeekWasLoss,
     netPnl: core.net,
+    returnPct: equity > 0 ? (core.net / equity) * 100 : null,
   };
 }
 
@@ -177,11 +182,12 @@ export function calculatePeriodStats(
   const prevClosed = prev ? allTrades.filter((t) => inRange(t, prev.from, prev.to)) : [];
   const base = accounts.reduce((sum, a) => sum + a.startBalance, 0);
   const before = allTrades.filter((t) => t.status === "closed" && t.pnl != null && day(t) !== "" && day(t) < from);
+  const equity = base + before.reduce((sum, t) => sum + (t.pnl as number), 0);
   return {
     month: from.slice(0, 7),
     totalTrades: core.n,
     winRate: core.winRate,
-    maxDrawdown: monthlyDrawdownPct(closed, base + before.reduce((sum, t) => sum + (t.pnl as number), 0)),
+    maxDrawdown: monthlyDrawdownPct(closed, equity),
     avgRR: rAvg.avg,
     rTradesUsed: rAvg.used,
     rTradesFlagged: rAvg.flagged,
@@ -197,6 +203,7 @@ export function calculatePeriodStats(
       return c.length > 0 && tradeCore(c).net < 0;
     })(),
     netPnl: core.net,
+    returnPct: equity > 0 ? (core.net / equity) * 100 : null,
   };
 }
 

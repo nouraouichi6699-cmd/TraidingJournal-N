@@ -36,7 +36,7 @@ export function calculateElfMeter(radar: GloriaRadarStats): number {
 // ── Requirements ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Which number a criterion reads. A null reading (nothing measured yet) never satisfies a criterion. `radarMin` is the weakest of the 7 radar axes (Elf wants every axis above 70). */
-export type CriterionMetric = "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "stopRate" | "radarMin" | "positives";
+export type CriterionMetric = "return" | "trades" | "winRate" | "drawdown" | "rr" | "profitFactor" | "pairs" | "prevLoss" | "stopRate" | "radarMin" | "positives";
 /** gt/gte are floors ("more than"), lt/lte are ceilings, between is an inclusive band [value, hi], flag is a yes/no. */
 export type CriterionOp = "gt" | "gte" | "lt" | "lte" | "between" | "flag";
 
@@ -51,39 +51,36 @@ export interface Criterion {
 const c = (metric: CriterionMetric, op: CriterionOp, value: number, hi?: number): Criterion => ({ metric, op, value, hi });
 
 /**
- * A character is reached when ONE of its paths has every criterion met. Most characters have a single path; Rogue
- * has two (a newcomer with 1-4 closed trades, or the break-even band). Every path but the newcomer one also needs
- * 5+ closed trades, because determineCharacters hands anyone under 5 trades the Rogue before looking at anything else.
+ * A character is reached when ONE of its paths has every criterion met.
  *
- * The gates are the ones the design sheet / the old hard-coded determineCharacters used. A null measurement fails
- * its gate. (The old positive-character code read a null drawdown as 0 and so passed "drawdown < N"; but win rate and
- * drawdown are only ever null for a month with no closed trades, which never reaches the gates, so nothing changes.)
+ * The month's return picks the family first, so the hero always matches the money:
+ *  - fewer than 5 closed trades: Rogue (a newcomer, too few to read a style);
+ *  - below -5%: Savage (a losing month);
+ *  - -5% to +3%: Rogue (around break-even, still finding the edge);
+ *  - above +3%: a winning hero. Being in profit earns one; the trading style picks which. The Elf is the legend
+ *    (big month, high win rate, tiny drawdown, strong profit factor); the Joker meets three or more styles at once;
+ *    then Healer, Sniper, Assassin, Mage, Tank, in that order; the Warrior is every other winning month.
+ * A null measurement fails its gate (no known balance means no return: see pickCharacter's fallback).
  */
+const WIN = c("return", "gt", 3);
 export const CHARACTER_PATHS: Record<GloriaCharacterId, Criterion[][]> = {
-  // Joker, the wildcard: like the card that can stand in for any other, she meets three or more of the six positive
-  // characters' gates in the same month (the Elf is checked before her, so she is the best just below it).
-  joker: [[c("trades", "gte", 5), c("positives", "gte", 3)]],
-  elf: [[c("trades", "gte", 5), c("radarMin", "gt", 70), c("winRate", "gt", 60), c("drawdown", "lt", 5), c("rr", "gt", 0.7)]],
-  // Savage is undiscipline, in three shapes. The first is the numbers saying it outright. The other two catch the
-  // behaviour it misses: trading without a stop-loss, and over-trading with no edge. Both also require the month to
-  // be LOSING -- by profit factor where there is no R to read, by average R where there is -- so a profitable trader
-  // is never demoted. Win rate is deliberately not used here: a 40% win rate with 3R winners is a style, not a fault.
-  savage: [
-    [c("trades", "gte", 5), c("winRate", "lt", 35), c("drawdown", "gt", 20), c("rr", "lt", -0.2)],
-    [c("trades", "gte", 10), c("stopRate", "lt", 30), c("profitFactor", "lt", 1), c("drawdown", "gt", 10)],
-    [c("trades", "gt", 40), c("rr", "lt", 0), c("drawdown", "gt", 10)],
-  ],
+  elf: [[c("trades", "gte", 10), c("return", "gt", 15), c("winRate", "gt", 60), c("drawdown", "lt", 5), c("profitFactor", "gt", 2.5)]],
+  joker: [[c("trades", "gte", 5), WIN, c("positives", "gte", 3)]],
+  savage: [[c("trades", "gte", 5), c("return", "lt", -5)]],
   rogue: [
     [c("trades", "between", 1, 4)],
-    [c("trades", "gte", 5), c("winRate", "between", 40, 50), c("drawdown", "between", 10, 15), c("rr", "between", -0.15, 0.15)],
+    [c("trades", "gte", 5), c("return", "between", -5, 3)],
   ],
-  warrior: [[c("trades", "gte", 20), c("winRate", "gt", 50), c("rr", "gt", 0.1), c("drawdown", "lt", 15)]],
-  sniper: [[c("trades", "between", 5, 15), c("winRate", "gt", 55), c("rr", "gt", 0.4), c("drawdown", "lt", 10)]],
-  tank: [[c("trades", "gte", 5), c("winRate", "gt", 50), c("drawdown", "lt", 5), c("rr", "gt", 0.1)]],
-  healer: [[c("trades", "gte", 5), c("prevLoss", "flag", 1), c("winRate", "gt", 55), c("rr", "gt", 0.2)]],
-  mage: [[c("trades", "gte", 5), c("profitFactor", "gt", 2.5), c("pairs", "gte", 4), c("winRate", "gt", 50), c("rr", "gt", 0.3)]],
-  assassin: [[c("trades", "gte", 5), c("winRate", "gt", 60), c("rr", "gt", 0.5), c("drawdown", "lt", 8)]],
+  healer: [[c("trades", "gte", 5), WIN, c("prevLoss", "flag", 1)]],
+  sniper: [[c("trades", "between", 5, 15), WIN, c("winRate", "gte", 55)]],
+  assassin: [[c("trades", "gte", 5), WIN, c("winRate", "gte", 58), c("drawdown", "lt", 8)]],
+  mage: [[c("trades", "gte", 5), WIN, c("pairs", "gte", 4), c("profitFactor", "gt", 1.8)]],
+  tank: [[c("trades", "gte", 5), WIN, c("drawdown", "lt", 3)]],
+  warrior: [[c("trades", "gte", 5), WIN]],
 };
+
+/** The winning styles, in the order they are chosen. The Warrior (any winning month) is the last. */
+export const STYLE_ORDER = ["healer", "sniper", "assassin", "mage", "tank"] as const;
 
 /** The 6 characters ranked by score (everything between Rogue and Elf). */
 export const POSITIVE_IDS = ["warrior", "sniper", "tank", "healer", "mage", "assassin"] as const;
@@ -94,6 +91,7 @@ export const STARTER_CHARACTER: GloriaCharacterId = "savage";
 
 export function metricValue(m: CriterionMetric, s: GloriaMonthlyStats, radar: GloriaRadarStats): number | null {
   switch (m) {
+    case "return": return s.returnPct ?? null;
     case "trades": return s.totalTrades;
     case "winRate": return s.winRate;
     case "drawdown": return s.maxDrawdown;
@@ -104,7 +102,8 @@ export function metricValue(m: CriterionMetric, s: GloriaMonthlyStats, radar: Gl
     case "prevLoss": return s.previousMonthWasLoss || s.previousWeekWasLoss ? 1 : 0;
     case "stopRate": return s.stopRate;
     case "radarMin": return Math.min(...Object.values(radar));
-    case "positives": return POSITIVE_IDS.filter((id) => qualifiesFor(id, s, radar)).length;
+    // the Joker counts styles; the Warrior (any winning month) is not a style of its own
+    case "positives": return STYLE_ORDER.filter((id) => qualifiesFor(id, s, radar)).length;
   }
 }
 
@@ -227,20 +226,32 @@ export interface CharacterPick {
   reason: HeroReason;
 }
 
-/** Pure matching logic: Elf -> Savage -> Rogue -> Joker (3+ positive characters at once) -> the best qualifying positive
- *  character -> otherwise Rogue (with the closest positive character as the second). No I/O. */
+/** Pure matching logic, no I/O: under 5 trades Rogue; then the month's return: below -5% Savage, -5% to +3% Rogue,
+ *  above +3% a winning hero (Elf, else Joker with 3+ styles, else the first style met, else Warrior). */
 export function pickCharacter(s: GloriaMonthlyStats, radar: GloriaRadarStats): CharacterPick | null {
   if (s.totalTrades === 0) return null;
   if (s.totalTrades < 5) return { primary: "rogue", secondary: null, reason: "newcomer" };
+  // the hero to aim for next, shown beside a Rogue or a Savage: the closest winning style
+  const aim = () => scorePositives(s, radar).sort((a, b) => b.score - a.score)[0].id;
+  if (s.returnPct == null) {
+    // no balance known, so no return: read the month from its profit factor instead (wins vs losses in money)
+    const pf = s.profitFactor ?? (s.netPnl > 0 ? Infinity : 0);
+    if (pf < 0.8) return { primary: "savage", secondary: aim(), reason: "savage" };
+    if (pf <= 1.2) return { primary: "rogue", secondary: aim(), reason: "rogue" };
+    return pickWinner({ ...s, returnPct: 3.01 }, radar); // a winning month: the style decides
+  }
+  if (s.returnPct < -5) return { primary: "savage", secondary: aim(), reason: "savage" };
+  if (s.returnPct <= 3) return { primary: "rogue", secondary: aim(), reason: "rogue" };
+  return pickWinner(s, radar);
+}
+
+/** A winning month: the Elf, else the Joker (3+ styles), else the first style met, else the Warrior. */
+function pickWinner(s: GloriaMonthlyStats, radar: GloriaRadarStats): CharacterPick {
   if (qualifiesFor("elf", s, radar)) return { primary: "elf", secondary: null, reason: "elf" };
-  if (qualifiesFor("savage", s, radar)) return { primary: "savage", secondary: null, reason: "savage" };
-  if (qualifiesFor("rogue", s, radar)) return { primary: "rogue", secondary: null, reason: "rogue" };
-  const ranked = scorePositives(s, radar).sort((a, b) => b.score - a.score);
-  if (qualifiesFor("joker", s, radar)) return { primary: "joker", secondary: ranked[0].id, reason: "qualified" };
-  if (ranked[0].qualifies) return { primary: ranked[0].id, secondary: ranked[1].id, reason: "qualified" };
-  // No winning hero earned: stay the Rogue until one is (a winning hero must be earned, never handed out as the
-  // "closest" profile); the closest one is kept as the second, the hero to aim for.
-  return { primary: "rogue", secondary: ranked[0].id, reason: "closest" };
+  const met = STYLE_ORDER.filter((id) => qualifiesFor(id, s, radar));
+  if (met.length >= 3) return { primary: "joker", secondary: met[0], reason: "qualified" };
+  if (met.length) return { primary: met[0], secondary: met[1] ?? "warrior", reason: "qualified" };
+  return { primary: "warrior", secondary: null, reason: "qualified" };
 }
 
 /** Same pick without the reason. `elfMeter` is accepted for call-site compatibility; the Elf gate reads the radar itself. */

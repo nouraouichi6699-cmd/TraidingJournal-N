@@ -106,24 +106,24 @@ const INTRO: Record<HeroReason, Record<Lang, (c: IntroCtx) => string>> = {
     fr: (c) => `Vous n'avez clôturé que ${c.trades} trade${c.trades === 1 ? "" : "s"} pour l'instant. Moins de 5 trades, c'est trop peu pour lire un style : vous êtes donc ${c.name} pour le moment. Continuez : un mois plus fourni donnera une lecture plus précise.`,
   },
   elf: {
-    en: (c) => `Every one of your seven trader stats is above 70, and your win rate, drawdown and average R all clear the legendary bar. Rare air: the ${c.name}.`,
-    ar: (c) => `كل إحصاءاتك السبع فوق 70، ونسبة ربحك وتراجعك ومتوسط R كلها تتخطى معيار الأسطورة. مستوى نادر: ${c.name}.`,
-    fr: (c) => `Vos sept stats de trader dépassent 70, et votre taux de réussite, votre drawdown et votre R moyen passent tous le seuil légendaire. Air rare : ${c.name}.`,
+    en: (c) => `A month above +15% with a win rate over 60%, a drawdown under 5% and a profit factor above 2.5. Rare air: the ${c.name}.`,
+    ar: (c) => `شهر فوق +15% بنسبة ربح أعلى من 60% وتراجع أقل من 5% وعامل ربح فوق 2.5. مستوى نادر: ${c.name}.`,
+    fr: (c) => `Un mois au-dessus de +15 % avec plus de 60 % de réussite, un drawdown sous 5 % et un facteur de profit au-dessus de 2,5. Air rare : ${c.name}.`,
   },
   savage: {
-    en: (c) => `That reading was rough: a low win rate, a deep drawdown and a negative average R together make you the ${c.name}. It is a starting point, not a verdict; each line below shows what to move.`,
-    ar: (c) => `كانت هذه القراءة صعبة: نسبة ربح منخفضة وتراجع عميق ومتوسط R سالب جعلتك ${c.name}. إنها نقطة بداية لا حكم نهائي؛ كل سطر أدناه يوضح ما يجب تحسينه.`,
-    fr: (c) => `Cette lecture était difficile : faible taux de réussite, drawdown profond et R moyen négatif font de vous ${c.name}. C'est un point de départ, pas un verdict ; chaque ligne ci-dessous montre quoi faire bouger.`,
+    en: (c) => `The month lost more than 5% of your balance, so you are the ${c.name}. It is a starting point, not a verdict; each line below shows what to move.`,
+    ar: (c) => `خسر الشهر أكثر من 5% من رصيدك، لذلك أنت ${c.name}. إنها نقطة بداية لا حكم نهائي؛ كل سطر أدناه يوضح ما يجب تحسينه.`,
+    fr: (c) => `Le mois a perdu plus de 5 % de votre solde : vous êtes ${c.name}. C'est un point de départ, pas un verdict ; chaque ligne ci-dessous montre quoi faire bouger.`,
   },
   rogue: {
-    en: (c) => `You are hovering around break-even: win rate, drawdown and average R all sit in the neutral band, with no clear edge yet. That is the ${c.name}.`,
-    ar: (c) => `أنت قرب نقطة التعادل: نسبة الربح والتراجع ومتوسط R كلها في النطاق المحايد، بلا ميزة واضحة بعد. هذا هو ${c.name}.`,
-    fr: (c) => `Vous oscillez autour de l'équilibre : taux de réussite, drawdown et R moyen sont dans la bande neutre, sans avantage net. C'est ${c.name}.`,
+    en: (c) => `Your month sits between -5% and +3%: around break-even, not a winner or a loser yet, still finding your edge. That is the ${c.name}.`,
+    ar: (c) => `شهرك بين -5% و+3%: قرب التعادل، لست رابحاً ولا خاسراً بعد، ما زلت تبحث عن ميزتك. هذا هو ${c.name}.`,
+    fr: (c) => `Votre mois se situe entre -5 % et +3 % : autour de l'équilibre, ni gagnant ni perdant, vous cherchez encore votre avantage. C'est ${c.name}.`,
   },
   qualified: {
-    en: (c) => `You met every requirement of the ${c.name}. When more than one hero qualifies, the best-fitting one is chosen.`,
-    ar: (c) => `حققت كل متطلبات ${c.name}. عندما يتأهل أكثر من بطل، يُختار الأنسب.`,
-    fr: (c) => `Vous remplissez toutes les conditions de ${c.name}. Quand plusieurs héros se qualifient, le mieux adapté est choisi.`,
+    en: (c) => `Your month is above +3%, so you earned a winning hero, and your trading style made it the ${c.name}.`,
+    ar: (c) => `شهرك فوق +3%، فاستحققت بطلاً رابحاً، وأسلوب تداولك جعله ${c.name}.`,
+    fr: (c) => `Votre mois dépasse +3 % : vous avez gagné un héros gagnant, et votre style de trading en a fait ${c.name}.`,
   },
   closest: {
     en: (c) => `No winning hero had every requirement met for this reading, so you stay the ${c.name} until you earn one. The lines below show what is still missing.`,
@@ -137,6 +137,7 @@ export const heroIntro = (reason: HeroReason, lang: Lang, ctx: IntroCtx): string
 // ── Criteria formatting ────────────────────────────────────────────────────────────────────────────────────────
 
 export const METRIC_LABEL: Record<CriterionMetric, L> = {
+  return: { en: "Month's return", ar: "عائد الشهر", fr: "Rendement du mois" },
   trades: { en: "Closed trades", ar: "الصفقات المغلقة", fr: "Trades clôturés" },
   winRate: { en: "Win rate", ar: "نسبة الربح", fr: "Taux de réussite" },
   drawdown: { en: "Max drawdown", ar: "أقصى تراجع", fr: "Drawdown max" },
@@ -146,13 +147,13 @@ export const METRIC_LABEL: Record<CriterionMetric, L> = {
   prevLoss: { en: "Came back from a losing month or week", ar: "تعافٍ من شهر أو أسبوع خاسر", fr: "Remonté d'un mois ou d'une semaine perdante" },
   stopRate: { en: "Trades with a stop-loss", ar: "صفقات بوقف خسارة", fr: "Trades avec stop-loss" },
   radarMin: { en: "Weakest of your 7 stats", ar: "أضعف إحصاءاتك السبع", fr: "Plus faible de vos 7 stats" },
-  positives: { en: "Winning heroes reached at once", ar: "الأبطال الرابحون المحقَّقون معاً", fr: "Héros gagnants atteints à la fois" },
+  positives: { en: "Winning styles reached at once", ar: "الأساليب الرابحة المحقَّقة معاً", fr: "Styles gagnants atteints à la fois" },
 };
 
 /** Integer as-is, otherwise up to 2 decimals without trailing zeros (1.50 -> 1.5). */
 export const fmtNum = (n: number): string => String(Math.round(n * 100) / 100);
 
-const UNIT: Partial<Record<CriterionMetric, string>> = { winRate: "%", drawdown: "%", stopRate: "%", rr: "R" };
+const UNIT: Partial<Record<CriterionMetric, string>> = { return: "%", winRate: "%", drawdown: "%", stopRate: "%", rr: "R" };
 
 /** A measured value as text: "62%", "1.8", "Yes". `null` (not measurable yet) is an em dash. */
 export function fmtValue(metric: CriterionMetric, v: number | null, lang: Lang): string {
