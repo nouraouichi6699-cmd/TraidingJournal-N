@@ -107,7 +107,8 @@ is("December is season XII, Frost", seasonOf("2026-12").n === "XII" && seasonOf(
   is("only one crowned trader", f.filter((e) => e.crowned).length === 1);
   is("every other hero is GLORIA's pick", f.every((e, i) => e.crowned || e.hero === gloriaHeroOf(e, prev[i].returnPct < 0)));
   is("win rate = winning steps of the curve", f.every((e) => e.winRate === Math.round((e.curve.filter((v, k) => v > (k ? e.curve[k - 1] : 0)).length / e.trades) * 100)));
-  is("no Savage pick without a losing month on the curve", f.every((e) => e.hero !== "savage" || e.returnPct < 0));
+  is("a Savage only for a month below -5% or a drawdown above 20%", f.every((e) => e.hero !== "savage" || e.returnPct < -5 || e.maxDD > 20));
+  is("no Rogue or Savage would be shown as a winner: every winning hero is above +3%", f.every((e) => ["rogue", "savage"].includes(e.hero) || e.crowned || e.returnPct > 3));
 }
 
 console.log(`\n${pass} passed, ${fail} failed`);

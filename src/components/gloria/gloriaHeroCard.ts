@@ -8,9 +8,10 @@
 // ones with at least MIN_TRADES closed trades: the most recent such week / month / quarter / year (looking back a
 // little way), so the card is something earned, not a preview.
 import type { Account, Lang, Trade } from "../../types";
+import type { CashFlow } from "../../lib/cashflow";
 import type { GloriaMonthlyStats } from "../../services/gloriaCharacterService";
 import { calculatePeriodStats, type GloriaCharacterId } from "../../services/gloriaCharacterService";
-import { calculateRadarStats, pickCharacter } from "../../services/gloriaCharacterRules";
+import { calculateRadarStats, onMonthScale, pickCharacter } from "../../services/gloriaCharacterRules";
 import { CHARACTER_INFO, LEVEL_TEXT } from "./gloriaText";
 import { PORTRAIT_FACE, posterUrl, TIER_STYLE } from "./gloriaCharacterUi";
 
@@ -69,13 +70,14 @@ export interface PeriodHero {
 }
 
 /** The hero of the most recent completed period of this kind with at least MIN_TRADES closed trades, or null. */
-export function heroForPeriod(trades: Trade[], accounts: Account[], kind: CardPeriod, now: Date = new Date()): PeriodHero | null {
+export function heroForPeriod(trades: Trade[], accounts: Account[], kind: CardPeriod, now: Date = new Date(), flows: CashFlow[] = []): PeriodHero | null {
   for (let back = 0; back < LOOK_BACK[kind]; back++) {
     const { from, to } = completedPeriod(kind, back, now);
     const prev = completedPeriod(kind, back + 1, now);
-    const stats = calculatePeriodStats(trades, from, to, accounts, prev);
+    const stats = calculatePeriodStats(trades, from, to, accounts, prev, flows);
     if (stats.totalTrades < MIN_TRADES) continue;
-    const pick = pickCharacter(stats, calculateRadarStats(stats));
+    // a week, a quarter or a year is read on the month's scale (+1% in a week weighs like +3% in a month)
+    const pick = pickCharacter(onMonthScale(stats, kind), calculateRadarStats(stats));
     if (pick) return { kind, from, to, character: pick.primary, stats };
   }
   return null;

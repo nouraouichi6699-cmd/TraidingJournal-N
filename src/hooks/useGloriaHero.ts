@@ -7,6 +7,7 @@
 // the rest of Gloria keeps working and the hero falls back to the free starter so the game is not left without one.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Account, Trade } from "../types";
+import type { CashFlow } from "../lib/cashflow";
 import { acknowledgeReveal, syncHero, unlockedCharacters, type GloriaHeroData, type GloriaHeroHistoryEntry, type GloriaHeroState } from "../services/gloriaHeroService";
 import { STARTER_CHARACTER } from "../services/gloriaCharacterRules";
 import type { GloriaCharacterId } from "../services/gloriaCharacterService";
@@ -27,7 +28,7 @@ export interface GloriaHero {
   dismissReveal: () => void;
 }
 
-export function useGloriaHero(userId: string | null | undefined, trades: Trade[], accounts: Account[]): GloriaHero {
+export function useGloriaHero(userId: string | null | undefined, trades: Trade[], accounts: Account[], flows: CashFlow[] = []): GloriaHero {
   const [data, setData] = useState<GloriaHeroData | null>(null);
   const [loading, setLoading] = useState(!!userId);
   const [error, setError] = useState<string | null>(null);
@@ -37,6 +38,8 @@ export function useGloriaHero(userId: string | null | undefined, trades: Trade[]
   const accountsRef = useRef(accounts);
   tradesRef.current = trades;
   accountsRef.current = accounts;
+  const flowsRef = useRef(flows);
+  flowsRef.current = flows;
 
   // Once per user per mount. Deliberately not dependent on `trades`: see the header. The `cancelled` closure (not a
   // ref) gates the state writes, which keeps this safe under React 18 StrictMode's mount/cleanup/mount; syncHero's
@@ -49,7 +52,7 @@ export function useGloriaHero(userId: string | null | undefined, trades: Trade[]
     let cancelled = false;
     setLoading(true);
     setDismissed(false);
-    syncHero(userId, tradesRef.current, accountsRef.current)
+    syncHero(userId, tradesRef.current, accountsRef.current, new Date(), flowsRef.current)
       .then((d) => {
         if (cancelled) return;
         setData(d);

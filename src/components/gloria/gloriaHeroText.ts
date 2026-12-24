@@ -3,7 +3,7 @@
 import type { Lang } from "../../types";
 import type { GloriaHeroUpdateKind } from "../../types/gloria";
 import type { Criterion, CriterionMetric, HeroReason } from "../../services/gloriaCharacterRules";
-import { CHARACTER_PATHS } from "../../services/gloriaCharacterRules";
+import { CHARACTER_PATHS, WIN_GUARDS } from "../../services/gloriaCharacterRules";
 import type { GloriaCharacterId } from "../../services/gloriaCharacterService";
 import { avgRText } from "../../lib/tradeLab";
 
@@ -101,9 +101,9 @@ const INTRO: Record<HeroReason, Record<Lang, (c: IntroCtx) => string>> = {
     fr: (c) => `Vous n'avez aucun trade clôturé, donc ${c.name} vous rejoint comme héros de départ gratuit. À la première mise à jour planifiée après l'apparition d'un historique, votre héros devient celui que votre trading réel mérite.`,
   },
   newcomer: {
-    en: (c) => `You have closed only ${c.trades} trade${c.trades === 1 ? "" : "s"} so far. Under 5 trades is too few to read a style, so you are the ${c.name} for now. Keep trading: a fuller month gives a sharper reading.`,
-    ar: (c) => `لقد أغلقت ${c.trades} صفقة فقط حتى الآن. أقل من 5 صفقات قليلة جداً لقراءة أسلوبك، لذا أنت ${c.name} في الوقت الحالي. واصل التداول: شهر أكثر نشاطاً يعطي قراءة أدق.`,
-    fr: (c) => `Vous n'avez clôturé que ${c.trades} trade${c.trades === 1 ? "" : "s"} pour l'instant. Moins de 5 trades, c'est trop peu pour lire un style : vous êtes donc ${c.name} pour le moment. Continuez : un mois plus fourni donnera une lecture plus précise.`,
+    en: (c) => `So far: ${c.trades} closed trade${c.trades === 1 ? "" : "s"}. Under 5 trades, or trades on fewer than 3 days, is too little to read a style, so you are the ${c.name} for now. Keep trading: a fuller month gives a sharper reading.`,
+    ar: (c) => `حتى الآن: ${c.trades} صفقة مغلقة. أقل من 5 صفقات، أو صفقات في أقل من 3 أيام، قليل جداً لقراءة أسلوبك، لذا أنت ${c.name} في الوقت الحالي. واصل التداول: شهر أكثر نشاطاً يعطي قراءة أدق.`,
+    fr: (c) => `Pour l'instant : ${c.trades} trade${c.trades === 1 ? "" : "s"} clôturé${c.trades === 1 ? "" : "s"}. Moins de 5 trades, ou des trades sur moins de 3 jours, c'est trop peu pour lire un style : vous êtes donc ${c.name} pour le moment. Continuez : un mois plus fourni donnera une lecture plus précise.`,
   },
   elf: {
     en: (c) => `A month above +15% with a win rate over 60%, a drawdown under 5% and a profit factor above 2.5. Rare air: the ${c.name}.`,
@@ -119,6 +119,21 @@ const INTRO: Record<HeroReason, Record<Lang, (c: IntroCtx) => string>> = {
     en: (c) => `Your month sits between -5% and +3%: around break-even, not a winner or a loser yet, still finding your edge. That is the ${c.name}.`,
     ar: (c) => `شهرك بين -5% و+3%: قرب التعادل، لست رابحاً ولا خاسراً بعد، ما زلت تبحث عن ميزتك. هذا هو ${c.name}.`,
     fr: (c) => `Votre mois se situe entre -5 % et +3 % : autour de l'équilibre, ni gagnant ni perdant, vous cherchez encore votre avantage. C'est ${c.name}.`,
+  },
+  reckless: {
+    en: (c) => `Your drawdown went past 20% this month. Even when the month ends in profit, putting a fifth of the account at risk is gambling, so you are the ${c.name}. Bring the drawdown under 20% first.`,
+    ar: (c) => `تجاوز تراجعك 20% هذا الشهر. حتى لو انتهى الشهر بربح، تعريض خُمس الحساب للخطر مقامرة، لذلك أنت ${c.name}. أنزل التراجع تحت 20% أولاً.`,
+    fr: (c) => `Votre drawdown a dépassé 20 % ce mois-ci. Même si le mois finit en profit, risquer un cinquième du compte, c'est jouer : vous êtes ${c.name}. Ramenez d'abord le drawdown sous 20 %.`,
+  },
+  lucky: {
+    en: (c) => `You are in profit, but one trade made more than half of it. One lucky trade is not an edge yet, so you stay the ${c.name} until the profit comes from many trades.`,
+    ar: (c) => `أنت رابح، لكن صفقة واحدة صنعت أكثر من نصف الربح. صفقة محظوظة واحدة ليست ميزة بعد، لذلك تبقى ${c.name} حتى يأتي الربح من صفقات كثيرة.`,
+    fr: (c) => `Vous êtes en profit, mais un seul trade en a fait plus de la moitié. Un trade chanceux n'est pas encore un avantage : vous restez ${c.name} jusqu'à ce que le profit vienne de nombreux trades.`,
+  },
+  noStops: {
+    en: (c) => `You are in profit, but fewer than 30% of your trades had a stop-loss. Without stops the risk is unknown, so you stay the ${c.name} until most trades carry one.`,
+    ar: (c) => `أنت رابح، لكن أقل من 30% من صفقاتك كان فيها وقف خسارة. بلا وقف خسارة يبقى الخطر مجهولاً، لذلك تبقى ${c.name} حتى تحمل أغلب صفقاتك واحداً.`,
+    fr: (c) => `Vous êtes en profit, mais moins de 30 % de vos trades avaient un stop-loss. Sans stop, le risque est inconnu : vous restez ${c.name} jusqu'à ce que la plupart de vos trades en aient un.`,
   },
   qualified: {
     en: (c) => `Your month is above +3%, so you earned a winning hero, and your trading style made it the ${c.name}.`,
@@ -138,13 +153,15 @@ export const heroIntro = (reason: HeroReason, lang: Lang, ctx: IntroCtx): string
 
 export const METRIC_LABEL: Record<CriterionMetric, L> = {
   return: { en: "Month's return", ar: "عائد الشهر", fr: "Rendement du mois" },
+  days: { en: "Trading days", ar: "أيام التداول", fr: "Jours de trading" },
+  bestShare: { en: "Best trade's share of the profit", ar: "حصة أفضل صفقة من الربح", fr: "Part du meilleur trade dans le profit" },
   trades: { en: "Closed trades", ar: "الصفقات المغلقة", fr: "Trades clôturés" },
   winRate: { en: "Win rate", ar: "نسبة الربح", fr: "Taux de réussite" },
   drawdown: { en: "Max drawdown", ar: "أقصى تراجع", fr: "Drawdown max" },
   rr: { en: "Average R per trade", ar: "متوسط R للصفقة", fr: "R moyen par trade" },
   profitFactor: { en: "Profit factor", ar: "عامل الربح", fr: "Facteur de profit" },
   pairs: { en: "Different pairs", ar: "أزواج مختلفة", fr: "Paires différentes" },
-  prevLoss: { en: "Came back from a losing month or week", ar: "تعافٍ من شهر أو أسبوع خاسر", fr: "Remonté d'un mois ou d'une semaine perdante" },
+  prevLoss: { en: "Came back from a losing month", ar: "تعافٍ من شهر خاسر", fr: "Remonté d'un mois perdant" },
   stopRate: { en: "Trades with a stop-loss", ar: "صفقات بوقف خسارة", fr: "Trades avec stop-loss" },
   radarMin: { en: "Weakest of your 7 stats", ar: "أضعف إحصاءاتك السبع", fr: "Plus faible de vos 7 stats" },
   positives: { en: "Winning styles reached at once", ar: "الأساليب الرابحة المحقَّقة معاً", fr: "Styles gagnants atteints à la fois" },
@@ -153,7 +170,7 @@ export const METRIC_LABEL: Record<CriterionMetric, L> = {
 /** Integer as-is, otherwise up to 2 decimals without trailing zeros (1.50 -> 1.5). */
 export const fmtNum = (n: number): string => String(Math.round(n * 100) / 100);
 
-const UNIT: Partial<Record<CriterionMetric, string>> = { return: "%", winRate: "%", drawdown: "%", stopRate: "%", rr: "R" };
+const UNIT: Partial<Record<CriterionMetric, string>> = { return: "%", bestShare: "%", winRate: "%", drawdown: "%", stopRate: "%", rr: "R" };
 
 /** A measured value as text: "62%", "1.8", "Yes". `null` (not measurable yet) is an em dash. */
 export function fmtValue(metric: CriterionMetric, v: number | null, lang: Lang): string {
@@ -186,13 +203,13 @@ export function fmtRequirement(k: Criterion, lang: Lang): string {
 }
 
 /** The generic "at least 5 closed trades" entry gate every non-newcomer path carries; left out of short hints. */
-const isEntryGate = (k: Criterion) => k.metric === "trades" && k.op === "gte" && k.value === 5;
+const isEntryGate = (k: Criterion) => (WIN_GUARDS.includes(k) && k.metric !== "return") || (k.metric === "trades" && k.op === "gte" && k.value === 5) || (k.metric === "days" && k.op === "gte" && k.value === 3);
 
 /** A short "what it takes" line for a locked card: the character's defining criteria, joined with " · ". */
 export function unlockHint(id: GloriaCharacterId, lang: Lang): string {
   const paths = CHARACTER_PATHS[id];
-  // Rogue's first path is the 1-4 trades newcomer shortcut; the break-even band is the one worth advertising.
-  const path = paths.length > 1 ? paths[paths.length - 1] : paths[0];
+  // Rogue: the break-even band is the one worth advertising (the others are the newcomer and the not-yet-an-edge paths)
+  const path = id === "rogue" ? paths[2] : paths[0];
   const parts = path
     .filter((k) => !isEntryGate(k))
     .map((k) => `${METRIC_LABEL[k.metric][lang]} ${fmtRequirement(k, lang)}`.trim());

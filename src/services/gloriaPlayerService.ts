@@ -1,6 +1,7 @@
 // GLORIA_RPG: the player's overall progress row (XP, rank, elf meter, radar) in gloria_player_stats.
 import { supabase } from "../lib/supabase";
 import type { Account, Trade } from "../types";
+import type { CashFlow } from "../lib/cashflow";
 import type { GloriaPlayerStats, GloriaPlayerStatsRow, GloriaRank } from "../types/gloria";
 import { GLORIA_RANK_THRESHOLDS } from "../types/gloria";
 import { calculateElfMeter, calculateMonthlyStats, calculateRadarStats, mostRecentTradingMonth } from "./gloriaCharacterService";
@@ -42,12 +43,12 @@ export async function getOrCreatePlayerStats(userId: string): Promise<GloriaPlay
  * month: a trader (or a demo/test account) with no closed trade yet this month, but real trade history before
  * it, still gets a live radar/elf meter/hero instead of flatlining at zero until the calendar turns over.
  */
-export async function updatePlayerStats(userId: string, allTrades: Trade[], accounts: Account[] = [], month: string = mostRecentTradingMonth(allTrades)): Promise<GloriaPlayerStats> {
+export async function updatePlayerStats(userId: string, allTrades: Trade[], accounts: Account[] = [], month: string = mostRecentTradingMonth(allTrades), flows: CashFlow[] = []): Promise<GloriaPlayerStats> {
   const { data: xpRows, error: xpErr } = await supabase.from("gloria_xp_log").select("xp_amount").eq("user_id", userId);
   if (xpErr) throw xpErr;
   const totalXp = (xpRows ?? []).reduce((sum, r) => sum + (r.xp_amount as number), 0);
 
-  const stats = calculateMonthlyStats(allTrades, month, accounts);
+  const stats = calculateMonthlyStats(allTrades, month, accounts, flows);
   const radarStats = calculateRadarStats(stats);
   const elfMeter = calculateElfMeter(radarStats);
 

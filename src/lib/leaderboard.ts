@@ -246,6 +246,7 @@ export function gloriaStatsOf(e: Entry, prevLoss: boolean): GloriaMonthlyStats {
     hadRevengeTrades: false, followedPlanRate: null,
     stopRate: e.maxRisk && e.trades ? (rs.length / e.trades) * 100 : null, // no risk figure: unknown, not zero
     previousMonthWasLoss: prevLoss, previousWeekWasLoss: false, netPnl: e.returnPct, returnPct: e.returnPct,
+    tradingDays: e.days, bestTradeShare: e.returnPct > 0 ? e.bestShare : null,
   };
 }
 export function gloriaHeroOf(e: Entry, prevLoss: boolean): Hero {

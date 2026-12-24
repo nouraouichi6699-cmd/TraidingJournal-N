@@ -8,6 +8,7 @@
 import { Check, ChevronLeft, Circle } from "lucide-react";
 import { useState } from "react";
 import type { Account, Lang, Trade } from "../../types";
+import type { CashFlow } from "../../lib/cashflow";
 import GloriaHeroCardModal from "./GloriaHeroCardModal";
 import type { GloriaRadarStats, GloriaStatFocus } from "../../types/gloria";
 import { characterProgress, STARTER_CHARACTER, type CriterionResult } from "../../services/gloriaCharacterRules";
@@ -88,7 +89,7 @@ interface Props {
   live: { stats: GloriaMonthlyStats; radar: GloriaRadarStats };
   onBack: () => void;
   /** Enables "Export my hero card" on the current hero's page. */
-  card?: { playerName: string; trades: Trade[]; accounts: Account[] };
+  card?: { playerName: string; trades: Trade[]; accounts: Account[]; flows?: CashFlow[] };
 }
 
 const CARD_BTN: Record<Lang, string> = { en: "Export my hero card", ar: "صدّر بطاقة بطلي", fr: "Exporter ma carte de héros" };
@@ -181,7 +182,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
         </button>
       )}
       {cardOpen && card && (
-        <GloriaHeroCardModal lang={lang} playerName={card.playerName} trades={card.trades} accounts={card.accounts} onClose={() => setCardOpen(false)} />
+        <GloriaHeroCardModal lang={lang} playerName={card.playerName} trades={card.trades} accounts={card.accounts} flows={card.flows} onClose={() => setCardOpen(false)} />
       )}
       </div>
 

@@ -4,6 +4,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ChevronRight, Lock } from "lucide-react";
 import type { Account, Lang, Trade } from "../../types";
+import type { CashFlow } from "../../lib/cashflow";
 import type { GloriaRadarStats } from "../../types/gloria";
 import { characterProgress } from "../../services/gloriaCharacterRules";
 import type { GloriaCharacterId, GloriaMonthlyStats } from "../../services/gloriaCharacterService";
@@ -21,7 +22,7 @@ export interface GloriaHeroPanelData {
   hero: GloriaHero;
   live: { stats: GloriaMonthlyStats; radar: GloriaRadarStats };
   /** What the hero card export needs (the current hero's page offers it). */
-  card?: { playerName: string; trades: Trade[]; accounts: Account[] };
+  card?: { playerName: string; trades: Trade[]; accounts: Account[]; flows?: CashFlow[] };
 }
 
 export default function CharactersTab({ lang, data, initialCharacter }: { lang: Lang; data: GloriaHeroPanelData; initialCharacter?: GloriaCharacterId | null }) {

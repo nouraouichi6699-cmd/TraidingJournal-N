@@ -9,6 +9,7 @@ import { SymbolDot } from "./SymbolIcon";
 import StormBorder from "./StormBorder";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
+import type { CashFlow } from "../lib/cashflow";
 
 type L = [string, string, string]; // en, ar, fr
 const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
@@ -346,13 +347,13 @@ function Assets({ list, T, compact }: { list: Asset[]; T: (l: L) => string; comp
   );
 }
 
-interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string }
+interface Props { lang: Lang; accounts: Account[]; trades: Trade[]; name: string; flows?: CashFlow[] }
 
 /** What the side drawer shows: a page of the history, or the rules. This month's ranking never leaves the screen. */
 type Panel = "last" | "legends" | "podium" | "worst" | "rules";
 const HISTORY: Panel[] = ["last", "legends", "podium", "worst"];
 
-export default function LeaderboardView({ lang, accounts, trades, name }: Props) {
+export default function LeaderboardView({ lang, accounts, trades, name, flows }: Props) {
   const T = (l: L) => l[lang === "en" ? 0 : lang === "ar" ? 1 : 2];
   const [panel, setPanel] = useState<Panel | null>(null);
   const [profile, setProfile] = useState<Entry | null>(null); // a trader whose profile page is open
@@ -380,7 +381,7 @@ export default function LeaderboardView({ lang, accounts, trades, name }: Props)
     return () => { on = false; };
   }, [month, pastMonths, reload]);
 
-  const hero = useMemo<Hero>(() => (analyzeMonth(trades, month, accounts)?.primary as Hero | undefined) ?? "savage", [trades, month, accounts]);
+  const hero = useMemo<Hero>(() => (analyzeMonth(trades, month, accounts, flows)?.primary as Hero | undefined) ?? "savage", [trades, month, accounts, flows]);
   const mine = useMemo<Entry | null>(() => (acc ? entryOf(acc, trades, month, { name: name || T(TXT.you), hero, showMoney, prop: isProp }) : null),
     [acc, trades, month, name, hero, showMoney, isProp]);
 

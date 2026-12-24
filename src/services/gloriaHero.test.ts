@@ -52,30 +52,26 @@ eq(nextUpdateAt("2026-11-29T10:00:00Z", at("2026-11-29T12:00:00Z")).toISOString(
 eq(nextUpdateAt("2026-11-26T10:00:00Z", at("2026-11-27T00:00:00Z")).toISOString(), "2026-11-28T00:00:00.000Z", "Saturday Nov 28 comes before Dec 1");
 
 // -- 2. the rules, written out plainly ----------------------------------------------------------------------------
-// The hero rules as the user agreed them (December 2026), written as plain ifs, independent of the CHARACTER_PATHS
-// table: the sweep below checks the table-driven pickCharacter gives exactly the same answer.
-//  < 5 trades: Rogue | return < -5%: Savage | -5%..+3%: Rogue | > +3%: Elf, else Joker (3+ styles), else the first
-//  style in the order Healer, Sniper, Assassin, Mage, Tank, else Warrior. No balance known: the profit factor decides.
+// The hero rules as agreed (December 2026), as plain ifs, independent of the CHARACTER_PATHS table: the sweep below
+// checks the table-driven pickCharacter gives exactly the same answer.
 function specDetermine(s: GloriaMonthlyStats) {
   if (s.totalTrades === 0) return null;
-  if (s.totalTrades < 5) return "rogue";
+  if (s.totalTrades < 5 || s.tradingDays < 3) return "rogue";
   const wr = s.winRate, dd = s.maxDrawdown, pf = s.profitFactor;
   let ret = s.returnPct;
-  if (ret == null) {
-    const p = pf ?? (s.netPnl > 0 ? Infinity : 0);
-    if (p < 0.8) return "savage";
-    if (p <= 1.2) return "rogue";
-    ret = 3.01;
-  }
+  if (ret == null) { const p = pf ?? (s.netPnl > 0 ? Infinity : 0); ret = p < 0.8 ? -5.01 : p <= 1.2 ? 0 : 3.01; }
   if (ret < -5) return "savage";
+  if (dd != null && dd > 20) return "savage";
   if (ret <= 3) return "rogue";
+  if (s.bestTradeShare == null || s.bestTradeShare > 50) return "rogue"; // not proven: not yet an edge
+  if (s.stopRate == null || s.stopRate < 30) return "rogue";
   if (s.totalTrades >= 10 && ret > 15 && wr != null && wr > 60 && dd != null && dd < 5 && pf != null && pf > 2.5) return "elf";
   const styles: [GloriaCharacterId, boolean][] = [
-    ["healer", s.previousMonthWasLoss || s.previousWeekWasLoss],
     ["sniper", s.totalTrades <= 15 && wr != null && wr >= 55],
-    ["assassin", wr != null && wr >= 58 && dd != null && dd < 8],
+    ["assassin", s.totalTrades >= 20 && wr != null && wr >= 58 && dd != null && dd < 8],
     ["mage", s.uniquePairsCount >= 4 && pf != null && pf > 1.8],
     ["tank", dd != null && dd < 3],
+    ["healer", s.previousMonthWasLoss],
   ];
   const met = styles.filter(([, ok]) => ok).map(([id]) => id);
   if (met.length >= 3) return "joker";
@@ -90,60 +86,88 @@ const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
 const near = (vals: number[], lo: number, hi: number) => (rnd() < 0.5 ? pick(vals) : lo + rnd() * (hi - lo));
 
 const counts: Partial<Record<GloriaCharacterId, number>> = {};
-for (let i = 0; i < 60000; i++) {
+for (let i = 0; i < 80000; i++) {
   const totalTrades = rnd() < 0.5 ? pick([0, 1, 4, 5, 6, 9, 10, 14, 15, 16, 19, 20, 21]) : Math.floor(rnd() * 45);
   const s: GloriaMonthlyStats = {
     month: "2026-11",
     totalTrades,
     winRate: totalTrades === 0 ? null : near([54.99, 55, 57.99, 58, 60, 60.01], 0, 100),
-    maxDrawdown: totalTrades === 0 ? null : near([2.99, 3, 4.99, 5, 7.99, 8], 0, 30),
+    maxDrawdown: totalTrades === 0 ? null : near([2.99, 3, 4.99, 5, 7.99, 8, 20, 20.01], 0, 30),
     avgRR: rnd() < 0.1 ? null : near([0, 0.5], -1, 1.2),
     profitFactor: rnd() < 0.05 ? null : near([0.79, 0.8, 1.2, 1.21, 1.8, 1.81, 2.5, 2.51], 0, 6),
     uniquePairsCount: Math.floor(rnd() * 8),
     hadRevengeTrades: rnd() < 0.5,
     followedPlanRate: rnd() < 0.5 ? null : rnd() * 100,
     previousMonthWasLoss: rnd() < 0.3,
-    previousWeekWasLoss: rnd() < 0.2,
-    stopRate: rnd() < 0.15 ? rnd() * 30 : 40 + rnd() * 60,
+    previousWeekWasLoss: rnd() < 0.4,
+    stopRate: rnd() < 0.05 ? null : near([29.99, 30], 0, 100),
     netPnl: (rnd() - 0.4) * 1000,
     returnPct: rnd() < 0.08 ? null : near([-5.01, -5, 3, 3.01, 15, 15.01], -25, 40),
+    tradingDays: pick([1, 2, 3, 4, 10, 20]),
+    bestTradeShare: rnd() < 0.1 ? null : near([50, 50.01], 0, 100),
   };
   const radar = calculateRadarStats(s);
   const expected = specDetermine(s);
   const got = determineCharacters(s, radar, calculateElfMeter(radar));
   checks++;
   assert.deepEqual(got?.primary ?? null, expected, `pickCharacter differs from the written rules at i=${i}: ${JSON.stringify(s)}`);
+  // and the roster's progress bars agree with the pick: the picked hero's own card reads 100%
+  if (got && expected && s.returnPct != null && got.primary !== "rogue") { checks++; assert.ok(characterProgress(got.primary, s, radar).qualifies, `progress disagrees with the pick at i=${i}: ${got.primary}`); }
   if (got) counts[got.primary] = (counts[got.primary] ?? 0) + 1;
 }
-// every character is actually reachable in the sweep (otherwise the sweep would prove little)
 for (const id of Object.keys(CHARACTER_PATHS) as GloriaCharacterId[]) ok((counts[id] ?? 0) > 0, `sweep reaches ${id}: ${JSON.stringify(counts)}`);
 
-// -- 3. the cases that started it, and progress -------------------------------------------------------------------
-const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: 500, returnPct: 8 };
+// -- 3. the loopholes, one by one, and progress --------------------------------------------------------------------
+const base: GloriaMonthlyStats = { month: "2026-11", totalTrades: 12, winRate: 62, maxDrawdown: 4, avgRR: 0.55, profitFactor: 2.8, uniquePairsCount: 3, hadRevengeTrades: false, followedPlanRate: 80, stopRate: 100, previousMonthWasLoss: false, previousWeekWasLoss: false, netPnl: 500, returnPct: 8, tradingDays: 8, bestTradeShare: 25 };
 const r0 = calculateRadarStats(base);
 const heroOf = (x: Partial<GloriaMonthlyStats>) => { const st = { ...base, ...x }; return pickCharacter(st, calculateRadarStats(st)); };
-eq(heroOf({ totalTrades: 34, winRate: 48, maxDrawdown: 8.8, profitFactor: 1.4, returnPct: 11.44 })?.primary, "warrior", "+11% with a 48% win rate is a winner (the Warrior), never the Rogue");
-eq(heroOf({ returnPct: 2.9 })?.primary, "rogue", "+2.9%: still finding the edge -> Rogue");
-eq(heroOf({ returnPct: 3 })?.primary, "rogue", "exactly +3% is still the Rogue band");
-eq(heroOf({ returnPct: -5 })?.primary, "rogue", "exactly -5% is still the Rogue band");
+eq(heroOf({ totalTrades: 34, winRate: 48, maxDrawdown: 8.8, profitFactor: 1.4, returnPct: 11.44 })?.primary, "warrior", "+11% at 48% wins is a winner (Warrior), never the Rogue");
+eq(heroOf({ returnPct: 2, maxDrawdown: 1 })?.primary, "rogue", "a Tank-like month at +2% is still the Rogue (no winning hero under +3%)");
+eq(heroOf({ returnPct: 3 })?.primary, "rogue", "exactly +3% is the Rogue band");
+eq(heroOf({ returnPct: -5 })?.primary, "rogue", "exactly -5% is the Rogue band");
 eq(heroOf({ returnPct: -5.01 })?.primary, "savage", "below -5% -> Savage");
-eq(heroOf({ returnPct: -4, maxDrawdown: 30, winRate: 10 })?.reason, "rogue", "a -4% month is the Rogue whatever the other numbers");
-ok(heroOf({ returnPct: -12 })?.secondary != null, "a Savage keeps a winning style to aim for");
+// loophole 3: one lucky trade
+eq(heroOf({ bestTradeShare: 80 })?.reason, "lucky", "one trade made 80% of the profit -> Rogue (lucky)");
+eq(heroOf({ bestTradeShare: 50 })?.primary !== "rogue", true, "exactly half from one trade is still a style");
+// loophole 4: reckless drawdown
+eq(heroOf({ maxDrawdown: 25, returnPct: 4 })?.reason, "reckless", "+4% with a 25% drawdown -> Savage (reckless)");
+eq(heroOf({ maxDrawdown: 25, returnPct: 0 })?.primary, "savage", "a flat month with a 25% drawdown -> Savage");
+// loophole 5: no stop-losses
+eq(heroOf({ stopRate: 10 })?.reason, "noStops", "winning with 10% of trades under a stop -> Rogue");
+eq(heroOf({ stopRate: 30 })?.primary !== "rogue", true, "30% with a stop is enough");
+// loophole 6: Healer needs a losing month, and comes after the other styles
+eq(heroOf({ previousWeekWasLoss: true, winRate: 50 })?.primary, "warrior", "a losing week alone does not make a Healer");
+eq(heroOf({ previousMonthWasLoss: true, winRate: 50 })?.primary, "healer", "back in profit after a losing month -> Healer");
+eq(heroOf({ previousMonthWasLoss: true, winRate: 56, totalTrades: 12, maxDrawdown: 9 })?.primary, "sniper", "a clear Sniper stays a Sniper after a losing month");
+// loophole 7: trading days
+eq(heroOf({ tradingDays: 2 })?.reason, "newcomer", "trades on 2 days only -> too little to read");
+eq(heroOf({ tradingDays: 3 })?.primary !== "rogue", true, "3 days is enough");
+// loophole 9: the Assassin is many precise trades; the Sniper few
+eq(heroOf({})?.primary, "sniper", "12 trades at 62%: Sniper");
+eq(heroOf({ totalTrades: 25 })?.primary, "assassin", "25 trades at 62% with a small drawdown: Assassin");
+eq(heroOf({ totalTrades: 25, maxDrawdown: 2, uniquePairsCount: 5 })?.primary, "joker", "Assassin + Mage + Tank at once -> Joker");
+eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 22, previousMonthWasLoss: true })?.primary, "elf", "the Elf comes before the Joker");
+eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 14 })?.primary !== "elf", true, "the Elf needs more than +15%");
 eq(heroOf({ totalTrades: 3 })?.reason, "newcomer", "under 5 trades: newcomer Rogue");
 ok(pickCharacter({ ...base, totalTrades: 0 }, r0) === null, "no trades -> no pick (the service falls back to the starter)");
-// base: sniper (12 trades, 62%), assassin (62%, dd 4) -> two styles; +tank needs dd < 3
-eq(heroOf({})?.primary, "sniper", "two styles: the first in order wins (Sniper before Assassin)");
-eq(heroOf({})?.secondary, "assassin", "and the next style is the second");
-eq(heroOf({ maxDrawdown: 2 })?.primary, "joker", "three styles at once -> Joker");
-ok(characterProgress("joker", { ...base, maxDrawdown: 2 }, r0).qualifies, "joker progress: qualified");
-ok(characterProgress("joker", base, r0).percent < 100, "two of three styles -> joker progress under 100%");
-eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 22, previousMonthWasLoss: true })?.primary, "elf", "the Elf comes before the Joker and the Healer");
-eq(heroOf({ totalTrades: 25, winRate: 75, maxDrawdown: 2, profitFactor: 4, returnPct: 14 })?.primary !== "elf", true, "the Elf needs more than +15%");
-eq(heroOf({ previousMonthWasLoss: true, winRate: 50 })?.primary, "healer", "back in profit after a losing month -> Healer first");
-eq(heroOf({ previousMonthWasLoss: true })?.primary, "joker", "Healer + Sniper + Assassin -> Joker");
+ok(heroOf({ returnPct: -12 })?.secondary != null, "a Savage keeps a winning style to aim for");
+// no balance known: the profit factor decides
 eq(heroOf({ returnPct: null, profitFactor: 0.7 })?.primary, "savage", "no balance: profit factor under 0.8 -> Savage");
 eq(heroOf({ returnPct: null, profitFactor: 1.1 })?.primary, "rogue", "no balance: profit factor 0.8-1.2 -> Rogue");
 eq(heroOf({ returnPct: null, profitFactor: 2 })?.primary, "sniper", "no balance: profit factor above 1.2 -> a winning hero by style");
+// loophole 8: the period's scale
+{
+  const { onMonthScale } = await import("./gloriaCharacterRules");
+  const wk = (r: number) => { const st = onMonthScale({ ...base, returnPct: r }, "week"); return pickCharacter(st, calculateRadarStats(st))?.primary; };
+  eq(wk(1.5), "sniper", "+1.5% in a week is a winning week");
+  eq(wk(0.9), "rogue", "+0.9% in a week is flat");
+  eq(wk(-2.5), "savage", "-2.5% in a week is a losing week");
+  const yr = (r: number) => { const st = onMonthScale({ ...base, returnPct: r }, "year"); return pickCharacter(st, calculateRadarStats(st))?.primary; };
+  eq(yr(8), "rogue", "+8% over a year is flat on the month's scale");
+  eq(yr(14), "sniper", "+14% over a year is a winning year");
+  eq(yr(-14), "rogue", "-14% over a year is still in the band");
+  eq(onMonthScale({ ...base, returnPct: 8 }, "month").returnPct, 8, "the month is unchanged");
+}
 // progress
 ok(characterProgress("sniper", base, r0).percent === 100, "sniper profile -> 100%");
 const loss = { ...base, returnPct: -2 };
@@ -151,8 +175,28 @@ const p = characterProgress("warrior", loss, calculateRadarStats(loss));
 ok(!p.qualifies && p.percent < 100, "warrior not reached at -2%, percent < 100");
 ok(characterProgress("warrior", { ...base, returnPct: 1 }, r0).best.progress > p.best.progress, "a better return raises warrior progress");
 ok(characterProgress("warrior", { ...base, returnPct: 3 }, r0).percent < 100, "a strict bound exactly on the line is not 100%");
+ok(characterProgress("warrior", { ...base, bestTradeShare: 80 }, r0).percent < 100, "a lucky month does not fill the Warrior bar");
 ok(characterProgress("rogue", { ...base, totalTrades: 3 }, r0).qualifies, "rogue newcomer path (1-4 trades) qualifies");
 ok(characterProgress("warrior", { ...base, returnPct: null }, r0).best.results.find((r) => r.criterion.metric === "return")?.progress === 0, "no balance -> return criterion at 0");
+
+// one account, deposits taken out
+{
+  const { calculateMonthlyStats } = await import("./gloriaCharacterService");
+  let n = 0;
+  const t = (acc: string, pnl: number, day: number): import("../types").Trade => ({ key: `f${n++}`, accountId: acc, no: n, symbol: "EURUSD", side: "long", qty: 1, entryTime: `2026-11-${String(day).padStart(2, "0")}T08:00:00Z`, entryPrice: 1, exitTime: `2026-11-${String(day).padStart(2, "0")}T09:00:00Z`, exitPrice: 1, pnl, returnPct: null, commission: 0, sl: 0.99, status: "closed" });
+  const acc = (id: string, bal: number) => ({ id, platform: "mt5", name: id, currency: "USD", startBalance: bal }) as import("../types").Account;
+  const live = Array.from({ length: 10 }, (_, i) => t("live", 20, 2 + i));
+  const demo = [t("demo", 5, 3), t("demo", -5, 4)];
+  const st = calculateMonthlyStats([...live, ...demo], "2026-11", [acc("live", 1000), acc("demo", 100000)]);
+  ok(st.returnPct != null && Math.abs(st.returnPct - 20) < 1e-9, `+200 on a 1,000 live beside a 100,000 demo reads +20%, not +0.2% (got ${st.returnPct})`);
+  ok(st.totalTrades === 10, "the hero reads the busiest account only");
+  const dep = [{ id: "d", accountId: "live", t: "2026-11-06T00:00:00Z", type: "deposit" as const, amount: 1000 }];
+  const withDep = calculateMonthlyStats(live, "2026-11", [acc("live", 1000)], dep);
+  // days 2-5: +80 on 1000 (+8%); the deposit on day 6 makes 2080; days 6-11: +120 on 2080 (+5.77%): time-weighted,
+  // about +14.2%, not +200 / 1000 = +20% and not +200 / 2000 = +10%
+  ok(withDep.returnPct != null && Math.abs(withDep.returnPct - ((1080 / 1000) * (2200 / 2080) - 1) * 100) < 1e-9, `a deposit is taken out of the return (got ${withDep.returnPct})`);
+  ok(st.tradingDays === 10 && Math.abs((st.bestTradeShare ?? 0) - 10) < 1e-9, "trading days and the best trade's share are measured");
+}
 
 // calculateMonthlyStats: avgRR is the PRECISE mean R over closed trades with a valid R, outliers (R outside -3..10) left
 // out, and null until 10 such trades exist

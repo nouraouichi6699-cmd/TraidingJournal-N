@@ -2,6 +2,7 @@
 // from their real trade history. See supabase/migrations/20261114_gloria_characters_reseed.sql for the roster.
 import { supabase } from "../lib/supabase";
 import type { Account, Trade } from "../types";
+import { signed, timeWeightedReturn, type CashFlow } from "../lib/cashflow";
 import type { GloriaRadarStats } from "../types/gloria";
 import { tradeCore, ticketOf } from "../lib/stats";
 import { rStats, tiltSplit } from "../lib/tradeLab";
@@ -31,6 +32,11 @@ export interface GloriaMonthlyStats {
   /** The month's net P&L as a percent of the equity it started with. null when no balance is known. Picks the hero
    *  first: below -5% Savage, -5% to +3% Rogue (still finding the edge), above +3% a winning hero. */
   returnPct: number | null;
+  /** Distinct days with a closed trade. Under 3, the period is too short to read a style. */
+  tradingDays: number;
+  /** The best winning trade as a percent of the net profit (null when the period did not make money). Over 50%, one
+   *  trade made the month: luck, not yet a style. */
+  bestTradeShare: number | null;
 }
 
 export interface GloriaCharacterAssignmentResult {
@@ -116,10 +122,47 @@ function averageR(closed: Trade[]): { avg: number | null; used: number; flagged:
   return { avg: r.avg, used: r.usedN, flagged: r.flagged.length, valid: r.validN };
 }
 
-export function calculateMonthlyStats(allTrades: Trade[], month: string, accounts: Account[] = []): GloriaMonthlyStats {
+/**
+ * The hero reads ONE account: the one with the most closed trades in the period (ties: the larger traded P&L). Mixing
+ * accounts would blur the trader: +20% on a 1,000 live account beside an idle 100,000 demo would read as +0.2%.
+ * With no trade in the period, everything is kept as it is.
+ */
+export function focusAccount(allTrades: Trade[], accounts: Account[], flows: CashFlow[], inPeriod: (t: Trade) => boolean) {
+  const tally = new Map<string, { n: number; size: number }>();
+  for (const t of allTrades) {
+    if (!inPeriod(t)) continue;
+    const x = tally.get(t.accountId) ?? { n: 0, size: 0 };
+    x.n++; x.size += Math.abs(t.pnl ?? 0);
+    tally.set(t.accountId, x);
+  }
+  if (tally.size <= 1 && accounts.length <= 1) return { trades: allTrades, accounts, flows };
+  const id = [...tally.entries()].sort((a, b) => b[1].n - a[1].n || b[1].size - a[1].size)[0]?.[0];
+  if (id == null) return { trades: allTrades, accounts, flows };
+  return { trades: allTrades.filter((t) => t.accountId === id), accounts: accounts.filter((a) => a.id === id), flows: flows.filter((f) => f.accountId === id) };
+}
+
+/** The period's return in percent on the equity it started with, deposits and withdrawals taken out (time-weighted).
+ *  null when no starting balance is known. */
+function periodReturn(equity: number, closed: Trade[], flows: CashFlow[], from: string, to: string): number | null {
+  if (!(equity > 0)) return null;
+  const inside = flows.filter((f) => f.t.slice(0, 10) >= from && f.t.slice(0, 10) <= to);
+  return timeWeightedReturn(equity, closed.map((t) => ({ t: closeKey(t), pnl: t.pnl as number })), inside);
+}
+
+/** Days with a closed trade, and the best winning trade's share of the net profit. */
+function shape(closed: Trade[], net: number) {
+  const best = Math.max(0, ...closed.map((t) => t.pnl ?? 0));
+  return { tradingDays: new Set(closed.map((t) => closeKey(t).slice(0, 10))).size, bestTradeShare: net > 0 ? (best / net) * 100 : null };
+}
+
+/** Deposits and withdrawals before a day: they are part of the equity a period starts with. */
+const flowsBefore = (flows: CashFlow[], day: string) => flows.filter((f) => f.t.slice(0, 10) < day).reduce((s, f) => s + signed(f), 0);
+
+export function calculateMonthlyStats(allTradesIn: Trade[], month: string, accountsIn: Account[] = [], flowsIn: CashFlow[] = []): GloriaMonthlyStats {
+  const { trades: allTrades, accounts, flows } = focusAccount(allTradesIn, accountsIn, flowsIn, (t) => isClosedInMonth(t, month));
   const closed = allTrades.filter((t) => isClosedInMonth(t, month));
   const core = tradeCore(closed);
-  const equity = equityBeforeMonth(allTrades, accounts, month);
+  const equity = equityBeforeMonth(allTrades, accounts, month) + flowsBefore(flows, `${month}-01`);
   const rAvg = averageR(closed);
 
   const revenge = tiltSplit(allTrades).afterLossBigger.some((t) => monthOf(t) === month);
@@ -155,7 +198,8 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
     previousMonthWasLoss,
     previousWeekWasLoss,
     netPnl: core.net,
-    returnPct: equity > 0 ? (core.net / equity) * 100 : null,
+    returnPct: periodReturn(equity, closed, flows, `${month}-01`, `${month}-31`),
+    ...shape(closed, core.net),
   };
 }
 
@@ -166,10 +210,11 @@ export function calculateMonthlyStats(allTrades: Trade[], month: string, account
  * `month` is set to the range's first month (only ever shown, never matched on).
  */
 export function calculatePeriodStats(
-  allTrades: Trade[], from: string, to: string, accounts: Account[] = [], prev?: { from: string; to: string },
+  allTradesIn: Trade[], from: string, to: string, accountsIn: Account[] = [], prev?: { from: string; to: string }, flowsIn: CashFlow[] = [],
 ): GloriaMonthlyStats {
   const day = (t: Trade) => closeKey(t).slice(0, 10);
   const inRange = (t: Trade, a: string, b: string) => t.status === "closed" && t.pnl != null && day(t) >= a && day(t) <= b;
+  const { trades: allTrades, accounts, flows } = focusAccount(allTradesIn, accountsIn, flowsIn, (t) => inRange(t, from, to));
   const closed = allTrades.filter((t) => inRange(t, from, to));
   const core = tradeCore(closed);
   const rAvg = averageR(closed);
@@ -182,7 +227,7 @@ export function calculatePeriodStats(
   const prevClosed = prev ? allTrades.filter((t) => inRange(t, prev.from, prev.to)) : [];
   const base = accounts.reduce((sum, a) => sum + a.startBalance, 0);
   const before = allTrades.filter((t) => t.status === "closed" && t.pnl != null && day(t) !== "" && day(t) < from);
-  const equity = base + before.reduce((sum, t) => sum + (t.pnl as number), 0);
+  const equity = base + before.reduce((sum, t) => sum + (t.pnl as number), 0) + flowsBefore(flows, from);
   return {
     month: from.slice(0, 7),
     totalTrades: core.n,
@@ -203,7 +248,8 @@ export function calculatePeriodStats(
       return c.length > 0 && tradeCore(c).net < 0;
     })(),
     netPnl: core.net,
-    returnPct: equity > 0 ? (core.net / equity) * 100 : null,
+    returnPct: periodReturn(equity, closed, flows, from, to),
+    ...shape(closed, core.net),
   };
 }
 
@@ -213,8 +259,8 @@ export { calculateElfMeter, calculateRadarStats, determineCharacters, pickCharac
 export type { HeroReason } from "./gloriaCharacterRules";
 
 /** Stats, radar and the pick for one month, or null when it has no closed trades. Pure: no I/O. */
-export function analyzeMonth(allTrades: Trade[], month: string, accounts: Account[] = []): GloriaCharacterAssignmentResult & { reason: HeroReason } | null {
-  const stats = calculateMonthlyStats(allTrades, month, accounts);
+export function analyzeMonth(allTrades: Trade[], month: string, accounts: Account[] = [], flows: CashFlow[] = []): GloriaCharacterAssignmentResult & { reason: HeroReason } | null {
+  const stats = calculateMonthlyStats(allTrades, month, accounts, flows);
   if (stats.totalTrades === 0) return null;
   const radar = calculateRadarStats(stats);
   const picked = pickCharacter(stats, radar);

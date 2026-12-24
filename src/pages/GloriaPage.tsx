@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Loader2, TriangleAlert } from "lucide-react";
 import type { Account, Lang, Trade } from "../types";
+import type { CashFlow } from "../lib/cashflow";
+const NO_FLOWS: CashFlow[] = [];
 import type { GloriaRadarStats } from "../types/gloria";
 import { useGloriaQuests } from "../hooks/useGloriaQuests";
 import { useGloriaHero } from "../hooks/useGloriaHero";
@@ -62,11 +64,13 @@ interface Props {
   lang: Lang;
   trades: Trade[];
   accounts: Account[];
+  /** Deposits and withdrawals: taken out of the return the hero reads. */
+  flows?: CashFlow[];
   playerName?: string;
   onExit?: () => void;
 }
 
-export default function GloriaPage({ userId, lang, trades, accounts, playerName, onExit }: Props) {
+export default function GloriaPage({ userId, lang, trades, accounts, flows = NO_FLOWS, playerName, onExit }: Props) {
   const t = gt(lang);
   const quests = useGloriaQuests(userId, trades, accounts);
   const { zones, challenges, progress, liveProgress, playerStats, loading, evaluating, error, refresh } = quests;
@@ -76,18 +80,18 @@ export default function GloriaPage({ userId, lang, trades, accounts, playerName,
   // The hero (who the player IS) is persisted and only changes on the weekly / new-month schedule: useGloriaHero reads
   // it, running a due update when there is one. `live` below is a different thing: this month's running numbers,
   // which keep the HUD's radar and Elf Meter moving and feed the roster's progress bars, but never pick the hero.
-  const hero = useGloriaHero(userId, trades, accounts);
+  const hero = useGloriaHero(userId, trades, accounts, flows);
 
   const live = useMemo(() => {
     const month = mostRecentTradingMonth(trades);
-    const stats = calculateMonthlyStats(trades, month, accounts);
+    const stats = calculateMonthlyStats(trades, month, accounts, flows);
     if (!stats.totalTrades) return { stats, radar: EMPTY_RADAR, elfMeter: 0 };
     const radar = calculateRadarStats(stats);
     return { stats, radar, elfMeter: calculateElfMeter(radar) };
-  }, [trades, accounts]);
+  }, [trades, accounts, flows]);
   const heroData = useMemo(
-    () => ({ hero, live: { stats: live.stats, radar: live.radar }, card: { playerName: playerName ?? "", trades, accounts } }),
-    [hero, live, playerName, trades, accounts],
+    () => ({ hero, live: { stats: live.stats, radar: live.radar }, card: { playerName: playerName ?? "", trades, accounts, flows } }),
+    [hero, live, playerName, trades, accounts, flows],
   );
 
   const totalXp = playerStats?.totalXp ?? 0;

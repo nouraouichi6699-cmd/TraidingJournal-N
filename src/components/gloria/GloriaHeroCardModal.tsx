@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Lock, Star, X } from "lucide-react";
 import type { Account, Lang, Trade } from "../../types";
+import type { CashFlow } from "../../lib/cashflow";
 import { CARD_H, CARD_PERIODS, CARD_STYLES, CARD_W, dmy, drawHeroCard, heroForPeriod, MIN_TRADES, PERIOD_STARS, PERIOD_TEXT, type CardPeriod, type CardStyle } from "./gloriaHeroCard";
 import { CHARACTER_INFO } from "./gloriaText";
 import { CARD_FONTS, loadCardFonts } from "./gloriaCardFonts";
@@ -31,14 +32,15 @@ interface Props {
   playerName: string;
   trades: Trade[];
   accounts: Account[];
+  flows?: CashFlow[];
   onClose: () => void;
 }
 
-export default function GloriaHeroCardModal({ lang, playerName, trades, accounts, onClose }: Props) {
+export default function GloriaHeroCardModal({ lang, playerName, trades, accounts, flows, onClose }: Props) {
   const ar = lang === "ar";
   const heroes = useMemo(
-    () => Object.fromEntries(CARD_PERIODS.map((p) => [p, heroForPeriod(trades, accounts, p)])) as Record<CardPeriod, ReturnType<typeof heroForPeriod>>,
-    [trades, accounts],
+    () => Object.fromEntries(CARD_PERIODS.map((p) => [p, heroForPeriod(trades, accounts, p, new Date(), flows)])) as Record<CardPeriod, ReturnType<typeof heroForPeriod>>,
+    [trades, accounts, flows],
   );
   const [period, setPeriod] = useState<CardPeriod>(() => CARD_PERIODS.find((p) => heroes[p]) ?? "week");
   const [name, setName] = useState(playerName);

@@ -14,6 +14,7 @@
 // here queries the trades table.
 import { supabase } from "../lib/supabase";
 import type { Account, Trade } from "../types";
+import type { CashFlow } from "../lib/cashflow";
 import type { GloriaHeroUpdateKind, GloriaCharacterHistoryRow, GloriaPlayerHeroColumns, GloriaRadarStats } from "../types/gloria";
 import { analyzeMonth, mostRecentTradingMonth, saveMonthAssignment, type GloriaCharacterId, type GloriaMonthlyStats, type HeroReason } from "./gloriaCharacterService";
 import { CHARACTER_PATHS, STARTER_CHARACTER } from "./gloriaCharacterRules";
@@ -126,7 +127,7 @@ export async function loadHero(userId: string): Promise<GloriaHeroData> {
  * Safe to call on every open (and twice at once): the write is conditional on character_checked_at still holding
  * the value this call read, so when two callers race exactly one wins and logs history; the other just reloads.
  */
-export async function syncHero(userId: string, trades: Trade[], accounts: Account[] = [], now: Date = new Date()): Promise<GloriaHeroData> {
+export async function syncHero(userId: string, trades: Trade[], accounts: Account[] = [], now: Date = new Date(), flows: CashFlow[] = []): Promise<GloriaHeroData> {
   await ensureRow(userId);
   const before = await readState(userId);
 
@@ -135,7 +136,7 @@ export async function syncHero(userId: string, trades: Trade[], accounts: Accoun
   if (!due) return loadHero(userId);
 
   const month = mostRecentTradingMonth(trades);
-  const analysis = analyzeMonth(trades, month, accounts);
+  const analysis = analyzeMonth(trades, month, accounts, flows);
 
   let character: GloriaCharacterId, secondary: GloriaCharacterId | null = null, isStarter: boolean, snapshot: GloriaHeroSnapshot | null;
   if (analysis) {
