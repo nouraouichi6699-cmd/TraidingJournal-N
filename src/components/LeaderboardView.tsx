@@ -113,7 +113,10 @@ const TXT = {
   master: X("Master", "Master", "Master"), top3: X("Top 3", "Top 3", "Top 3"), top10: X("Top 10", "Top 10", "Top 10"), top50: X("Top 50", "Top 50", "Top 50"),
   rulesTab: X("Rules", "القواعد", "Règles"),
   youRet: X("Return", "العائد", "Retour"), youRules: X("Rules", "القواعد", "Règles"), youTrades: X("Trades", "صفقات", "Trades"),
-  youOut: X("Not ranked", "خارج الترتيب", "Non classé"), youAllOk: X("Every rule kept", "كل القواعد محترمة", "Toutes les règles respectées"),
+  youOut: X("Not ranked", "خارج الترتيب", "Non classé"),
+  youPreview: X("Preview", "معاينة", "Aperçu"),
+  youPreviewWhy: X("A preview of your month: join the league to be ranked", "معاينة لشهرك: ادخل للدوري باش تترتّب", "Aperçu de votre mois : rejoignez la ligue pour être classé"),
+  youOther: X("Your account plays in {k}", "حسابك يلعب في {k}", "Votre compte joue en {k}"), youAllOk: X("Every rule kept", "كل القواعد محترمة", "Toutes les règles respectées"),
   seeRules: X("See the rules", "شوف القواعد", "Voir les règles"),
   why: X("Why", "علاش", "Pourquoi"),
   example: X("Example", "مثال", "Exemple"),
@@ -414,7 +417,8 @@ export default function LeaderboardView({ lang, accounts, trades, name, flows }:
   // where the table stood when the week began
   const week = weekStart(now);
   const moves = useMemo(() => {
-    if (live) return new Map<string, Move>(); // the weekly moves come with the daily snapshots, later
+    // the real league: the database recomputes every trader's place as it stood 7 days ago
+    if (live) return new Map<string, Move>(ranked.map((e) => [e.id, { from: e.prevRank ?? null, by: e.prevRank ? e.prevRank - e.rank : 0 }]));
     const before = demoLastWeek(demoField(kind, size, month), week);
     if (preview && acc && mine && mine.kind === kind && mine.size === size) before.push(entryOf(acc, trades, month, { name: mine.name, hero: mine.hero, showMoney, prop: isProp, until: week }));
     return movesOf(ranked, rank(before.filter(inLeague)));
@@ -514,7 +518,8 @@ export default function LeaderboardView({ lang, accounts, trades, name, flows }:
         {/* the daily refresh, centred in the free space of the bar */}
         <span className="mx-auto hidden xl:flex"><DailyUpdate T={T} /></span>
         <span className="flex items-center gap-2">
-          {mine && <YouCard e={mine} place={lg === 0 || league === myLeague ? myRank?.rank ?? null : null} of={ranked.length} T={T} league={lg === 0 ? undefined : myLeague} />}
+          {mine && <YouCard e={live && joined ? myRank ?? mine : mine} place={lg === 0 || league === myLeague ? myRank?.rank ?? null : null} of={ranked.length} T={T} league={lg === 0 ? undefined : myLeague}
+            statusWhy={live && !joined ? T(TXT.youPreviewWhy) : undefined} status={live && !joined ? T(TXT.youPreview) : mine.kind !== kind ? fill(T(TXT.youOther), { k: T(TXT[mine.kind]) }) : undefined} />}
           {mine && myRank && <JumpTicket place={myRank.rank} color={HERO_COLOR[mine.hero]} T={T} />}
           {mine && (
             <Menu label={T(TXT.mySettings)} icon={<Settings2 size={15} />}>
@@ -1250,7 +1255,7 @@ function Slots({ e, T, fan, pinned, setFan, rtl }: { e: Entry; T: (l: L) => stri
 
 /** "You" in the command bar: a glass card lit in your hero's colours, your place out of the division, then your
  *  month as four small slots like the podium's (return, drawdown, trades, rules kept). */
-function YouCard({ e, place, of, T, league }: { e: Entry; place: number | null; of: number; T: (l: L) => string; league?: 1 | 2 }) {
+function YouCard({ e, place, of, T, league, status, statusWhy }: { e: Entry; place: number | null; of: number; T: (l: L) => string; league?: 1 | 2; status?: string; statusWhy?: string }) {
   const out = breaks(e), kept = 6 - out.length; // the six guards: verified, trades, days, drawdown, one-trade month, risk
   const c = HERO_COLOR[e.hero];
   const slots: [ReactNode, string, string, string][] = [
@@ -1266,8 +1271,9 @@ function YouCard({ e, place, of, T, league }: { e: Entry; place: number | null; 
       <span className="relative"><HeroAvatar hero={e.hero} size={40} ring={c} crowned={e.crowned} /></span>
       <span className="relative flex min-w-0 flex-1 flex-col leading-tight">
         <bdi dir="ltr" className="truncate text-[15px] font-bold text-text">@{e.name}</bdi>
-        <span className="lb-you-place text-[14px] font-bold tnum">
-          {place ? <bdi dir="ltr">#{place} / {of}</bdi> : T(TXT.youOut)}
+        <span className="lb-you-place flex min-w-0 items-baseline whitespace-nowrap text-[14px] font-bold tnum">
+          {place ? <bdi dir="ltr">#{place} / {of}</bdi> : !status && T(TXT.youOut)}
+          {status && <span title={statusWhy} className="truncate text-[11px] font-semibold text-muted">{place ? " · " : ""}{status}</span>}
           {league && <span className={`lb-you-lg lb-you-lg${league} ms-1.5 rounded px-1 text-[10px] font-black`}>{T(TXT.lgShort)}{league}</span>}
         </span>
       </span>

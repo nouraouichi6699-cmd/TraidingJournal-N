@@ -47,6 +47,8 @@ export interface Entry {
   me?: boolean;
   /** A sample trader of the league's example (shown until a division has enough real traders). */
   sample?: boolean;
+  /** The real league: the place this trader had 7 days ago (null: not ranked then, or the month's first week). */
+  prevRank?: number | null;
   /** Last month's champion (the #1 of the division): wears the Elf this month as a trophy, whatever GLORIA says. */
   crowned?: boolean;
 }

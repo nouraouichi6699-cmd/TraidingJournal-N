@@ -12,7 +12,7 @@ interface Row {
   kind: Kind; size: Size; verified: boolean; return_pct: number | string; max_dd: number | string; win_rate: number;
   trades: number; days: number; best_share: number | string; assets: { symbol: string; trades: number }[] | null;
   curve: (number | string)[] | null; rank: number | null; me: boolean | null;
-  sample?: boolean | null; max_risk?: number | string | null;
+  sample?: boolean | null; max_risk?: number | string | null; prev_rank?: number | null;
 }
 
 /** A row of a view, as the page's own entry shape (numbers come back from Postgres numerics as strings). */
@@ -23,7 +23,7 @@ export function entryFromRow(r: Row): Entry {
     returnPct: Number(r.return_pct), maxDD: Number(r.max_dd), winRate: r.win_rate, trades: r.trades, days: r.days,
     bestShare: Number(r.best_share), maxRisk: r.max_risk == null ? null : Number(r.max_risk),
     assets: r.assets ?? [], curve: (r.curve ?? []).map(Number), profit: null,
-    country: r.country ?? undefined, city: r.city ?? undefined, me: !!r.me, ...(r.sample ? { sample: true } : {}),
+    country: r.country ?? undefined, city: r.city ?? undefined, me: !!r.me, ...(r.sample ? { sample: true } : {}), prevRank: r.prev_rank ?? null,
   };
 }
 
