@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { Eye, EyeOff, Globe, Lock } from "lucide-react";
 import { useReduceMotion } from "../useSettings";
 import { supabase } from "../lib/supabase";
 import { type Anchor, type LoginChartHandle } from "./LoginChart";
@@ -29,6 +29,7 @@ const field = "w-full rounded-full border px-4 py-2.5 text-sm outline-none backd
 // scene shows through them.
 const LIGHT = { ink: "#14161b", sub: "#5b6170", field: "rgba(255,255,255,.7)", line: "rgba(20,22,27,.14)", soft: "rgba(255,255,255,.7)", rule: "rgba(20,22,27,.12)", muted: "#7a808d", link: "#9A6B12", gold: "#B8861A" };
 const DARK = { ink: "#f1f3f7", sub: "#9aa3b2", field: "rgba(22,24,30,.6)", line: "rgba(255,255,255,.12)", soft: "rgba(22,24,30,.6)", rule: "rgba(255,255,255,.10)", muted: "#7d8696", link: "#e2b867", gold: "#e2b867" };
+const NATIVE: Record<Lang, string> = { en: "English", ar: "العربية", fr: "Français" };
 const TRUST: Record<Lang, string> = { en: "Your journal is private · Free to start", ar: "دفترك خاص · البداية مجانية", fr: "Votre journal est privé · Gratuit pour commencer" };
 const pickTheme = () => {
   try {
@@ -175,6 +176,23 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
       <div aria-hidden="true" className="pointer-events-none absolute right-[-6%] top-[14%] h-[60%] w-[52%] rounded-full" style={{ background: dark ? "rgba(120,150,200,.12)" : "rgba(120,150,200,.16)", filter: "blur(110px)" }} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: GRAIN, opacity: dark ? 0.06 : 0.05, mixBlendMode: dark ? "normal" : "multiply" }} />
 
+      {/* The language switch, in the top corner where people look for it; each language named in its own words. */}
+      {onLang && (
+        <div dir="ltr" className="absolute right-5 top-5 z-20 flex items-center gap-1 rounded-full border p-1 backdrop-blur-md"
+          style={{ borderColor: C.line, background: C.field }}>
+          <Globe size={14} className="mx-1.5" style={{ color: C.muted }} aria-hidden="true" />
+          {languages.map((l) => (
+            <button
+              key={l.code} type="button" onClick={() => onLang(l.code)} aria-pressed={lang === l.code} lang={l.code}
+              className="rounded-full px-3 py-1 text-[12.5px] font-semibold transition"
+              style={lang === l.code ? { background: C.gold, color: dark ? "#1a1205" : "#fff" } : { color: C.sub }}
+            >
+              {NATIVE[l.code as Lang] ?? l.code.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* The form: the whole page on a phone, the left column on a desktop. It stays put on sign-in. */}
       <section className="relative z-10 flex flex-col justify-center px-6 py-10 sm:px-10 lg:w-[40%] lg:px-10">
         <div dir={lang === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-[360px] flex-col items-center text-center">
@@ -274,19 +292,6 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
             <Lock size={11} />{TRUST[lang] ?? TRUST.en}
           </p>
 
-          {onLang && (
-            <div className="mt-4 flex items-center justify-center gap-1.5" dir="ltr">
-              {languages.map((l) => (
-                <button
-                  key={l.code} type="button" onClick={() => onLang(l.code)} aria-pressed={lang === l.code}
-                  className="rounded-full border px-2.5 py-1 text-[11px] font-semibold transition"
-                  style={lang === l.code ? { borderColor: C.gold, background: C.gold, color: dark ? "#1a1205" : "#fff" } : { borderColor: C.line, color: C.muted }}
-                >
-                  {l.code.toUpperCase()}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </section>
 

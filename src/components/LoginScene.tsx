@@ -1,4 +1,5 @@
 import { forwardRef, useState } from "react";
+import { Newspaper, RefreshCw, Swords, Trophy } from "lucide-react";
 import LoginChart, { type LoginChartHandle } from "./LoginChart";
 import type { Lang } from "../types";
 
@@ -7,11 +8,26 @@ import type { Lang } from "../types";
 
 const SHOT = "/login/dashboard.webp";
 
-const TEXT: Record<Lang, { eyebrow: string; line1: string; line2: string; chips: string[] }> = {
-  en: { eyebrow: "THE TRADING JOURNAL", line1: "Weigh every trade.", line2: "Find your edge.", chips: ["MT5 auto-sync", "Economic calendar", "GLORIA heroes", "Leaderboard"] },
-  ar: { eyebrow: "دفتر التداول", line1: "زِن كل صفقة.", line2: "واكتشف أفضليتك.", chips: ["مزامنة MT5 تلقائية", "التقويم الاقتصادي", "أبطال GLORIA", "لوحة الصدارة"] },
-  fr: { eyebrow: "LE JOURNAL DE TRADING", line1: "Pesez chaque trade.", line2: "Trouvez votre avantage.", chips: ["Synchro MT5 auto", "Calendrier économique", "Héros GLORIA", "Classement"] },
+const TEXT: Record<Lang, { eyebrow: string; line1: string; line2: string; sub: string; chips: string[] }> = {
+  en: {
+    eyebrow: "THE TRADING JOURNAL", line1: "Find out what kind of trader", line2: "you really are.",
+    sub: "Your trades arrive from MetaTrader 5 on their own. See the news behind every win and loss, and meet the hero your numbers make you.",
+    chips: ["Trades arrive by themselves", "See which news hit your P&L", "Your numbers become your hero", "Compete in a verified league"],
+  },
+  ar: {
+    eyebrow: "دفتر التداول", line1: "اكتشف أيّ متداول", line2: "أنت حقاً.",
+    sub: "تصلك صفقاتك من ميتاتريدر 5 تلقائياً، وترى الأخبار وراء كل ربح وخسارة، وتتحوّل أرقامك إلى بطل يشبهك.",
+    chips: ["صفقاتك تصل وحدها", "اعرف أيّ خبر أثّر على أرباحك", "أرقامك تصنع بطلك", "نافس في دوري موثّق"],
+  },
+  fr: {
+    eyebrow: "LE JOURNAL DE TRADING", line1: "Découvrez quel trader", line2: "vous êtes vraiment.",
+    sub: "Vos trades arrivent seuls depuis MetaTrader 5. Voyez l'actualité derrière chaque gain et chaque perte, et découvrez le héros que vos chiffres font de vous.",
+    chips: ["Vos trades arrivent seuls", "L'actualité qui a touché vos gains", "Vos chiffres font votre héros", "Une ligue vérifiée"],
+  },
 };
+
+// one icon per feature chip, in the order of the chips
+const CHIP_ICONS = [RefreshCw, Newspaper, Swords, Trophy];
 
 interface Props {
   lang: Lang;
@@ -33,27 +49,42 @@ const LoginScene = forwardRef<LoginChartHandle, Props>(function LoginScene({ lan
 
   return (
     <div className="relative h-full w-full">
-      {/* headline and features */}
-      <div dir={lang === "ar" ? "rtl" : "ltr"} className={`absolute left-[7%] right-[6%] top-[8%] transition ${ease} ${celebrating ? "-translate-y-4 opacity-0" : ""}`}>
+      {/* the headline stays on top */}
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className={`absolute left-[7%] right-[6%] top-[max(7%,84px)] transition ${ease} ${celebrating ? "-translate-y-4 opacity-0" : ""}`}>
         <div style={{ fontFamily: "'Cinzel', serif", fontSize: 12, letterSpacing: lang === "ar" ? 0 : "0.4em", color: sub, fontWeight: 600 }}>{tx.eyebrow}</div>
         <h2 className="mt-3 font-heading font-extrabold leading-[1.06] tracking-[-0.02em]" style={{ color: ink, fontSize: "clamp(30px, 3.1vw, 54px)" }}>
           {tx.line1}<br /><span style={{ color: "#e2b867" }}>{tx.line2}</span>
         </h2>
-        <ul className="mt-5 flex flex-wrap gap-2.5">
-          {tx.chips.map((c) => (
-            <li key={c} className="rounded-full border px-3.5 py-1.5 text-[12.5px] font-semibold"
-              style={{ color: dark ? "#c9d0dc" : "#3d4350", borderColor: dark ? "rgba(255,255,255,.12)" : "rgba(20,22,27,.12)", background: dark ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.6)" }}>{c}</li>
-          ))}
+      </div>
+
+      {/* the details and the features sit under the devices */}
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className={`absolute bottom-[5%] left-[7%] right-[6%] transition ${ease} ${celebrating ? "translate-y-4 opacity-0" : ""}`}>
+        <p className="max-w-[640px] text-[15px] leading-relaxed" style={{ color: sub, textWrap: "pretty" }}>{tx.sub}</p>
+        <ul className="mt-4 flex flex-wrap gap-2.5">
+          {tx.chips.map((c, i) => {
+            const Icon = CHIP_ICONS[i];
+            return (
+              <li key={c} className="flex items-center gap-2 rounded-full border py-1.5 pe-3.5 ps-2 text-[12.5px] font-semibold"
+                style={{ color: dark ? "#c9d0dc" : "#3d4350", borderColor: dark ? "rgba(255,255,255,.12)" : "rgba(20,22,27,.12)", background: dark ? "rgba(255,255,255,.03)" : "rgba(255,255,255,.6)" }}>
+                <span className="grid h-6 w-6 place-items-center rounded-full" style={{ background: dark ? "rgba(226,184,103,.12)" : "rgba(184,134,26,.12)", color: dark ? "#e2b867" : "#9A6B12" }}>
+                  <Icon size={13} strokeWidth={2.2} aria-hidden="true" />
+                </span>
+                {c}
+              </li>
+            );
+          })}
         </ul>
       </div>
 
       {/* the devices, set in perspective */}
-      <div aria-hidden="true" className={`absolute inset-x-0 bottom-0 top-[34%] transition-transform ${ease} ${celebrating ? "-translate-y-[6%] scale-[1.03]" : ""}`}>
+      <div aria-hidden="true" className={`absolute inset-x-0 bottom-[max(20%,200px)] top-[max(24%,222px)] flex items-center transition-transform [container-type:size] ${ease} ${celebrating ? "-translate-y-[6%] scale-[1.03]" : ""}`}>
+        {/* the laptop and phone as one group, centred in the space between the headline and the details */}
+        <div className="relative w-full">
         {/* soft floor shadow */}
-        <div className="absolute bottom-[3%] left-[10%] right-[4%] h-[9%] rounded-[50%]" style={{ background: "radial-gradient(rgba(0,0,0,.55), transparent 70%)", filter: "blur(6px)" }} />
+        <div className="absolute bottom-[-10%] left-[10%] right-[4%] h-[14%] rounded-[50%]" style={{ background: "radial-gradient(rgba(0,0,0,.55), transparent 70%)", filter: "blur(6px)" }} />
 
         {/* the laptop: screen and its thin base */}
-        <div className="absolute left-[6%] top-[2%] w-[76%]" style={{ transform: "perspective(1800px) rotateY(-14deg) rotateX(7deg)", transformOrigin: "center" }}>
+        <div className="relative ml-[6%] w-[min(76%,140cqh)]" style={{ transform: "perspective(1800px) rotateY(-14deg) rotateX(7deg)", transformOrigin: "center" }}>
           <div className="overflow-hidden rounded-t-[18px] rounded-b-[6px]" style={{ border: "12px solid #1b1a1e", borderBottomWidth: 16, background: "#0b0b0c", boxShadow: "0 0 0 1px rgba(255,255,255,.10), 0 40px 80px rgba(0,0,0,.45)" }}>
             {shot
               ? <img src={SHOT} alt="" draggable={false} onError={() => setShot(false)} className="block h-auto w-full" />
@@ -63,7 +94,8 @@ const LoginScene = forwardRef<LoginChartHandle, Props>(function LoginScene({ lan
         </div>
 
         {/* the phone, with the live chart */}
-        <div className="absolute right-[4%] top-[14%] w-[clamp(170px,13.5vw,236px)]" style={{ aspectRatio: "1 / 2", transform: "perspective(1000px) rotateY(-10deg) rotate(4deg)", transformOrigin: "center" }}>
+        <div className="absolute inset-y-0 right-[4%] flex items-center">
+        <div className="w-[max(168px,min(clamp(170px,13.5vw,236px),42cqh))]" style={{ aspectRatio: "1 / 2", transform: "perspective(1000px) rotateY(-10deg) rotate(4deg)", transformOrigin: "center" }}>
           <div className="relative h-full w-full overflow-hidden rounded-[30px] font-sans" style={{ border: "9px solid #1b1a1e", background: "#0b0a0d", boxShadow: "0 0 0 1px rgba(255,255,255,.12), 0 34px 70px rgba(0,0,0,.6)" }}>
             <div className="absolute left-1/2 top-[6px] h-[15px] w-[34%] -translate-x-1/2 rounded-full" style={{ background: "#1b1a1e" }} />
             <div className="absolute inset-x-[7%] top-[9px] flex justify-between text-[9px] font-bold" style={{ color: "#d6d0c4" }}><span>9:41</span><span>86%</span></div>
@@ -111,6 +143,8 @@ const LoginScene = forwardRef<LoginChartHandle, Props>(function LoginScene({ lan
             </div>
             <div className="absolute bottom-[6px] left-1/2 h-1 w-[34%] -translate-x-1/2 rounded-full" style={{ background: "#3a3740" }} />
           </div>
+        </div>
+        </div>
         </div>
       </div>
     </div>
