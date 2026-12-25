@@ -2,15 +2,20 @@ import { useRef, useState } from "react";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { useReduceMotion } from "../useSettings";
 import { supabase } from "../lib/supabase";
-import LoginChart, { type Anchor, type LoginChartHandle } from "./LoginChart";
+import { type Anchor, type LoginChartHandle } from "./LoginChart";
+import LoginScene from "./LoginScene";
 import NewsCandle, { type NewsKind } from "./NewsCandle";
 import { languages, type Key } from "../i18n";
 import type { Lang } from "../types";
 
 const GOLD_BTN = "#F5B83D";
-const BLACK = "#0b0b0c";
-const FRAME = "#2c2c2a"; // the window frame around the dashboard picture
-const SHOT = "/login/dashboard.webp";
+
+// One scene across the whole page: cold steel, a soft blue light behind the devices, and a fine grain over it all.
+const STEEL = {
+  dark: "linear-gradient(160deg, #16181d 0%, #0b0c10 55%, #08080a 100%)",
+  light: "linear-gradient(160deg, #f4f5f8 0%, #eceef2 55%, #e4e6eb 100%)",
+};
+const GRAIN = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>\")";
 
 // Providers are only called once they are listed here, so the buttons can ship before Supabase is set up.
 const ENABLED = (import.meta.env.VITE_AUTH_PROVIDERS ?? "").split(",").map((s: string) => s.trim()).filter(Boolean);
@@ -18,11 +23,13 @@ const ENABLED = (import.meta.env.VITE_AUTH_PROVIDERS ?? "").split(",").map((s: s
 const CELEBRATE_MS = 1500;
 const ERUPT_MS = 350; // the green candle's run to the top, before the panel starts rearranging
 
-const field = "w-full rounded-full border px-4 py-2.5 text-sm outline-none transition placeholder:text-[#9a9a9a] focus:border-[#C99520]";
+const field = "w-full rounded-full border px-4 py-2.5 text-sm outline-none backdrop-blur-sm transition placeholder:text-[#8a8f99] focus:border-[#C99520]";
 
-// The form side follows the theme chosen on this device (dark unless "light" was picked); the chart panel is black in both.
-const LIGHT = { bg: "#ffffff", ink: "#141414", sub: "#5d5d5d", field: "#fafafa", line: "#dcdcdc", soft: "#F3F2EE", rule: "#e4e4e4", muted: "#8b8b8b", link: "#9A6B12", gold: "#C99520" };
-const DARK = { bg: "#0b0a0d", ink: "#f1ead9", sub: "#a89a80", field: "#141218", line: "#2e2a24", soft: "#17151a", rule: "#2a2620", muted: "#7d7465", link: "#e2b867", gold: "#e2b867" };
+// The page follows the theme chosen on this device (dark unless "light" was picked). The fields are glass, so the
+// scene shows through them.
+const LIGHT = { ink: "#14161b", sub: "#5b6170", field: "rgba(255,255,255,.7)", line: "rgba(20,22,27,.14)", soft: "rgba(255,255,255,.7)", rule: "rgba(20,22,27,.12)", muted: "#7a808d", link: "#9A6B12", gold: "#B8861A" };
+const DARK = { ink: "#f1f3f7", sub: "#9aa3b2", field: "rgba(22,24,30,.6)", line: "rgba(255,255,255,.12)", soft: "rgba(22,24,30,.6)", rule: "rgba(255,255,255,.10)", muted: "#7d8696", link: "#e2b867", gold: "#e2b867" };
+const TRUST: Record<Lang, string> = { en: "Your journal is private · Free to start", ar: "دفترك خاص · البداية مجانية", fr: "Votre journal est privé · Gratuit pour commencer" };
 const pickTheme = () => {
   try {
     const forced = new URLSearchParams(location.search).get("authTheme");
@@ -69,7 +76,6 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ text: string; ok: boolean } | null>(null);
   const [celebrating, setCelebrating] = useState(false);
-  const [shot, setShot] = useState(true);
   // The giant candle currently on screen, if any. The id restarts it when the same kind fires twice.
   const [shout, setShout] = useState<{ kind: NewsKind; at: Anchor; id: number } | null>(null);
   const shoutId = useRef(0);
@@ -163,12 +169,14 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
   const typed = () => chart.current?.keystroke();
 
   return (
-    // ltr whatever the language, so the two columns never trade sides; only the text inside the form turns around.
-    // The white sits on this root alone: the black panel needs something behind its cut corner, and no other
-    // screen should inherit a light background.
-    <div dir="ltr" className="flex min-h-screen flex-col lg:flex-row" style={{ background: C.bg }}>
-      {/* The form: under the chart band on a phone, the left column on a desktop. It stays put on sign-in. */}
-      <section className="order-2 flex flex-col justify-center px-6 py-10 sm:px-10 lg:order-1 lg:w-[42%] lg:px-10">
+    // ltr whatever the language, so the two columns never trade sides; only the text inside turns around.
+    <div dir="ltr" className="relative flex min-h-screen flex-col overflow-hidden lg:flex-row" style={{ background: dark ? STEEL.dark : STEEL.light }}>
+      {/* the light behind the devices, and the grain over the whole page */}
+      <div aria-hidden="true" className="pointer-events-none absolute right-[-6%] top-[14%] h-[60%] w-[52%] rounded-full" style={{ background: dark ? "rgba(120,150,200,.12)" : "rgba(120,150,200,.16)", filter: "blur(110px)" }} />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: GRAIN, opacity: dark ? 0.06 : 0.05, mixBlendMode: dark ? "normal" : "multiply" }} />
+
+      {/* The form: the whole page on a phone, the left column on a desktop. It stays put on sign-in. */}
+      <section className="relative z-10 flex flex-col justify-center px-6 py-10 sm:px-10 lg:w-[40%] lg:px-10">
         <div dir={lang === "ar" ? "rtl" : "ltr"} className="mx-auto flex w-full max-w-[360px] flex-col items-center text-center">
           {/* The wordmark, in the same three faces as the loading screen. */}
           <div aria-hidden="true" className="flex flex-col items-center" dir="ltr">
@@ -263,7 +271,7 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
 
           {/* a line of trust under the form */}
           <p className="mt-6 flex items-center justify-center gap-1.5 text-[11px]" style={{ color: C.muted }}>
-            <Lock size={11} />Your journal is private · Free to start
+            <Lock size={11} />{TRUST[lang] ?? TRUST.en}
           </p>
 
           {onLang && (
@@ -282,33 +290,9 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
         </div>
       </section>
 
-      {/* The black panel, cut away at its top-left corner on a desktop so the white page shows through there. It
-          crops whatever reaches its edges, which is how the window frame below runs off the right and the bottom. */}
-      <section className="relative order-1 flex min-h-0 flex-col overflow-hidden lg:order-2 lg:w-[58%] lg:rounded-tl-[56px]" style={{ background: BLACK }}>
-        <div className={`shrink-0 overflow-hidden transition-all duration-700 ease-[cubic-bezier(.22,1,.36,1)] lg:ms-10 lg:mt-8 lg:h-auto lg:basis-1/3 ${celebrating ? "h-0 opacity-0 lg:basis-0" : "h-[24vh]"}`}>
-          <LoginChart ref={chart} still={still} />
-        </div>
-        {/* The dashboard sits whole in a window frame, as wide as the panel allows, at the picture's own proportions.
-            On sign-in the chart above gives up its height, which lifts the frame as it grows. */}
-        <div aria-hidden="true" className="relative hidden min-h-0 flex-1 lg:block">
-          <div
-            className={`absolute left-10 right-10 top-6 flex flex-col overflow-hidden rounded-2xl border transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] ${celebrating ? "scale-[1.04]" : ""}`}
-            style={{ borderColor: FRAME, background: "#0e0e10" }}
-          >
-            <div className="flex shrink-0 items-center gap-1.5 px-4 py-3" style={{ borderBottom: `1px solid ${FRAME}` }}>
-              {[0, 1, 2].map((i) => <span key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: "#3b3b38" }} />)}
-            </div>
-            <div>
-              {shot ? (
-                <img src={SHOT} alt="" onError={() => setShot(false)} className="block h-auto w-full" />
-              ) : (
-                <div className="w-full" style={{ aspectRatio: "1920 / 1042", background: "linear-gradient(160deg,#141416,#0b0b0c)" }} />
-              )}
-            </div>
-          </div>
-        </div>
-        {/* The giant candle covers the whole panel, so it can run past the chart band and over the frame. On a phone
-            the panel is only as tall as the band, which keeps it well clear of the form. */}
+      {/* The scene: headline, features, and the laptop and phone. Desktop only; the giant candle runs over it. */}
+      <section className="relative hidden min-h-screen flex-1 lg:block">
+        <LoginScene ref={chart} lang={lang} dark={dark} still={still} celebrating={celebrating} />
         {shout && <NewsCandle key={shout.id} kind={shout.kind} at={shout.at} onDone={() => setShout(null)} />}
       </section>
     </div>
