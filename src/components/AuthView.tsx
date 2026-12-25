@@ -288,21 +288,21 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
         <div className={`shrink-0 overflow-hidden transition-all duration-700 ease-[cubic-bezier(.22,1,.36,1)] lg:ms-10 lg:mt-8 lg:h-auto lg:basis-1/3 ${celebrating ? "h-0 opacity-0 lg:basis-0" : "h-[24vh]"}`}>
           <LoginChart ref={chart} still={still} />
         </div>
-        {/* The dashboard sits in a window frame larger than the room left for it, so the panel crops two of its
-            sides. On sign-in the chart above gives up its height, which lifts the frame as it grows. */}
+        {/* The dashboard sits whole in a window frame, as wide as the panel allows, at the picture's own proportions.
+            On sign-in the chart above gives up its height, which lifts the frame as it grows. */}
         <div aria-hidden="true" className="relative hidden min-h-0 flex-1 lg:block">
           <div
-            className={`absolute left-10 top-6 flex h-[calc(100%+140px)] w-[calc(100%+160px)] flex-col overflow-hidden rounded-2xl border transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] ${celebrating ? "scale-[1.04]" : ""}`}
+            className={`absolute left-10 right-10 top-6 flex flex-col overflow-hidden rounded-2xl border transition-transform duration-700 ease-[cubic-bezier(.22,1,.36,1)] ${celebrating ? "scale-[1.04]" : ""}`}
             style={{ borderColor: FRAME, background: "#0e0e10" }}
           >
             <div className="flex shrink-0 items-center gap-1.5 px-4 py-3" style={{ borderBottom: `1px solid ${FRAME}` }}>
               {[0, 1, 2].map((i) => <span key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: "#3b3b38" }} />)}
             </div>
-            <div className="min-h-0 flex-1">
+            <div>
               {shot ? (
-                <img src={SHOT} alt="" onError={() => setShot(false)} className="h-full w-full object-cover object-left-top" />
+                <img src={SHOT} alt="" onError={() => setShot(false)} className="block h-auto w-full" />
               ) : (
-                <div className="h-full w-full" style={{ background: "linear-gradient(160deg,#141416,#0b0b0c)" }} />
+                <div className="w-full" style={{ aspectRatio: "1920 / 1042", background: "linear-gradient(160deg,#141416,#0b0b0c)" }} />
               )}
             </div>
           </div>
