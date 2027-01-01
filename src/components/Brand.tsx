@@ -30,6 +30,8 @@ export function Watermark({ feedback, lang = "en", userId, author = "" }: { feed
   return (
     <>
     <div className="pointer-events-none fixed bottom-3 left-4 z-10 flex select-none flex-col items-start gap-1 max-sm:static max-sm:w-full max-sm:items-center max-sm:pb-6 max-sm:pt-2" dir="ltr">
+      {/* a soft patch of the page colour, so the signature never mixes with the card that scrolls under it */}
+      <span aria-hidden className="absolute -bottom-3 -left-4 -z-10 h-[88px] w-[230px] max-sm:hidden" style={{ background: "radial-gradient(ellipse 100% 100% at 0% 100%, var(--bg) 52%, transparent)" }} />
       <span
         aria-hidden
         className="font-wordmark text-text/35"

@@ -9,6 +9,7 @@ import { ZoneScene } from "./GloriaZoneNode";
 import type { MapZone } from "./gloriaZones";
 import { Bar, STATUS_ICON, XpChip, zoneDetail } from "./gloriaChallengeUi";
 import { gt, QUEST_STATUS_TEXT, ZONE_STATE_TEXT } from "./gloriaText";
+import { colon } from "../../i18n";
 import "./gloria.css";
 
 const STATUS_TONE: Record<GloriaQuestStatus, string> = {
@@ -127,7 +128,7 @@ function PanelBody({ mz, prev, lang, onClose, closeRef, t }: Props & { mz: MapZo
         )}
         {zone?.reward && (
           <p className="mt-2 text-xs text-muted">
-            {t("reward")}: <span className="font-semibold text-amber-400">{zone.reward}</span>
+            {t("reward")}{colon(lang)} <span className="font-semibold text-amber-400">{zone.reward}</span>
           </p>
         )}
       </div>

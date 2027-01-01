@@ -1,11 +1,12 @@
 // Pieces shared by the challenge cards (prop firm, personal, own rules): the account's clock, labels, a progress bar, a
 // ring, the candle that speaks the card's news, the map of the days and the balance chart.
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Lang } from "../types";
 import Mascot, { type Mood } from "./Mascot";
 
 export { nowFor, todayFor } from "../lib/brokerClock";
-export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+export const fill = (s: string, v: Record<string, string | number>) => arCounts(s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")));
 export const loc = (lang: Lang) => (lang === "ar" ? "ar-u-nu-latn" : lang === "en" ? "en-GB" : lang); // day before month in every language
 export const dayLabel = (d: string, lang: Lang) => new Intl.DateTimeFormat(loc(lang), { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d}T00:00:00Z`));
 export const dangerColor = (u: number) => (u >= 0.8 ? "var(--loss)" : u >= 0.5 ? "#f59e0b" : "var(--icon)");

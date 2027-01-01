@@ -25,7 +25,7 @@ async function loadSavedCalendar(): Promise<Ev[]> {
     .map((e) => ({ id: e.id, time: e.time, currency: e.currency, title: e.title, impact: e.impact as Impact, previous: e.previous ?? "", forecast: e.forecast ?? "", actual: e.actual ?? "" }))
     .sort((a, b) => Date.parse(a.time) - Date.parse(b.time));
 }
-import type { Key } from "../i18n";
+import { colon, type Key } from "../i18n";
 import type { Lang, Trade } from "../types";
 import { useEconEvents } from "../useEconEvents";
 import { useSettings } from "../useSettings";
@@ -168,9 +168,8 @@ const TX = {
   next: ["Next big event", "الخبر القوي القادم", "Prochaine annonce majeure"],
   noNext: ["No high-impact event ahead in your currencies.", "لا يوجد خبر قوي قادم بعملاتك.", "Aucune annonce majeure à venir dans vos devises."],
   rec: ["Your record", "سجلّك", "Votre historique"],
-  recLine: ["You traded it {n} times · win {w}% · {net}", "تداولت وقته {n} مرات · ربح {w}% · {net}", "Tradé {n} fois · gain {w} % · {net}"],
+  fp: ["Forecast {f} · Previous {p}", "المتوقع {f} · السابق {p}", "Prévu {f} · Précédent {p}"],
   recNone: ["You never traded this release", "لم تتداول وقت هذا الخبر من قبل", "Jamais tradé sur cette annonce"],
-  open: ["{n} open trades in {c}", "{n} صفقات مفتوحة بـ {c}", "{n} trades ouverts en {c}"],
   fa: ["Forecast → Actual", "المتوقع ← الفعلي", "Prévu → Réel"],
   lows: ["{n} low-impact events", "{n} أخبار ضعيفة التأثير", "{n} annonces à faible impact"],
   hide: ["Hide", "إخفاء", "Masquer"],
@@ -259,6 +258,19 @@ function crossPairs(curs: string[]): string[] {
   return out;
 }
 // numbers get thousands separators (10,367), always in Latin digits like the rest of the page
+/** Keeps a number with its sign and unit in reading order inside Arabic text. */
+const iso = (s: string) => `\u2066${s}\u2069`;
+const timesAr = (n: number) => (n === 1 ? "مرة واحدة" : n === 2 ? "مرتين" : n <= 10 ? `${n} مرات` : `${n} مرة`);
+const recLine = (n: number, w: number, net: string): L3 => [
+  `You traded it ${n === 1 ? "once" : n === 2 ? "twice" : `${n} times`} · win ${w}% · ${net}`,
+  `تداولت وقته ${timesAr(n)} · ربح ${iso(`${w}%`)} · ${iso(net)}`,
+  `Tradé ${n} fois · gain ${w} % · ${net}`,
+];
+const openLine = (n: number, c: string): L3 => [
+  `${n} open trade${n === 1 ? "" : "s"} in ${c}`,
+  `${n === 1 ? "صفقة مفتوحة واحدة" : n === 2 ? "صفقتان مفتوحتان" : n <= 10 ? `${n} صفقات مفتوحة` : `${n} صفقة مفتوحة`} بـ ${c}`,
+  `${n} trade${n > 1 ? "s" : ""} ouvert${n > 1 ? "s" : ""} en ${c}`,
+];
 const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => { const x = v[k]; return typeof x === "number" ? x.toLocaleString("en-US") : String(x ?? ""); });
 
 export default function CalendarView({ t, lang, interests, trades = [] }: { t: (k: Key) => string; lang: Lang; interests: Interests; trades?: Trade[] }) {
@@ -408,14 +420,15 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
     new Intl.DateTimeFormat(lang, { weekday: "long", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }).format(new Date(k + "T00:00:00Z"));
   const dateCell = (e: Ev) => {
     const d = shifted(e.time, offsetAt(prefs.tz, e.time));
-    const mo = new Intl.DateTimeFormat(lang, { month: "short", timeZone: "UTC" }).format(d);
-    return `${mo} ${d.getUTCDate()}, ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+    const day = new Intl.DateTimeFormat(lang === "ar" ? "ar-u-nu-latn" : lang, { day: "numeric", month: "short", timeZone: "UTC" }).format(d);
+    return `${day}${lang === "ar" ? "،" : ","} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
   };
   const left = (e: Ev) => {
     const diff = +new Date(e.time) - now;
     if (diff > 0) {
       const m = Math.floor(diff / 60e3), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-      return d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m % 60}min` : `${Math.max(1, m)}min`;
+      const [ud, uh, um] = lang === "ar" ? ["ي", "س", "د"] : lang === "fr" ? [" j", " h", " min"] : ["d", "h", "min"];
+      return d > 0 ? `${d}${ud} ${h}${uh}` : h > 0 ? `${h}${uh} ${m % 60}${um}` : `${Math.max(1, m)}${um}`;
     }
     return null;
   };
@@ -455,7 +468,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-heading text-xl font-bold">{t("calTitle")}</h1>
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="tnum text-muted">{t("calCurrentTime")}: <b className="text-text">{pad(clock.getUTCHours())}:{pad(clock.getUTCMinutes())}:{pad(clock.getUTCSeconds())}</b> ({fmtOff(tzOff)})</span>
+          <span className="tnum text-muted">{t("calCurrentTime")}{colon(lang)} <b className="text-text">{pad(clock.getUTCHours())}:{pad(clock.getUTCMinutes())}:{pad(clock.getUTCSeconds())}</b> ({fmtOff(tzOff)})</span>
           <select className="field !min-h-0 !w-auto !py-1" aria-label={t("calTz")} value={prefs.tz} onChange={(e) => save({ ...prefs, tz: e.target.value })}>
             {TZS.map((z) => <option key={z} value={z}>{z === "auto" ? t("calAuto") : fmtOff(Number(z))}</option>)}
           </select>
@@ -670,12 +683,12 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                         {mover && <MoverTag tag={mover} color={IMP_DOT[e.impact]} />}
                         <span className={`min-w-0 break-words ${e.impact === "high" || mover ? "font-bold" : ""}`}>{e.title}</span>{isSpeech(e.title) && <Mic size={13} className="shrink-0 text-icon" aria-hidden />}
                       </span>
-                      <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}: </span>{e.previous || "—"}</span>
+                      <span className="tnum text-muted md:text-end"><span className="md:hidden">{t("colPrev")}{colon(lang)} </span><bdi dir="ltr">{e.previous || "—"}</bdi></span>
                       <span className="tnum md:text-end">
-                        <span className="text-muted md:hidden">{LL(TX.fa)}: </span>
-                        <span className="text-muted">{e.forecast || "—"}</span>
+                        <span className="text-muted md:hidden">{LL(TX.fa)}{colon(lang)} </span>
+                        <bdi dir="ltr" className="text-muted">{e.forecast || "—"}</bdi>
                         <span className="mx-1 text-muted" aria-hidden>{lang === "ar" ? "←" : "→"}</span>
-                        {e.actual ? <span className={`font-bold ${actualTone(e)}`}>{e.actual}</span> : Date.parse(e.time) > now ? <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span> : <span className="text-muted">—</span>}
+                        {e.actual ? <bdi dir="ltr" className={`font-bold ${actualTone(e)}`}>{e.actual}</bdi> : Date.parse(e.time) > now ? <span className="text-[11px] font-semibold text-muted">{LL(TX.pending)}</span> : <span className="text-muted">—</span>}
                         {e.actual && actualTone(e).includes("profit") && <span className="ms-1 text-[var(--profit)]">▲</span>}
                         {e.actual && actualTone(e).includes("loss") && <span className="ms-1 text-[var(--loss)]">▼</span>}
                         {(() => {
@@ -687,7 +700,7 @@ export default function CalendarView({ t, lang, interests, trades = [] }: { t: (
                       </span>
                       <span className="tnum text-xs md:text-end">
                         {(() => { const r = recOf(e); return r
-                          ? <span className="font-semibold" title={fill(LL(TX.recLine), { n: r.trades, w: Math.round(r.winRate), net: money(r.net) })}>{r.trades} · <span style={{ color: r.net >= 0 ? "var(--profit)" : "var(--loss)" }}>{money(r.net)}</span></span>
+                          ? <span className="font-semibold" title={LL(recLine(r.trades, Math.round(r.winRate), money(r.net)))}>{r.trades} · <span style={{ color: r.net >= 0 ? "var(--profit)" : "var(--loss)" }}>{money(r.net)}</span></span>
                           : <span className="text-muted">—</span>; })()}
                       </span>
                       <HeartButton on={on} label={on ? t("unfollow") : t("follow")} onClick={() => toggleFollow(e)} className="ms-auto justify-self-center md:ms-0" />
@@ -1083,22 +1096,22 @@ function NextBigCard({ e, now, traded, learner, rec, openN, money, LL, dateCell 
             <span className="h-2.5 w-2.5 rounded-full" style={{ background: "var(--impact-high)" }} />{LL(TX.next)}
           </div>
           <div className="flex items-center gap-2 text-lg font-bold"><Flag cur={e.currency} /><span>{e.currency}</span>{(() => { const m = marketMoverTag(e.title, e.currency); return m ? <MoverTag tag={m} color="var(--impact-high)" big /> : null; })()}<span dir="auto" className="truncate">{e.title}</span></div>
-          <div className="tnum mt-0.5 text-xs text-muted">{dateCell(e)} · F {e.forecast || "—"} · P {e.previous || "—"}</div>
+          <div className="tnum mt-0.5 text-xs text-muted">{dateCell(e)} · {fill(LL(TX.fp), { f: iso(e.forecast || "—"), p: iso(e.previous || "—") })}</div>
         </div>
         <div className="flex items-center gap-2" dir="ltr">
           <Timer size={22} style={{ color: soon ? "var(--impact-high)" : "var(--muted)" }} />
           <span className={`tnum text-3xl font-black ${soon ? "animate-pulse" : ""}`} style={{ color: soon ? "var(--impact-high)" : "var(--text)" }}>
-            {d > 0 ? `${d}d ` : ""}{hh}:{mm}:{ss}
+            {d > 0 && <span className="me-3">{d}<bdi>{LL(["d", "ي", " j"])}</bdi></span>}{hh}:{mm}:{ss}
           </span>
         </div>
         <div className="flex basis-full flex-wrap gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-bg/40 px-2.5 py-1">
             <History size={13} className="text-muted" />
-            {rec ? fill(LL(TX.recLine), { n: rec.trades, w: Math.round(rec.winRate), net: money(rec.net) }) : LL(TX.recNone)}
+            {rec ? LL(recLine(rec.trades, Math.round(rec.winRate), money(rec.net))) : LL(TX.recNone)}
           </span>
           {openN > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-semibold" style={{ borderColor: "color-mix(in srgb, var(--impact-medium) 50%, transparent)", color: "var(--impact-medium)" }}>
-              <AlertTriangle size={13} />{fill(LL(TX.open), { n: openN, c: e.currency })}
+              <AlertTriangle size={13} />{LL(openLine(openN, e.currency))}
             </span>
           )}
         </div>

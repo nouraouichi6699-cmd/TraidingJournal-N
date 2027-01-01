@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useMemo, useState } from "react";
 import { ShieldAlert, PieChart } from "lucide-react";
 import { MetricSection, ViewHeader, type Item, type View } from "./metricUi";
@@ -129,7 +130,7 @@ export default function PortfolioTab({ lang, trades, accounts, flows, history, c
   const n = M1.length + M2.length;
   return (
     <div className="space-y-5">
-      <ViewHeader title={T(TXT.title)} sub={T(TXT.sub)} badge={`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
+      <ViewHeader title={T(TXT.title)} sub={T(TXT.sub)} badge={arCounts(`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`)} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
       <MetricSection icon={<PieChart size={18} />} title={T(TXT.s1)} subtitle={T(TXT.s1d)} view={view} items={items(M1, v1)} />
       <MetricSection icon={<ShieldAlert size={18} />} title={T(TXT.s2)} subtitle={T(TXT.s2d)} view={view} items={items(M2, v2)} />
     </div>

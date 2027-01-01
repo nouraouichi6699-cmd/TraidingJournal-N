@@ -11,6 +11,7 @@ import {
   accountSymbols, AccountField, asField, fillIn, fmtN, fmtPct, Hint, InputsCard, JNumField, moneyFmt, NumField, Pair, ResultCard, Row,
   SafePill, say, Section, SymbolField, useAccount, useJField, useL, type Ctx,
 } from "./ui";
+import { colon } from "../../i18n";
 
 const pos = (v: number) => Number.isFinite(v) && v > 0;
 const pct = (v: number) => (Number.isFinite(v) ? fmtPct(v) : "-");
@@ -44,7 +45,7 @@ export function DdBody({ ctx }: { ctx: Ctx }) {
             <JNumField lang={ctx.lang} label={L(T.lossInput)} f={fLoss} suffix="%" />
           </Section>
           {ctx.journal && Number.isFinite(dd.max) && dd.max > 0 && (
-            <Hint>{L(T.maxDD)}: <bdi dir="ltr">{fmtPct(dd.max)}</bdi></Hint>
+            <Hint>{L(T.maxDD)}{colon(ctx.lang)} <bdi dir="ltr">{fmtPct(dd.max)}</bdi></Hint>
           )}
         </InputsCard>
       }
@@ -634,7 +635,7 @@ export function McBody({ ctx }: { ctx: Ctx }) {
               <Row label={L(T.mcP5)} value={money(mc.finalP5, { sign: true })} />
               <Row label={L(T.mcDdMedian)} value={money(mc.ddMedian)} />
               <Row label={L(T.mcDdP95)} value={money(mc.ddP95)} />
-              <Row label="Paths" value={say(L(T.mcPaths), { n: fmtN(mc.paths, 0), h: fmtN(mc.horizon, 0) })} words />
+              <Row label={L(T.mcPathsLabel)} value={say(L(T.mcPaths), { n: fmtN(mc.paths, 0), h: fmtN(mc.horizon, 0) })} words />
             </>
           )}
         >

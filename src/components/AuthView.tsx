@@ -154,7 +154,7 @@ export default function AuthView({ t, lang, onLang, onAttempt, onDone, recovery 
   };
   const soon = () => setMsg({ text: t("comingSoon"), ok: true });
   const go = (m: "in" | "forgot") => { setMode(m); setMsg(null); };
-  const head = mode === "forgot" ? [t("forgotTitle"), t("forgotSub")] : mode === "reset" ? [t("newPasswordTitle"), t("newPasswordSub")] : [t("welcomeBack"), t("welcomeSub")];
+  const head = mode === "forgot" ? [t("forgotTitle"), t("forgotSub")] : mode === "reset" ? [t("newPasswordTitle"), t("newPasswordSub")] : mode === "up" ? [t("createTitle"), t("createSub")] : [t("welcomeBack"), t("welcomeSub")];
 
   const oauth = async (provider: "google" | "facebook") => {
     if (!ENABLED.includes(provider)) return soon();

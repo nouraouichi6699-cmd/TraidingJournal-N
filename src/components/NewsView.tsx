@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { markNewsSeen } from "../useTopBadges";
-import type { Key } from "../i18n";
+import { colon, type Key } from "../i18n";
 import type { Lang, Trade } from "../types";
 import HeartButton from "./HeartButton";
 import { newsKey, type Interests } from "../useInterests";
@@ -691,7 +691,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
           <div className="relative">
           <button type="button" aria-haspopup="menu" aria-expanded={trMenu} onClick={() => setTrMenu(!trMenu)} title={LL(TX.trTip)}
             className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold ${trTo !== "off" ? "border-icon bg-primary-tint text-icon" : "border-border text-muted hover:text-text"}`}>
-            <Languages size={15} />{LL(TX.translate)}{trTo !== "off" && <>: {LL(trTo === "ar" ? TX.trAr : trTo === "en" ? TX.trEn : TX.trFr)}</>}<ChevronDown size={13} />
+            <Languages size={15} />{LL(TX.translate)}{trTo !== "off" && <>{colon(lang)} {LL(trTo === "ar" ? TX.trAr : trTo === "en" ? TX.trEn : TX.trFr)}</>}<ChevronDown size={13} />
           </button>
           {trMenu && (
             <>
@@ -915,7 +915,7 @@ export default function NewsView({ t, lang, interests, trades = [], onCalendar }
                     <time dateTime={i.date}>{fmtTime(i.date)}</time>
                   </div>
                   <h2 dir="auto" className="font-heading text-xl font-bold leading-snug sm:text-2xl">{ttl(i)}</h2>
-                  {translated(i) && <p dir="auto" className="mt-1.5 flex items-start gap-1.5 text-xs text-muted"><Languages size={13} className="mt-0.5 shrink-0" />{LL(TX.original)}: {i.title}</p>}
+                  {translated(i) && <p dir="auto" className="mt-1.5 flex items-start gap-1.5 text-xs text-muted"><Languages size={13} className="mt-0.5 shrink-0" />{LL(TX.original)}{colon(lang)} {i.title}</p>}
                   {i.summary && <p dir="auto" className="mt-3 text-sm leading-relaxed text-muted">{i.summary}</p>}
                   <div className="mt-4">
                     <p className="mb-1.5 text-xs font-semibold text-muted">{t("impactOn")}</p>

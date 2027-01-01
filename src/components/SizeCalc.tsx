@@ -9,6 +9,7 @@ import type { CashFlow } from "../lib/cashflow";
 import { fmtMoney } from "../lib/money";
 import { usePrivacy } from "../usePrivacy";
 import { useSizeCalc } from "../useCalculators";
+import { colon } from "../i18n";
 
 type L3 = Record<Lang, string>;
 const T = {
@@ -85,7 +86,7 @@ export default function SizeCalc({ lang, accounts, trades, balances, flows }: Pr
     <div className="flex flex-col gap-3 p-4 text-sm">
       <div className="flex items-center justify-between gap-2">
         <b className="text-base">{L(T.title)}</b>
-        <span className="text-xs text-muted">{L(T.balance)}: <bdi dir="ltr">{money(r.bal, false)}</bdi></span>
+        <span className="text-xs text-muted">{L(T.balance)}{colon(lang)} <bdi dir="ltr">{money(r.bal, false)}</bdi></span>
       </div>
       <label className={lbl}>{L(T.account)}
         <select className="field" value={acc.id} onChange={(e) => save({ acc: e.target.value, sym: "" })}>

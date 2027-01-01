@@ -25,7 +25,7 @@ export default function DateInput({ value, onChange, min, max, className = "fiel
   };
   const wrong = text.length === 10 && !ok(parseDay(text)); // a full date that is not one (or out of range); none while typing
   return (
-    <span className={`relative flex min-w-0 ${wrapClass}`}>
+    <span dir="ltr" className={`relative flex min-w-0 ${wrapClass}`}>
       <input type="text" inputMode="numeric" dir="ltr" placeholder="DD/MM/YYYY" aria-label={label} aria-invalid={wrong || undefined} required={required} value={text}
         onChange={(e) => type(e.target.value)} onBlur={() => { if (!ok(parseDay(text))) setText(dayFirst(value)); }}
         className={`${className} w-full min-w-0 pe-10 ${wrong ? "!border-[var(--loss)]" : ""}`} />

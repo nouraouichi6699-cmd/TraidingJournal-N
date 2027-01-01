@@ -18,6 +18,7 @@ import type { GloriaHero } from "../../hooks/useGloriaHero";
 import { CHARACTER_DESC, CHARACTER_FOCUS, CHARACTER_TAGLINE, GloriaPoster, TIER_STYLE } from "./gloriaCharacterUi";
 import { fmtDate, fmtRequirement, fmtValue, heroT, METRIC_LABEL } from "./gloriaHeroText";
 import { CHARACTER_INFO, LEVEL_TEXT, STAT_TEXT } from "./gloriaText";
+import { colon } from "../../i18n";
 
 const AXES: GloriaStatFocus[] = ["precision", "speed", "defense", "wisdom", "recovery", "intelligence", "power"];
 
@@ -241,7 +242,7 @@ export default function GloriaCharacterDetail({ id, lang, hero, live, onBack, ca
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h4 className="text-xs font-bold uppercase tracking-wider text-amber-300">{t("yourStats")}</h4>
           <span className="text-[11px] text-stone-400">
-            {t("focusStat")}: <span className="font-bold" style={{ color: accent }}>{STAT_TEXT[focus][lang]}</span>
+            {t("focusStat")}{colon(lang)} <span className="font-bold" style={{ color: accent }}>{STAT_TEXT[focus][lang]}</span>
           </span>
         </div>
         <ul className="flex flex-col gap-1.5">

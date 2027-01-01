@@ -206,6 +206,7 @@ export const T = {
   mcP5: l("5th percentile final P&L", "النسبة المئوية الخامسة", "5e percentile final"),
   mcDdMedian: l("Median max drawdown", "أقصى تراجع متوسط", "Drawdown max médian"),
   mcDdP95: l("95th percentile max drawdown", "أقصى تراجع عند النسبة 95%", "Drawdown max 95e percentile"),
+  mcPathsLabel: l("Paths", "المسارات", "Chemins"),
   mcPaths: l("{n} paths · {h} trades each", "{n} مسار · {h} صفقة لكل مسار", "{n} chemins · {h} trades chacun"),
   mcFanLabel: l("Monte Carlo fan chart", "مخطط مونت كارلو المروحي", "Graphique en éventail Monte-Carlo"),
   mcTooFew: l("At least 2 trades needed to run a simulation.", "تحتاج على الأقل صفقتين لتشغيل المحاكاة.", "Il faut au moins 2 trades pour lancer une simulation."),

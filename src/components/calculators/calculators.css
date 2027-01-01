@@ -5,20 +5,21 @@
 
 .calc-page { position: relative; isolation: isolate; }
 
-/* Three soft lights behind the cards, inside the page only: orange top-end, green bottom-start, fuchsia centre. */
+/* Three soft lights behind the cards: orange top-end, green bottom-start, fuchsia centre. Each one ends before the edge of
+   the page, so no square shows around them. */
 .calc-glow {
-  --calc-end: 100%;
-  --calc-start: 0%;
+  --calc-end: 68%;
+  --calc-start: 32%;
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(42rem 28rem at var(--calc-end) 0%, rgba(249, 115, 22, 0.2), rgba(249, 115, 22, 0) 70%),
-    radial-gradient(40rem 28rem at var(--calc-start) 100%, rgba(34, 197, 94, 0.17), rgba(34, 197, 94, 0) 70%),
-    radial-gradient(36rem 26rem at 50% 50%, rgba(217, 70, 239, 0.14), rgba(217, 70, 239, 0) 70%);
+    radial-gradient(32% 20rem at var(--calc-end) 20rem, rgba(249, 115, 22, 0.2), rgba(249, 115, 22, 0)),
+    radial-gradient(32% 20rem at var(--calc-start) calc(100% - 20rem), rgba(34, 197, 94, 0.17), rgba(34, 197, 94, 0)),
+    radial-gradient(38% 18rem at 50% 50%, rgba(217, 70, 239, 0.14), rgba(217, 70, 239, 0));
 }
-[dir="rtl"] .calc-glow { --calc-end: 0%; --calc-start: 100%; }
+[dir="rtl"] .calc-glow { --calc-end: 32%; --calc-start: 68%; }
 [data-theme="light"] .calc-glow { display: none; }
 
 .calc-glass {

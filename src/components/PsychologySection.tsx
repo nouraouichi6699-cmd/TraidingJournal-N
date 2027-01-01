@@ -1,4 +1,5 @@
 // Reports > Trade outcomes: how trades went for each logged mood and each mistake tag, against the period's average.
+import { arCounts } from "../lib/arabicCount";
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { AlertTriangle, Brain, ShieldCheck } from "lucide-react";
@@ -12,6 +13,7 @@ import { fmtMoney } from "../lib/money";
 import { usePrivacy } from "../usePrivacy";
 import { cardBg } from "./metricUi";
 import { GREEN, RED } from "./dashWidgets";
+import { colon } from "../i18n";
 
 type L3 = readonly [string, string, string];
 const TX = {
@@ -40,7 +42,7 @@ const TX = {
   cleanVs: ["Without a tagged mistake: {w}% win rate", "بدون خطأ مسجّل: نسبة ربح {w}%", "Sans erreur notée : {w} % de gains"],
 } satisfies Record<string, L3>;
 
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+const fill = (s: string, v: Record<string, string | number>) => arCounts(s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")));
 const pct = (v: number) => Math.round(v);
 const tint = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
 
@@ -195,7 +197,7 @@ export default function PsychologySection({ lang, trades, currency = null }: { l
               </ul>
               <div className="mt-2.5 flex items-center gap-2 text-[11px] text-muted">
                 <span className="h-2.5 w-2.5 rounded-full border-2" style={{ background: "var(--text)", borderColor: "var(--gauge-bg)" }} />
-                {L(TX.avgLine)} · {L(TX.avg)}: <b className="tnum text-text">{base != null ? pct(base) : "-"}%</b> {L(TX.win)}
+                {L(TX.avgLine)} · {L(TX.avg)}{colon(lang)} <b className="tnum text-text">{base != null ? pct(base) : "-"}%</b> {L(TX.win)}
               </div>
             </>
           ) : <p className="rounded-2xl border border-dashed border-border p-6 text-center text-xs text-muted">{L(TX.noMood)}</p>}

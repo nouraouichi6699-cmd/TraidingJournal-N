@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, Check, Crosshair, RefreshCw, Timer, Upload } from "lucide-react";
 import { MetricSection, ViewHeader, type Item, type View } from "./metricUi";
@@ -284,7 +285,7 @@ export default function PathTab({ lang, trades, accounts, history, currency }: {
   const sec = [[<Activity size={18} />, TXT.s1, TXT.s1d, S1], [<Crosshair size={18} />, TXT.s2, TXT.s2d, S2], [<Timer size={18} />, TXT.s3, TXT.s3d, S3]] as const;
   return (
     <div className="space-y-5">
-      <ViewHeader title={T(PATH_TAB)} sub={T(TXT.sub)} badge={`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
+      <ViewHeader title={T(PATH_TAB)} sub={T(TXT.sub)} badge={arCounts(`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`)} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
       {sec.map(([icon, t, d, m], idx) => <MetricSection key={t[0]} icon={icon} title={T(t)} subtitle={T(d)} view={view} items={items(m as M[])} top={idx === 0 ? top : undefined} />)}
     </div>
   );

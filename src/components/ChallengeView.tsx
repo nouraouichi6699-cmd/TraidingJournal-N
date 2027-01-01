@@ -38,7 +38,7 @@ const T = {
   failedMax: { en: "Failed on {d}: the balance fell to {v}, under the floor of {l}.", ar: "فشل في {d}: نزل الرصيد إلى {v}، تحت الحد الأدنى {l}.", fr: "Échoué le {d} : le solde est tombé à {v}, sous le plancher de {l}." },
   failedTime: { en: "Failed: the {l} days allowed ended on {d}.", ar: "فشل: انتهت المهلة ({l} يوماً) في {d}.", fr: "Échoué : les {l} jours autorisés ont pris fin le {d}." },
   passedOn: { en: "Passed on {d}: target reached with every rule kept.", ar: "نجح في {d}: بلغ الهدف مع احترام كل القواعد.", fr: "Réussi le {d} : objectif atteint, toutes les règles respectées." },
-  waitDays: { en: "Target reached: trade {n} more day(s) to meet the minimum of {m}.", ar: "تم بلوغ الهدف: تداول {n} يوم إضافي لتكمل الحد الأدنى ({m}).", fr: "Objectif atteint : tradez encore {n} jour(s) pour le minimum de {m}." },
+  waitDays: { en: "Target reached: trade {n} more day(s) to meet the minimum of {m}.", ar: "تم بلوغ الهدف: تحتاج إلى {n} يوم تداول لتكمل الحد الأدنى ({m}).", fr: "Objectif atteint : tradez encore {n} jour(s) pour le minimum de {m}." },
   waitCons: { en: "Target reached, but your best day is {p}% of the profit (max {m}%): keep trading to spread it.", ar: "تم بلوغ الهدف، لكن أفضل يوم يمثل {p}% من الربح (الحد {m}%): واصل التداول لتوزيعه.", fr: "Objectif atteint, mais votre meilleur jour fait {p} % du profit (max {m} %) : continuez pour le répartir." },
   target: { en: "Profit target", ar: "هدف الربح", fr: "Objectif de profit" },
   toGo: { en: "{p}% · {m} to go", ar: "{p}% · بقي {m}", fr: "{p} % · reste {m}" },

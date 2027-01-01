@@ -22,6 +22,7 @@ import { useEconEvents } from "../useEconEvents";
 import { useSettings } from "../useSettings";
 import { dayKey, dayList } from "../lib/dayByDay";
 import { classifyZone, type ZoneSettings } from "../lib/newsZones";
+import { colon } from "../i18n";
 
 type L = [string, string, string]; // en, ar, fr
 const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
@@ -484,7 +485,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
       <li key={id} data-advice={a.id} className={`border-t border-border first:border-t-0 ${isOpen ? "bg-[color-mix(in_srgb,var(--text)_4%,transparent)]" : ""}`}>
         <button type="button" aria-expanded={isOpen} onClick={() => setOpenRow(isOpen ? null : id)} className="flex w-full items-center gap-3 px-4 py-3 text-start hover:bg-[color-mix(in_srgb,var(--text)_3%,transparent)]">
           <Icon size={16} className="shrink-0 text-muted" />
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{text(a, 0)}</span>
+          <span className="min-w-0 flex-1 text-sm font-semibold leading-snug text-text">{text(a, 0)}</span>
           {a.impact != null && <bdi dir="ltr" className="shrink-0 text-sm font-bold tnum" style={{ color: "var(--profit)" }}>{money(a.impact, true)}</bdi>}
           <span aria-label={T(TXT[a.proof])} title={T(TXT[a.proof])} className="flex shrink-0 gap-0.5">
             {[0, 1, 2].map((j) => <span key={j} className="h-1.5 w-1.5 rounded-full" style={{ background: j < lvl ? "#d4a017" : "var(--border)" }} />)}
@@ -497,14 +498,14 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
             <p className="flex items-start gap-2 font-medium text-text"><ArrowRight size={15} className="mt-0.5 shrink-0 text-[#d4a017] rtl:-scale-x-100" />{tint(text(a, 2))}</p>
             {(a.halves || (a.impact != null && pctOf(a.impact))) && (
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                {a.halves && <span>{T(both ? TXT.both : TXT.oneHalf)}: <bdi dir="ltr" className={a.halves[0] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[0], true)}</bdi> · <bdi dir="ltr" className={a.halves[1] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[1], true)}</bdi></span>}
+                {a.halves && <span>{T(both ? TXT.both : TXT.oneHalf)}{colon(lang)} <bdi dir="ltr" className={a.halves[0] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[0], true)}</bdi> · <bdi dir="ltr" className={a.halves[1] > 0 ? "adv-up" : "adv-down"}>{money(a.halves[1], true)}</bdi></span>}
                 {a.impact != null && pctOf(a.impact) && <span>{T(TXT.ofBal).replace("{p}", pctOf(a.impact) as string)}</span>}
               </p>
             )}
             {pg && (
               <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
-                <span>{T(TXT.lastMonth)}: <span className="text-text">{pRow(pg.prev)}</span></span>
-                <span>{T(TXT.thisMonth)}: <span className="text-text">{pRow(pg.cur)}</span></span>
+                <span>{T(TXT.lastMonth)}{colon(lang)} <span className="text-text">{pRow(pg.prev)}</span></span>
+                <span>{T(TXT.thisMonth)}{colon(lang)} <span className="text-text">{pRow(pg.cur)}</span></span>
               </p>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
@@ -747,7 +748,7 @@ export default function AdvisorView({ lang, accounts, trades, onWhatIf, onOpenPa
                       {profile.style && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.styles[profile.style])}</span>}
                       {profile.markets && <span dir="ltr" className="rounded-full border border-border px-2 py-0.5 text-text">{profile.markets}</span>}
                       {profile.riskPct != null && <span className="rounded-full border border-border px-2 py-0.5 text-text"><bdi dir="ltr">{profile.riskPct}%</bdi></span>}
-                      {profile.maxDay != null && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.pfMax)}: <bdi dir="ltr">{profile.maxDay}</bdi></span>}
+                      {profile.maxDay != null && <span className="rounded-full border border-border px-2 py-0.5 text-text">{T(TXT.pfMax)}{colon(lang)} <bdi dir="ltr">{profile.maxDay}</bdi></span>}
                       {profile.coaches?.map((id) => { const c = COACHES.find((x) => x.id === id); return c ? <span key={id} className="rounded-full border border-[#d4a017]/50 px-2 py-0.5 text-[#d4a017]">🎥 {c.name}</span> : null; })}
                       {profile.improve && <p dir="auto" className="w-full text-muted">{profile.improve}</p>}
                     </div>

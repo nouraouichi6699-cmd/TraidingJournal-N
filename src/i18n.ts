@@ -390,6 +390,8 @@ const dict = {
   haveAccount: { en: "Already have an account? Sign in", ar: "لديك حساب؟ سجّل الدخول", fr: "Déjà un compte ? Connectez-vous" },
   welcomeBack: { en: "Welcome back", ar: "مرحبًا بعودتك", fr: "Content de vous revoir" },
   welcomeSub: { en: "Sign in to your trading journal.", ar: "سجّل الدخول إلى يوميات تداولك.", fr: "Connectez-vous à votre journal de trading." },
+  createTitle: { en: "Create your journal", ar: "أنشئ دفترك", fr: "Créez votre journal" },
+  createSub: { en: "An email and a password. Starting is free.", ar: "بريد إلكتروني وكلمة سر. والبداية مجانية.", fr: "Un e-mail et un mot de passe suffisent." },
   forgotPassword: { en: "Forgot password?", ar: "نسيت كلمة السر؟", fr: "Mot de passe oublié ?" },
   forgotTitle: { en: "Reset your password", ar: "استعادة كلمة السر", fr: "Réinitialiser le mot de passe" },
   forgotSub: { en: "Enter your email and we'll send you a link to choose a new password.", ar: "أدخل بريدك وسنرسل لك رابطًا لاختيار كلمة سر جديدة.", fr: "Entrez votre e-mail et nous vous enverrons un lien pour choisir un nouveau mot de passe." },
@@ -405,6 +407,7 @@ const dict = {
   withGoogle: { en: "Continue with Google", ar: "المتابعة بحساب Google", fr: "Continuer avec Google" },
   withFacebook: { en: "Continue with Facebook", ar: "المتابعة بحساب Facebook", fr: "Continuer avec Facebook" },
   comingSoon: { en: "Coming soon", ar: "قريبًا", fr: "Bientôt disponible" },
+  achSoon: { en: "Your badges and rewards will be here.", ar: "هنا ستجد شاراتك وجوائزك.", fr: "Vos badges et vos récompenses seront ici." },
   checkEmail: { en: "Check your email to confirm your account, then sign in.", ar: "تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.", fr: "Vérifiez votre e-mail pour confirmer, puis connectez-vous." },
   signOut: { en: "Sign out", ar: "تسجيل الخروج", fr: "Se déconnecter" },
   signedInAs: { en: "Signed in as", ar: "مسجّل الدخول باسم", fr: "Connecté en tant que" },
@@ -584,6 +587,8 @@ const dict = {
 export type Key = keyof typeof dict;
 
 export const makeT = (lang: Lang) => (k: Key) => dict[k][lang];
+/** The colon after a label: French puts a no-break space before it. */
+export const colon = (lang: Lang): string => (lang === "fr" ? "\u00a0:" : ":");
 
 // The short lines the loading screen shows one after the other. Same order in every language, so a language
 // change mid-rotation keeps the same thought. They sit apart from the dict because a key there is one string.

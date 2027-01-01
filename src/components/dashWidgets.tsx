@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, DollarSign, Percent, Scale, CalendarDays, Hash, Trophy, Layers, Repeat, Target, LineChart, BarChart3, ListOrdered, CalendarRange, Info, PieChart, Grid3x3, Flame } from "lucide-react";
@@ -6,7 +7,7 @@ import YearlyWidget from "./YearlyWidget";
 import StreakWidget from "./StreakWidget";
 import { CalendarDayCell } from "./CalendarDayCell";
 import { useSettings } from "../useSettings";
-import { symL, stT } from "../i18n";
+import { symL, stT, colon } from "../i18n";
 import { supabase } from "../lib/supabase";
 import { filterEconEventsForDisplay, econEventsByDay, selectDots, mt5CoverageRange, mergeEconByDay, type StoredEconEvent } from "../lib/econEvents";
 import { econCacheKey, econMonthRange, mergeEconCacheRows } from "../lib/econCache";
@@ -18,7 +19,7 @@ import { computeActivity } from "../lib/activity";
 import { fmt } from "../lib/stats";
 import { avgRText, ratioTone, rStats, rTone } from "../lib/tradeLab";
 import RAvgInfo from "./RAvgInfo";
-import { fmtMoney } from "../lib/money";
+import { fmtMoney, ltrNumbers } from "../lib/money";
 import type { CashFlow } from "../lib/cashflow";
 import { dayKey, type Metrics } from "../lib/dashStats";
 import { dayBadge, dayBadgeLabel } from "../lib/dayNotes";
@@ -34,8 +35,12 @@ export interface Ctx { trades: Trade[]; closed: Trade[]; m: Metrics; hide: boole
 export interface Def { id: string; icon: ReactNode; name: L; info: L; min: { w: number; h: number }; size: { w: number; h: number }; gauge?: boolean; render: (c: Ctx) => ReactNode }
 
 const tone = (n: number) => (n > 0 ? GREEN : n < 0 ? RED : "var(--text)");
-/** Summary money (whole units); pass cents=true for trade-level rows. */
-export const money = (c: Ctx, n: number, sign = true, cents = false) => (c.hide ? "••••" : fmtMoney(n, { sign, cents, currency: c.cur }));
+/** Summary money (whole units); pass cents=true for trade-level rows. Arabic: the sign and "$" stay on their side of the number. */
+export const money = (c: Ctx, n: number, sign = true, cents = false) => {
+  if (c.hide) return "••••";
+  const s = fmtMoney(n, { sign, cents, currency: c.cur });
+  return c.lang === "ar" ? ltrNumbers(s) : s;
+};
 /** A day as people read it ("Nov 18, 2026" / "18 نوفمبر 2026"), Latin digits. */
 const dayLabel = (d: string, lang: string) => new Date(d + "T00:00:00Z").toLocaleDateString(lang === "ar" ? "ar-u-nu-latn" : lang === "fr" ? "fr-FR" : "en-US", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 /** A chart's hover readout, shown in its card's title row (DashboardView's `wtip-<id>` slot) so it never covers the
@@ -68,7 +73,11 @@ export function useSize<T extends HTMLElement>() {
   return [ref, s] as const;
 }
 
-const Empty = ({ lang }: { lang: Lang }) => <div className="grid h-full place-items-center text-center text-xs text-muted">{TR("No data yet", "لا توجد بيانات بعد", "Pas encore de données")[lang]}</div>;
+/** Nothing to draw: either the journal is empty, or (with c) only the chosen period is. */
+const Empty = ({ lang, c }: { lang: Lang; c?: Ctx }) => {
+  const period = !!c && !c.trades.length && (c.allClosed?.length ?? 0) > 0;
+  return <div className="grid h-full place-items-center text-center text-xs text-muted">{(period ? TR("No trades in this period", "لا صفقات في هذه الفترة", "Aucun trade sur cette période") : TR("No data yet", "لا توجد بيانات بعد", "Pas encore de données"))[lang]}</div>;
+};
 const Hidden = () => <div className="grid h-full place-items-center text-xl tracking-widest text-muted">••••</div>;
 const big = (extra?: string, withVisual = false) => ({ fontSize: withVisual ? "clamp(1rem,min(30cqh,11cqw),3.4rem)" : "clamp(1.1rem,min(30cqh,14cqw),3.4rem)", lineHeight: 1, whiteSpace: "nowrap" as const, ...(extra ? { color: extra } : {}) });
 
@@ -99,7 +108,7 @@ function Kpi({ value, color, sub, visual }: { value: string; color?: string; sub
     <div className="flex h-full items-center justify-between gap-3">
       <div className="min-w-0 shrink-0">
         <div className="tnum font-heading font-bold" style={big(color, !!visual)}>{value}</div>
-        {sub && <div className="mt-1.5 truncate text-muted" style={{ fontSize: "clamp(.65rem,7cqh,.85rem)" }}>{sub}</div>}
+        {sub && <div className="mt-1.5 truncate text-muted" style={{ fontSize: "clamp(.65rem,7cqh,.85rem)" }}>{arCounts(sub)}</div>}
       </div>
       {visual && <div className="kpi-visual h-full min-w-0 shrink-0" style={{ width: "min(40%,100cqh)" }}>{visual}</div>}
     </div>
@@ -109,7 +118,7 @@ function Kpi({ value, color, sub, visual }: { value: string; color?: string; sub
 function Radar({ c }: { c: Ctx }) {
   const m = c.m;
   const [ref, { w, h }] = useSize<HTMLDivElement>();
-  if (!m.score) return <Empty lang={c.lang} />;
+  if (!m.score) return <Empty lang={c.lang} c={c} />;
   const names: Record<string, L> = {
     win: TR("Win %", "نسبة الربح", "Réussite"), pf: TR("Profit factor", "معامل الربح", "Facteur"), avg: TR("Avg win/loss", "ربح/خسارة", "Gain/perte"),
     rec: TR("Recovery", "التعافي", "Récupération"), dd: TR("Drawdown", "السحب", "Drawdown"), con: TR("Consistency", "الاتساق", "Régularité"),
@@ -124,12 +133,12 @@ function Radar({ c }: { c: Ctx }) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0">
+        <svg width={w} height={h} direction="ltr" className="absolute inset-0">
           {[0.25, 0.5, 0.75, 1].map((f) => <polygon key={f} points={ring(f)} fill="none" stroke="color-mix(in srgb,var(--text) 12%,transparent)" />)}
           {m.score.map((_, i) => { const [x, y] = pt(i, 1); return <line key={i} x1={cx} y1={cy} x2={x} y2={y} stroke="color-mix(in srgb,var(--text) 10%,transparent)" />; })}
           <polygon points={poly} fill={`color-mix(in srgb,${tint} 30%,transparent)`} stroke={tint} strokeWidth="2" strokeLinejoin="round" />
           {m.score.map((s, i) => { const [x, y] = pt(i, s.v / 100); return <circle key={i} cx={x} cy={y} r="3" fill={tint} />; })}
-          {m.score.map((s, i) => { const [x, y] = pt(i, 1.2); return <text key={s.key} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="10" fill="var(--muted)">{names[s.key][c.lang]}</text>; })}
+          {m.score.map((s, i) => { const [x, y] = pt(i, 1), side = i % 3 === 0 ? 0 : i < 3 ? 1 : -1; return <text key={s.key} x={x + side * 8} y={side ? y : y + (i ? 10 : -9)} textAnchor={side > 0 ? "start" : side < 0 ? "end" : "middle"} direction="ltr" dominantBaseline="middle" fontSize="10" fill="var(--muted)">{names[s.key][c.lang]}</text>; })}
         </svg>
       )}
     </div>
@@ -138,7 +147,7 @@ function Radar({ c }: { c: Ctx }) {
 
 function ScoreW({ c }: { c: Ctx }) {
   const o = c.m.overall;
-  if (o == null) return <Empty lang={c.lang} />;
+  if (o == null) return <Empty lang={c.lang} c={c} />;
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1"><Radar c={c} /></div>
@@ -155,7 +164,7 @@ function CumW({ c }: { c: Ctx }) {
   const [hv, setHv] = useState<number | null>(null);
   const pts = c.m.cum;
   if (c.hide) return <Hidden />;
-  if (pts.length < 2) return <Empty lang={c.lang} />;
+  if (pts.length < 2) return <Empty lang={c.lang} c={c} />;
   const padL = 44, padB = 20, padT = 8, padR = 8;
   const vs = [0, ...pts.map((p) => p.v)];
   const mn = Math.min(...vs), mx = Math.max(...vs), rg = mx - mn || 1;
@@ -168,7 +177,7 @@ function CumW({ c }: { c: Ctx }) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0" onPointerLeave={() => setHv(null)} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left - padL) / (w - padL - padR)) * (pts.length - 1)))); setHv((o) => (o === i ? o : i)); }}>
+        <svg width={w} height={h} direction="ltr" className="absolute inset-0" onPointerLeave={() => setHv(null)} onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(pts.length - 1, Math.round(((e.clientX - r.left - padL) / (w - padL - padR)) * (pts.length - 1)))); setHv((o) => (o === i ? o : i)); }}>
           <defs><linearGradient id="cumg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor={col} stopOpacity=".35" /><stop offset="1" stopColor={col} stopOpacity="0" /></linearGradient></defs>
           {ticks.map((t, i) => <g key={i}><line x1={padL} x2={w - padR} y1={Y(t)} y2={Y(t)} stroke="color-mix(in srgb,var(--text) 9%,transparent)" strokeDasharray="3 4" /><text x={padL - 6} y={Y(t) + 3} textAnchor="end" fontSize="10" fill="var(--muted)" className="tnum">{compact(t)}</text></g>)}
           {mn < 0 && mx > 0 && <line x1={padL} x2={w - padR} y1={Y(0)} y2={Y(0)} stroke="color-mix(in srgb,var(--text) 25%,transparent)" />}
@@ -189,7 +198,7 @@ function DailyW({ c }: { c: Ctx }) {
   const [hv, setHv] = useState<number | null>(null);
   const days = c.m.days.slice(-60);
   if (c.hide) return <Hidden />;
-  if (!days.length) return <Empty lang={c.lang} />;
+  if (!days.length) return <Empty lang={c.lang} c={c} />;
   const padL = 44, padB = 20, padT = 8, padR = 8;
   const mx = Math.max(...days.map((d) => d.pnl), 0), mn = Math.min(...days.map((d) => d.pnl), 0), rg = mx - mn || 1;
   const Y = (v: number) => padT + (1 - (v - mn) / rg) * (h - padT - padB);
@@ -197,7 +206,7 @@ function DailyW({ c }: { c: Ctx }) {
   return (
     <div ref={ref} className="relative h-full w-full">
       {w > 0 && (
-        <svg width={w} height={h} className="absolute inset-0 touch-pan-y" onPointerLeave={() => setHv(null)}
+        <svg width={w} height={h} direction="ltr" className="absolute inset-0 touch-pan-y" onPointerLeave={() => setHv(null)}
           onPointerMove={(e) => {
             // the whole column under the pointer is the day: no gaps between bars, tiny bars as easy to reach as big ones
             const r = e.currentTarget.getBoundingClientRect(), i = Math.max(0, Math.min(days.length - 1, Math.floor((e.clientX - r.left - padL) / slot)));
@@ -235,7 +244,7 @@ function TradesW({ c }: { c: Ctx }) {
       <div className="mb-2 flex gap-1 border-b border-border">
         {tabs.map(([id, l]) => <button key={id} type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => setTab(id)} className={`-mb-px border-b-2 px-3 py-1.5 text-xs font-semibold transition ${tab === id ? "border-primary text-primary" : "border-transparent text-muted hover:text-text"}`}>{l[c.lang]}{id === "open" && open.length ? ` (${open.length})` : ""}</button>)}
       </div>
-      {rows.length === 0 ? <Empty lang={c.lang} /> : (
+      {rows.length === 0 ? <Empty lang={c.lang} c={c} /> : (
         <div className="min-h-0 flex-1 overflow-y-auto pe-1" onPointerDown={(e) => e.stopPropagation()}>
           <table className="w-full text-xs">
             <thead className="sticky top-0 bg-surface text-[10px] uppercase tracking-wide text-muted"><tr><th className="py-1.5 text-start font-medium">{TR("Date", "التاريخ", "Date")[c.lang]}</th><th className="text-start font-medium">{TR("Symbol", "الرمز", "Symbole")[c.lang]}</th><th className="text-start font-medium">{TR("Side", "الاتجاه", "Sens")[c.lang]}</th><th className="text-end font-medium">{TR("Net P&L", "صافي", "P&L net")[c.lang]}</th></tr></thead>
@@ -399,7 +408,7 @@ function CalW({ c }: { c: Ctx }) {
     const weekday = new Intl.DateTimeFormat(c.lang, { weekday: "short", timeZone: "UTC" }).format(d);
     const time = new Intl.DateTimeFormat(c.lang === "ar" ? "ar" : c.lang, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(d);
     const diffDays = Math.max(0, Math.round((d.getTime() - Date.now()) / 86_400_000));
-    const when = diffDays === 0 ? L("inToday") : diffDays === 1 ? L("inTomorrow") : L("inNDays").replace("{n}", String(diffDays));
+    const when = diffDays === 0 ? L("inToday") : diffDays === 1 ? L("inTomorrow") : arCounts(L("inNDays").replace("{n}", String(diffDays)));
     return L("nextKeyEvent").replace("{k}", isolate(nextEvent.kind)).replace("{w}", isolate(`${weekday} ${time}`)).replace("{d}", isolate(when));
   })();
 
@@ -426,7 +435,7 @@ function CalW({ c }: { c: Ctx }) {
           <span className="min-w-[110px] text-center text-sm font-semibold capitalize">{title}</span>
           <button type="button" aria-label="next month" onClick={() => step(1)} className="icon-btn !h-7 !w-7"><ChevronRight size={15} className="text-icon rtl:rotate-180" /></button>
         </div>
-        <div className="tnum text-xs text-muted">{TR("Monthly", "الشهر", "Mois")[c.lang]}: <b style={{ color: c.hide ? undefined : tone(mTotal) }}>{money(c, mTotal)}</b></div>
+        <div className="tnum text-xs text-muted">{TR("Monthly", "الشهر", "Mois")[c.lang]}{colon(c.lang)} <b style={{ color: c.hide ? undefined : tone(mTotal) }}>{money(c, mTotal)}</b></div>
       </div>
       {nextEventLine && (
         <div className="mb-1.5 truncate text-[11px] text-muted">
@@ -500,7 +509,7 @@ function CalW({ c }: { c: Ctx }) {
                 />
               );
             }),
-            <div key={`t${wi}`} className="grid min-h-0 place-items-center rounded-md border border-border/70 text-[10px] font-semibold tnum" style={{ color: has && !c.hide ? tone(tot) : "var(--muted)" }}>{has ? (c.hide ? "•••" : compact(tot)) : "—"}</div>,
+            <div key={`t${wi}`} dir="ltr" className="grid min-h-0 place-items-center rounded-md border border-border/70 text-[10px] font-semibold tnum" style={{ color: has && !c.hide ? tone(tot) : "var(--muted)" }}>{has ? (c.hide ? "•••" : compact(tot)) : "—"}</div>,
           ];
         })}
       </div>
@@ -516,15 +525,15 @@ export const DEFS: Def[] = [
   },
   {
     id: "win", gauge: true, icon: <Percent size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Trade win %", "نسبة ربح الصفقات", "Taux de trades gagnants"), info: TR("Winning trades ÷ closed trades.", "الصفقات الرابحة ÷ الصفقات المغلقة.", "Trades gagnants ÷ trades clôturés."),
-    render: (c) => c.m.winRate == null ? <Empty lang={c.lang} /> : <Kpi value={`${fmt(c.m.winRate, 1)}%`} sub={`${c.m.wins}W · ${c.m.losses}L`} visual={<Donut pct={c.m.winRate} color={GREEN} label="" />} />
+    render: (c) => c.m.winRate == null ? <Empty lang={c.lang} c={c} /> : <Kpi value={`${fmt(c.m.winRate, 1)}%`} sub={`${c.m.wins}W · ${c.m.losses}L`} visual={<Donut pct={c.m.winRate} color={GREEN} label="" />} />
   },
   {
     id: "pf", gauge: true, icon: <Scale size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Profit factor", "معامل الربح", "Facteur de profit"), info: TR("Gross profit ÷ gross loss. Above 1 means profitable.", "إجمالي الربح ÷ إجمالي الخسارة. أعلى من 1 يعني رابحًا.", "Gains bruts ÷ pertes brutes. >1 = rentable."),
-    render: (c) => c.m.pf == null ? (c.m.wins ? <Kpi value="∞" /> : <Empty lang={c.lang} />) : <Kpi value={fmt(c.m.pf)} visual={<HalfGauge v={c.m.pf} max={3} color={c.m.pf >= 1 ? GREEN : RED} />} />
+    render: (c) => c.m.pf == null ? (c.m.wins ? <Kpi value="∞" /> : <Empty lang={c.lang} c={c} />) : <Kpi value={fmt(c.m.pf)} visual={<HalfGauge v={c.m.pf} max={3} color={c.m.pf >= 1 ? GREEN : RED} />} />
   },
   {
     id: "day", gauge: true, icon: <CalendarDays size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Day win %", "نسبة ربح الأيام", "Jours gagnants"), info: TR("Profitable trading days ÷ all trading days.", "أيام التداول الرابحة ÷ كل أيام التداول.", "Jours gagnants ÷ jours de trading."),
-    render: (c) => c.m.dayWinRate == null ? <Empty lang={c.lang} /> : <Kpi value={`${fmt(c.m.dayWinRate, 1)}%`} sub={`${c.m.days.length} ${S(TR("days", "يوم", "jours"), c)}`} visual={<Donut pct={c.m.dayWinRate} color={GREEN} label="" />} />
+    render: (c) => c.m.dayWinRate == null ? <Empty lang={c.lang} c={c} /> : <Kpi value={`${fmt(c.m.dayWinRate, 1)}%`} sub={`${c.m.days.length} ${S(TR("days", "يوم", "jours"), c)}`} visual={<Donut pct={c.m.dayWinRate} color={GREEN} label="" />} />
   },
   {
     id: "avg", icon: <Scale size={14} />, min: { w: 2, h: 2 }, size: { w: 3, h: 2 }, name: TR("Avg win/loss trade", "متوسط الربح/الخسارة", "Gain/perte moyen"),
@@ -534,7 +543,7 @@ export const DEFS: Def[] = [
       "Deux chiffres, jamais confondus. R total : la SOMME des multiples R de tous les trades clôturés (gain en unités de risque). Moy. : le R MOYEN par trade arrondi à un ratio net 1:X (en moyenne X unités gagnées pour 1 unité risquée). Les trades au R invraisemblable (hors de -3R à +10R, probable faute de stop-loss) sont exclus de la moyenne et listés sous le (i). Il faut 10 trades avec stop-loss. La barre dessous compare gain moyen et perte moyenne en argent.",
     ),
     render: (c) => {
-      if (!c.m.wins && !c.m.losses) return <Empty lang={c.lang} />;
+      if (!c.m.wins && !c.m.losses) return <Empty lang={c.lang} c={c} />;
       const t = c.m.avgWin + c.m.avgLoss || 1;
       const r = rStats(c.closed);
       const col = (tone: "pos" | "neg" | "zero") => (tone === "pos" ? GREEN : tone === "neg" ? RED : undefined);
@@ -558,7 +567,7 @@ export const DEFS: Def[] = [
             </div>
           </div>
           {!hasR && <div className="text-[10px] text-muted">{S(TR("Add a stop-loss to your trades to see R.", "أضف وقف خسارة لصفقاتك لعرض R.", "Ajoutez un stop-loss à vos trades pour voir le R."), c)}</div>}
-          <div dir="ltr" className="flex h-2 overflow-hidden rounded-full bg-border"><div style={{ width: `${(c.m.avgWin / t) * 100}%`, background: GREEN }} /><div style={{ width: `${(c.m.avgLoss / t) * 100}%`, background: RED }} /></div>
+          <div className="flex h-2 overflow-hidden rounded-full bg-border"><div style={{ width: `${(c.m.avgWin / t) * 100}%`, background: GREEN }} /><div style={{ width: `${(c.m.avgLoss / t) * 100}%`, background: RED }} /></div>
           <div className="tnum flex justify-between text-[11px]"><span style={{ color: GREEN }}>{money(c, c.m.avgWin)}</span><span style={{ color: RED }}>{money(c, -c.m.avgLoss, false)}</span></div>
         </div>
       );
@@ -572,13 +581,13 @@ export const DEFS: Def[] = [
   { id: "count", icon: <Hash size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Trades", "عدد الصفقات", "Trades"), info: TR("Total trades in the selected period.", "إجمالي الصفقات في الفترة المختارة.", "Total des trades sur la période."), render: (c) => <Kpi value={String(c.trades.length)} sub={`${c.trades.length - c.closed.length} ${S(TR("open", "مفتوحة", "ouverts"), c)}`} /> },
   {
     id: "best", icon: <Trophy size={14} />, min: { w: 2, h: 2 }, size: { w: 3, h: 2 }, name: TR("Best & worst trade", "أفضل وأسوأ صفقة", "Meilleur & pire trade"), info: TR("Your biggest win and biggest loss.", "أكبر ربح وأكبر خسارة.", "Plus gros gain et plus grosse perte."),
-    render: (c) => { if (!c.closed.length) return <Empty lang={c.lang} />; const p = c.closed.map((t) => t.pnl as number); return <div className="flex h-full flex-col justify-center gap-1"><div className="tnum font-heading font-bold" style={{ color: GREEN, fontSize: "clamp(1.1rem,min(24cqh,11cqw),2.4rem)" }}>{money(c, Math.max(...p))}</div><div className="tnum font-heading font-bold" style={{ color: RED, fontSize: "clamp(1.1rem,min(24cqh,11cqw),2.4rem)" }}>{money(c, Math.min(...p))}</div></div>; }
+    render: (c) => { if (!c.closed.length) return <Empty lang={c.lang} c={c} />; const p = c.closed.map((t) => t.pnl as number); return <div className="flex h-full flex-col justify-center gap-1"><div className="tnum font-heading font-bold" style={{ color: GREEN, fontSize: "clamp(.85rem,min(34cqh,11cqw),2.4rem)", lineHeight: 1.12 }}>{money(c, Math.max(...p))}</div><div className="tnum font-heading font-bold" style={{ color: RED, fontSize: "clamp(.85rem,min(34cqh,11cqw),2.4rem)", lineHeight: 1.12 }}>{money(c, Math.min(...p))}</div></div>; }
   },
   {
     id: "dir", icon: <Layers size={14} />, min: { w: 2, h: 2 }, size: { w: 3, h: 2 }, name: TR("Long vs short", "شراء مقابل بيع", "Long vs short"), info: TR("Direction split of your trades.", "توزيع اتجاه صفقاتك.", "Répartition des directions."),
-    render: (c) => { const a = computeActivity(c.trades); if (!a) return <Empty lang={c.lang} />; return <div className="flex h-full flex-col justify-center gap-2"><div dir="ltr" className="flex h-3 overflow-hidden rounded-full bg-border"><div style={{ width: `${(a.long / a.trades) * 100}%`, background: GREEN }} /><div style={{ width: `${(a.short / a.trades) * 100}%`, background: RED }} /></div><div className="tnum flex justify-between text-sm"><span style={{ color: GREEN }}>{a.long}</span><span style={{ color: RED }}>{a.short}</span></div></div>; }
+    render: (c) => { const a = computeActivity(c.trades); if (!a) return <Empty lang={c.lang} c={c} />; return <div className="flex h-full flex-col justify-center gap-2"><div className="flex h-3 overflow-hidden rounded-full bg-border"><div style={{ width: `${(a.long / a.trades) * 100}%`, background: GREEN }} /><div style={{ width: `${(a.short / a.trades) * 100}%`, background: RED }} /></div><div className="tnum flex justify-between text-sm"><span style={{ color: GREEN }}>{a.long}</span><span style={{ color: RED }}>{a.short}</span></div></div>; }
   },
-  { id: "freq", icon: <Repeat size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Trades per day", "الصفقات في اليوم", "Trades par jour"), info: TR("Average trades per trading day.", "متوسط الصفقات في يوم التداول.", "Moyenne par jour de trading."), render: (c) => { const a = computeActivity(c.trades); return a ? <Kpi value={fmt(a.perDay)} sub={`${a.tradingDays} ${S(TR("days", "يوم", "jours"), c)}`} /> : <Empty lang={c.lang} />; } },
+  { id: "freq", icon: <Repeat size={14} />, min: { w: 2, h: 2 }, size: { w: 2, h: 2 }, name: TR("Trades per day", "الصفقات في اليوم", "Trades par jour"), info: TR("Average trades per trading day.", "متوسط الصفقات في يوم التداول.", "Moyenne par jour de trading."), render: (c) => { const a = computeActivity(c.trades); return a ? <Kpi value={fmt(a.perDay)} sub={`${a.tradingDays} ${S(TR("days", "يوم", "jours"), c)}`} /> : <Empty lang={c.lang} c={c} />; } },
   { id: "sym", icon: <PieChart size={14} />, min: { w: 3, h: 4 }, size: { w: 4, h: 5 }, name: symL("title"), info: symL("info"), render: (c) => <SymbolsWidget c={c} /> },
   { id: "year", icon: <Grid3x3 size={14} />, min: { w: 6, h: 3 }, size: { w: 12, h: 4 }, name: symL("yTitle"), info: symL("yInfo"), render: (c) => <YearlyWidget c={c} /> },
   { id: "streak", icon: <Flame size={14} />, min: { w: 3, h: 2 }, size: { w: 4, h: 2 }, name: symL("sTitle"), info: symL("sInfo"), render: (c) => <StreakWidget c={c} /> },

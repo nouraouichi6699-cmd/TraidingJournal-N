@@ -1,5 +1,6 @@
 // Risk management: the well-known position-sizing methods as selectable presets (built in, or your own), what the chosen
 // one gives on an account's balance, and a button that hands it to Position size. Same layout conventions as RiskSystem.tsx.
+import { ltrNumbers } from "../../lib/money";
 import { useMemo, useState, type ReactNode } from "react";
 import { Check, ExternalLink, Pencil, Trash2, TriangleAlert } from "lucide-react";
 import { useSettings } from "../../useSettings";
@@ -28,6 +29,7 @@ const formOfPreset = (p: CustomRiskPreset): Form => {
 
 export function RiskMgmtBody({ ctx }: { ctx: Ctx }) {
   const L = useL(ctx.lang);
+  const num = (x: string) => (ctx.lang === "ar" ? ltrNumbers(x) : x);
   const settings = useSettings();
   const { acc, cur } = useAccount(ctx);
   const [sel, setSel] = useState("fixed1");
@@ -167,8 +169,8 @@ export function RiskMgmtBody({ ctx }: { ctx: Ctx }) {
               return (
                 <button key={b.key} type="button" aria-pressed={on} className={rowCls(on)} style={rowStyle(on)} onClick={() => setSel(b.key)}>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{L(t.name)}</span>
-                    <span className="block text-[11px] leading-4 text-muted">{L(t.desc)}</span>
+                    <span className="block text-sm font-semibold">{num(L(t.name))}</span>
+                    <span className="block text-[11px] leading-4 text-muted">{num(L(t.desc))}</span>
                   </span>
                   {on && <Check size={16} className="mt-0.5 shrink-0" style={{ color: ctx.tone }} aria-hidden />}
                 </button>

@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useMemo, useState } from "react";
 import { metrics } from "../lib/dashStats";
 import { CalendarDays, Clock, Flame, Layers, TrendingDown, TrendingUp, Info, Scale, Repeat, BarChart3, Gauge } from "lucide-react";
@@ -274,7 +275,7 @@ export default function ReportsView({ nav, onNavDone, t, lang, accounts: account
             </div>
             <Card title={L(TX.split)}>
               <div className="space-y-4">
-                <div dir="ltr" className="flex h-3 overflow-hidden rounded-full bg-border">
+                <div className="flex h-3 overflow-hidden rounded-full bg-border">
                   <div style={{ width: `${(a.long / a.trades) * 100}%`, background: "var(--profit)" }} />
                   <div style={{ width: `${(a.short / a.trades) * 100}%`, background: "var(--loss)" }} />
                 </div>
@@ -296,9 +297,9 @@ export default function ReportsView({ nav, onNavDone, t, lang, accounts: account
                 <div key={z.zone} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span className="min-w-0 truncate text-text">{zoneLabel(z.zone)}</span>
                   <span className="flex shrink-0 items-center gap-4">
-                    <span className="tnum text-muted">{z.trades} {L(TX.trades)}</span>
+                    <span className="tnum text-muted">{arCounts(`${z.trades} ${L(TX.trades)}`)}</span>
                     <span className="tnum w-24 text-end font-semibold" style={{ color: z.trades === 0 || z.net === 0 ? "var(--muted)" : z.net > 0 ? "var(--profit)" : "var(--loss)" }}>
-                      {z.trades === 0 ? "—" : hidden ? "••••" : fmtMoney(z.net, { sign: true, cents: false, currency })}
+                      <bdi dir="ltr">{z.trades === 0 ? "—" : hidden ? "••••" : fmtMoney(z.net, { sign: true, cents: false, currency })}</bdi>
                     </span>
                   </span>
                 </div>

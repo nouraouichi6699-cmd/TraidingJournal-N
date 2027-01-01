@@ -111,7 +111,7 @@ export default function SymbolsWidget({ c }: { c: Ctx }) {
         {shown.map((s, i) => (
           <button key={s.symbol} type="button" onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} onFocus={() => setHot(i)} onBlur={() => setHot(null)} className={`flex min-w-0 items-center gap-1.5 rounded transition-opacity ${hot != null && hot !== i ? "opacity-50" : ""}`}><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} /><span className="truncate font-medium text-text">{s.symbol}</span><span className="tnum text-muted">{s.count}</span><span className="tnum text-muted">{s.pct.toFixed(1)}%</span></button>
         ))}
-        {slices.length > 3 && <button type="button" onClick={() => setExpand((v) => !v)} className="font-semibold text-primary">{expand ? L("less") : `+${slices.length - 3} ${L("more")}`}</button>}
+        {slices.length > 3 && <button type="button" onClick={() => setExpand((v) => !v)} className="font-semibold text-primary">{expand ? L("less") : <><bdi dir="ltr">+{slices.length - 3}</bdi> {L("more")}</>}</button>}
       </div>
     </div>
   );

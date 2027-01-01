@@ -9,6 +9,7 @@ import type { Tone } from "./profileUi";
 import { cachedAnswer, countToday, DAILY_LIMIT, fingerprint, keepAnswer, keepStep, keepTaste, nextStepOf, readTaste } from "../lib/advisorExtras";
 import { glossParts, type Term } from "../lib/glossary";
 import { askAdvisor, COACHES, coachLink, LIBRARY, splitExtras, type CoachId, type AskError, type ChartKey, type LearnId, type Turn } from "../lib/advisorChat";
+import { ltrNumbers } from "../lib/money";
 import type { Rules } from "../lib/whatif";
 import type { Lang } from "../types";
 
@@ -311,6 +312,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
   /** a proposed rule: replay it in What if; and, when it is one of the advisor's findings, adopt it */ onTryRule?: (r: Partial<Rules>) => void;
   adoptFor?: (r: Partial<Rules>) => { on: boolean; toggle: () => void } | null; money?: (v: number) => string }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
+  const shown = (s: string) => (lang === "ar" ? ltrNumbers(s) : s); // numbers keep their sign and "$" on the right side inside Arabic text
   const P = persona ? PERSONA[persona] : null;
   const [topic, setTopic] = useState<string | null>(null);
   // the floating button: dragged anywhere (kept), else it strolls along the bottom now and then; a hello bubble the first time
@@ -484,7 +486,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
             return (
               <button key={m ?? "all"} type="button" role="radio" aria-checked={on} onClick={() => onPersona?.(m)} title={m ? T(PERSONA[m].name) : T(TXT.me)}
                 className={`flex min-h-[44px] min-w-0 flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 text-xs font-semibold transition-colors ${on ? "border-[#d4a017] bg-[#d4a017]/10 text-text" : "border-transparent text-muted hover:text-text"}`}>
-                {m ? <Mascot mood={m} bare className="h-11 w-10" /> : <Logo className="h-11 w-11" />}<span className="w-full truncate text-center">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
+                {m ? <Mascot mood={m} bare className="h-11 w-10" /> : <Logo className="h-11 w-11" />}<span className="w-full text-center leading-tight">{m ? T(PERSONA[m].short) : T(TXT.me)}</span>
               </button>
             );
           })}
@@ -544,7 +546,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
                   : starters?.length ? starters.map((q, i): { q: L; tone: Tone; icon: LucideIcon } => ({ q: [q, q, q], tone: ASK[i % ASK.length].tone, icon: ASK[i % ASK.length].icon })) : ASK).map(({ q, tone, icon: Icon }, i) => (
                   <button key={q[0]} type="button" onClick={() => void ask(T(q))} className={`tone-${inline ? "gold" : tone} adv-pop adv-ask group flex items-center gap-3 rounded-xl px-3.5 py-3 text-start`} style={dly(120 + i * 70)}>
                     <span className="tone-tile h-8 w-8 rounded-lg"><Icon size={15} /></span>
-                    <span className="min-w-0 flex-1 text-sm font-medium text-text">{T(q)}</span>
+                    <span className="min-w-0 flex-1 text-sm font-medium text-text">{shown(T(q))}</span>
                     <ArrowRight size={15} className="tone-text shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 rtl:-scale-x-100" />
                   </button>
                 ))}
@@ -553,7 +555,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
           )}
           {turns.map((m, i) => m.role === "user" ? (
             <div key={i} data-turn className="adv-msg flex justify-end">
-              <div dir="auto" className="adv-user max-w-[85%] rounded-2xl rounded-ee-md px-4 py-2.5 text-sm leading-relaxed">{m.content}</div>
+              <div dir="auto" className="adv-user max-w-[85%] rounded-2xl rounded-ee-md px-4 py-2.5 text-sm leading-relaxed">{shown(m.content)}</div>
             </div>
           ) : (
             <div key={i} data-turn className="adv-msg flex items-start gap-3">
@@ -626,7 +628,7 @@ export default function AdvisorChat({ lang, mood: pageMood, open, onOpen, onClos
               {follow.map((q, i) => (
                 <button key={q} type="button" onClick={() => void ask(q)} className={`tone-${inline ? "gold" : ANS[i % ANS.length]} adv-pop adv-ask flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-start`} style={dly(i * 90)}>
                   <CornerDownRight size={15} className="tone-text shrink-0 rtl:-scale-x-100" />
-                  <span dir="auto" className="min-w-0 flex-1 text-sm text-text">{q}</span>
+                  <span dir="auto" className="min-w-0 flex-1 text-sm text-text">{shown(q)}</span>
                 </button>
               ))}
             </div>

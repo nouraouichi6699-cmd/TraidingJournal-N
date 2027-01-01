@@ -218,7 +218,7 @@ export default function StrategiesView({ lang, t: tr, trades: tradesIn, accounts
                     className={`group relative flex items-center gap-2 rounded-xl px-2.5 py-2 text-start transition-colors ${on ? "" : "hover:bg-primary-tint"}`}>
                     {on && <motion.span layoutId={`strategy-pill-${g === "mine" ? "mine" : "all"}`} className="absolute inset-0 rounded-xl border border-[var(--icon)] bg-primary-tint" transition={{ type: "spring", stiffness: 260, damping: 30 }} />}
                     <span className="relative min-w-0 flex-1">
-                      <span dir={x.color ? "auto" : "ltr"} className={`block truncate text-sm font-medium rtl:text-right ${on ? "text-icon" : ""}`}>{x.name}</span>
+                      <span dir={x.color ? "auto" : "ltr"} className={`block text-sm font-medium leading-snug rtl:text-right ${on ? "text-icon" : ""}`}>{x.name}</span>
                       <span className="block truncate text-xs text-muted">{x.sub}</span>
                     </span>
                     <span className="relative">{x.color ? <Dot color={x.color} /> : <Dots n={x.level ?? 1} />}</span>

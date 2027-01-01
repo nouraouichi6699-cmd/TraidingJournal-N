@@ -8,6 +8,7 @@ import { avgReturn, challengePlan, challengeRulesPct, compound, parseNum, pnlByM
 import { todayFor } from "../challengeUi";
 import { T, type L3 } from "./text";
 import { AccountField, asField, fillIn, fmtN, fmtPct, Hint, InputsCard, JNumField, moneyFmt, NumField, Pair, ResultCard, Row, SafePill, say, Section, Seg, useAccount, useJField, useL, type Ctx } from "./ui";
+import { colon } from "../../i18n";
 
 const pos = (v: number) => Number.isFinite(v) && v > 0;
 const lblCls = "flex flex-col gap-1 text-xs font-medium text-muted";
@@ -67,7 +68,7 @@ export function PropBody({ ctx, glassBg }: { ctx: Ctx; glassBg: string }) {
               </select>
             </label>
           )}
-          {J && active.length === 1 && ch && <p className="text-xs text-muted">{L(T.challenge)}: <b className="text-text">{ch.c.name}</b></p>}
+          {J && active.length === 1 && ch && <p className="text-xs text-muted">{L(T.challenge)}{colon(ctx.lang)} <b className="text-text">{ch.c.name}</b></p>}
           {J && acc && !active.length && <Hint>{L(T.noChallenge)}</Hint>}
           <JNumField lang={ctx.lang} label={L(T.balance)} f={fBal} hidden={ctx.hidden} money />
           <JNumField {...pctField} label={L(T.profitTarget)} f={fTarget} />

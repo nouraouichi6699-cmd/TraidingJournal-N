@@ -155,7 +155,7 @@ export default function SettingsView({ t, lang, theme, onLang, onTheme, accounts
     <>
       <Tile title={L("tileTheme")} wide>
         <ThemeCards
-          value={activeId} onChange={onTheme} label={t("theme")}
+          value={activeId || theme} onChange={onTheme} label={t("theme")}
           names={{ dark: themeNames.dark[lang], light: themeNames.light[lang], black: themeNames.black[lang] }}
         />
         {myTheme && (
@@ -216,8 +216,8 @@ export default function SettingsView({ t, lang, theme, onLang, onTheme, accounts
         )}
         {/* Reads the live variables, so it shows exactly what the rest of the app is about to show. */}
         <p className="flex items-center gap-3 text-sm font-semibold tnum" aria-label={L("winLossSample")}>
-          <span className="text-profit">+120.50</span>
-          <span className="text-loss">−80.00</span>
+          <bdi dir="ltr" className="text-profit">+120.50</bdi>
+          <bdi dir="ltr" className="text-loss">−80.00</bdi>
         </p>
       </Tile>
       <Tile title={L("tileFont")}>
@@ -891,7 +891,7 @@ export default function SettingsView({ t, lang, theme, onLang, onTheme, accounts
                 <span className={`inline-flex items-center justify-center rounded-xl p-1${!here ? " mz-icon-tile" : ""}`}>
                   <x.icon size={19} />
                 </span>
-                <span className="w-full truncate text-center">{x.label}</span>
+                <span className="w-full text-center">{x.label}</span>
               </button>
             );
           })}
@@ -899,7 +899,7 @@ export default function SettingsView({ t, lang, theme, onLang, onTheme, accounts
 
         {/* The phone fills the column phase A left for it, and only where there is a message to show. */}
         <div className="flex min-h-0 flex-1 gap-5">
-          <div className={`flex min-w-0 flex-1 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pe-1 ${secId === "telegram" ? "xl:max-w-[940px]" : "xl:max-w-[1280px]"}`}>
+          <div className={`mz-soft-end flex min-w-0 flex-1 flex-col gap-4 lg:min-h-0 lg:overflow-y-auto lg:pb-8 lg:pe-1 ${secId === "telegram" ? "xl:max-w-[940px]" : "xl:max-w-[1280px]"}`}>
             <header className="flex shrink-0 flex-wrap items-center gap-3">
               <span className="min-w-0 flex-1">
                 <h1 className="font-heading text-xl font-bold">{section.label}</h1>

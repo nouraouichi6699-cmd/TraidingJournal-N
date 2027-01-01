@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useState } from "react";
 import { Banknote, CalendarCheck, TrendingUp } from "lucide-react";
 import { fmt } from "../lib/stats";
@@ -127,7 +128,7 @@ export default function ReturnsTab({ lang, rc, accounts = [], flows = [], onAddF
   const sec = [[<TrendingUp size={18} />, TXT.s1, TXT.s1d, S1], [<Banknote size={18} />, TXT.s2, TXT.s2d, S2], [<CalendarCheck size={18} />, TXT.s3, TXT.s3d, S3]] as const;
   return (
     <div className="space-y-5">
-      <ViewHeader title={T(RET_TAB)} sub={`${T(TXT.sub)} ${T(POLICY)}`} badge={`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
+      <ViewHeader title={T(RET_TAB)} sub={`${T(TXT.sub)} ${T(POLICY)}`} badge={arCounts(`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`)} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
       {sec.map(([icon, t, d, m]) => <MetricSection key={t[0]} icon={icon} title={T(t)} subtitle={T(d)} view={view} items={items(m as M[])} top={t === TXT.s2 ? <CashFlowPanel lang={lang} accounts={accounts} flows={flows} onAdd={onAddFlow} onRemove={onRemoveFlow} /> : undefined} />)}
     </div>
   );

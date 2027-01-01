@@ -3,6 +3,7 @@ import { ASK_ADVISOR } from "./lib/advisorExtras";
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Session } from "@supabase/supabase-js";
+import { Trophy } from "lucide-react";
 import { recoveryLink, supabase } from "./lib/supabase";
 import { initialSync, startRowSync, haltSync, resumeSync } from "./lib/rowSync";
 import { initialSettingsSync, startSettingsSync, settingsIdle } from "./lib/settingsSync";
@@ -275,7 +276,8 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
         title={view === "leaderboard" ? <LeaderboardTitle lang={lang} label={t("leaderboard")} /> : undefined} />
       <div className="flex">
         <Sidebar t={t} lang={lang} view={view} onView={(v) => { if (v === "calculators") setCalcNav({ key: null }); setView(v); }} />
-        <main className="min-w-0 flex-1 p-4">
+        {/* room at the foot of the page, so the last card can be scrolled clear of the signature */}
+        <main className={`min-w-0 flex-1 p-4 ${view === "settings" || view === "gloria" ? "" : "sm:pb-[76px]"}`}>
           <AnimatePresence mode="wait">
             <motion.div
               key={view}
@@ -348,6 +350,15 @@ function Main({ lang, setLang, theme: deviceTheme, setTheme: setDeviceTheme, ema
               {view === "leaderboard" && <LazyView t={t} lang={lang}><LeaderboardView lang={lang} accounts={accounts} trades={journal.trades} flows={journal.flows} name={profile.name} /></LazyView>}
               {view === "strategies" && <LazyView t={t} lang={lang}><StrategiesView lang={lang} t={t} trades={journal.trades} accounts={accounts} onOpenJournal={() => setView("journal")} /></LazyView>}
               {view === "challenges" && <LazyView t={t} lang={lang}><ChallengeView lang={lang} accounts={accounts} trades={journal.trades} balances={journal.balances} flows={journal.flows} onOpenProfile={() => setView("profile")} /></LazyView>}
+              {view === "achievements" && (
+                <div className="grid min-h-[60vh] place-items-center text-center">
+                  <div>
+                    <Trophy size={44} strokeWidth={1.5} className="mx-auto text-icon" aria-hidden />
+                    <h1 className="mt-4 font-heading text-xl font-semibold">{t("achievements")}</h1>
+                    <p className="mt-2 text-sm text-muted">{t("comingSoon")}. {t("achSoon")}</p>
+                  </div>
+                </div>
+              )}
               {view === "journal" && <LazyView t={t} lang={lang}><JournalView t={t} lang={lang} accounts={accounts} trades={journal.trades} openKey={openTrade} onOpened={tradeOpened} onOpenReport={(tab) => { setReportsNav({ tab }); setView("reports"); }} /></LazyView>}
               {view === "import" && (
                 <LazyView t={t} lang={lang}>

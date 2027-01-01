@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, FlaskConical, Gauge, ShieldCheck } from "lucide-react";
 import { MetricSection, ViewHeader, type Item, type View } from "./metricUi";
@@ -132,7 +133,7 @@ export default function AdvancedTab({ lang, trades, accounts, flows, periodStart
   const money = (n: number, sign = true) => fmtMoney(n, { sign, currency });
   const tone = (n: number | null | undefined) => (n == null ? NEUTRAL : n > 0 ? GREEN : n < 0 ? RED : NEUTRAL);
   const mix = (s: string) => (lang === "ar" ? `⁧${ltrNumbers(s)}⁩` : s); // words + numbers read in order in Arabic
-  const fill = (x: L, o: Record<string, string | number>) => Object.entries(o).reduce((s, [kk, v]) => s.replace(`{${kk}}`, String(v)), T(x));
+  const fill = (x: L, o: Record<string, string | number>) => arCounts(Object.entries(o).reduce((s, [kk, v]) => s.replace(`{${kk}}`, String(v)), T(x)));
   const range = (r: Range, fmt: (x: number) => string) => `${fmt(r[0])} – ${fmt(r[1])}`;
   const none = (reason: string): V => ["—", NEUTRAL, reason];
   const num = (x: number | null, d = 2): V | null => (x == null ? null : [f(x, d), NEUTRAL, undefined]);
@@ -215,7 +216,7 @@ export default function AdvancedTab({ lang, trades, accounts, flows, periodStart
   const sec = [[<BarChart3 size={18} />, TXT.s1, TXT.s1d, S1], [<Gauge size={18} />, TXT.s2, TXT.s2d, S2], [<ShieldCheck size={18} />, TXT.s3, TXT.s3d, S3], [<FlaskConical size={18} />, TXT.s4, TXT.s4d, S4]] as const;
   return (
     <div className="space-y-5">
-      <ViewHeader title={T(ADV_TAB)} sub={T(TXT.sub)} badge={`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
+      <ViewHeader title={T(ADV_TAB)} sub={T(TXT.sub)} badge={arCounts(`${n} ${lang === "ar" ? "مقياس" : lang === "fr" ? "métriques" : "metrics"}`)} view={view} onView={setView} gridLabel={lang === "ar" ? "عرض شبكي" : lang === "fr" ? "Vue grille" : "Grid view"} listLabel={lang === "ar" ? "عرض قائمة" : lang === "fr" ? "Vue liste" : "List view"} />
       {sec.map(([icon, t, d, m]) => <MetricSection key={t[0]} icon={icon} title={T(t)} subtitle={T(d)} view={view} items={items(m as M[])} />)}
     </div>
   );

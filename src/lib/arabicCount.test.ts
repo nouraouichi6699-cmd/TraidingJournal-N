@@ -1,0 +1,34 @@
+import { arCounts } from "./arabicCount";
+import { ltrNumbers } from "./money";
+
+let pass = 0, fail = 0;
+const eq = (name: string, got: unknown, want: unknown) => { if (got === want) pass++; else { fail++; console.log(`FAIL ${name}\n  got  ${JSON.stringify(got)}\n  want ${JSON.stringify(want)}`); } };
+const I = (s: string) => `\u2066${s}\u2069`;
+
+eq("one", arCounts("1 صفقة"), "صفقة واحدة");
+eq("two at the head", arCounts("2 صفقة"), "صفقتان");
+eq("two after a word", arCounts("تتخطى 2 صفقة"), "تتخطى صفقتين");
+eq("three to ten", arCounts("3 صفقة · 10 صفقة"), "3 صفقات · 10 صفقات");
+eq("eleven and more", arCounts("11 صفقة و 243 صفقة"), "11 صفقة و 243 صفقة");
+eq("a hundred and five", arCounts("105 صفقة"), "105 صفقات");
+eq("days", arCounts("بعد 6 يوم"), "بعد 6 أيام");
+eq("two days", arCounts("بعد 2 يوم"), "بعد يومين");
+eq("fourteen days", arCounts("بعد 14 يوم"), "بعد 14 يومًا");
+eq("a hundred days", arCounts("بعد 100 يوم"), "بعد 100 يوم");
+eq("trading days", arCounts("نحو 7 يوم تداول"), "نحو 7 أيام تداول");
+eq("fourteen trading days keep the noun", arCounts("نحو 14 يوم تداول"), "نحو 14 يوم تداول");
+eq("two trading days", arCounts("نحو 2 يوم تداول"), "نحو يومي تداول");
+eq("closed trades", arCounts("من 5 صفقة مغلقة على هذا الحساب"), "من 5 صفقات مغلقة على هذا الحساب");
+eq("one closed trade", arCounts("من 1 صفقة مغلقة"), "من صفقة مغلقة واحدة");
+eq("metrics", arCounts("49 مقياس"), "49 مقياسًا");
+eq("traders", arCounts("20 متداول في مسابقة هذا الشهر"), "20 متداولًا في مسابقة هذا الشهر");
+eq("zero stays", arCounts("0 صفقة"), "0 صفقة");
+eq("thousands", arCounts("1,005 صفقة"), "1,005 صفقات");
+eq("a decimal is not a count", arCounts("1.5 يوم"), "1.5 يوم");
+eq("longer words untouched", arCounts("5 يوماً و 3 صفقات"), "5 يوماً و 3 صفقات");
+eq("isolated numbers", arCounts(`نحو ${I("4")} يوم تداول`), `نحو ${I("4")} أيام تداول`);
+eq("twice changes nothing", arCounts(arCounts("بعد 14 يوم، 5 صفقة")), arCounts("بعد 14 يوم، 5 صفقة"));
+eq("other languages", arCounts("5 trades, 3 jours"), "5 trades, 3 jours");
+eq("through ltrNumbers", ltrNumbers("-133$ على 5 صفقة"), `${I("-133$")} على ${I("5")} صفقات`);
+console.log(`${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

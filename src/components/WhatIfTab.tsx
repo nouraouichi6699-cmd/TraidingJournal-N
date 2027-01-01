@@ -1,3 +1,4 @@
+import { arCounts } from "../lib/arabicCount";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarOff, Clock3, Crosshair, RotateCcw, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
 import { cardBg } from "./metricUi";
@@ -219,7 +220,7 @@ function Curves({ a, b, at, fmt, label, labels }: { a: number[]; b: number[]; at
 
 export default function WhatIfTab({ lang, trades, history, currency, onOpen }: { lang: Lang; trades: Trade[]; history: Trade[]; currency: string | null; onOpen?: (tab: "path") => void }) {
   const k = lang === "en" ? 0 : lang === "ar" ? 1 : 2, T = (x: L) => x[k];
-  const fill = (x: L, o: Record<string, string | number>) => Object.entries(o).reduce((s, [kk, v]) => s.replace(`{${kk}}`, String(v)), T(x));
+  const fill = (x: L, o: Record<string, string | number>) => arCounts(Object.entries(o).reduce((s, [kk, v]) => s.replace(`{${kk}}`, String(v)), T(x)));
   const money = (v: number, sign = false) => fmtMoney(v, { sign, currency });
   const unitLabel = currencySymbol(currency) || T(TXT.money);
 

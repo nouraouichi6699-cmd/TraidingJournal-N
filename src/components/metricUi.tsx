@@ -52,7 +52,7 @@ export function MetricSection({ icon, title, subtitle, view, items, top }: { ico
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           {items.map((m) => (
             <div key={m.id} className="rounded-xl border border-border p-3 transition hover:-translate-y-0.5 hover:border-[var(--primary)]" style={{ background: "color-mix(in srgb, var(--text) 4%, transparent)" }}>
-              <div className="flex items-center gap-1.5 text-xs text-muted"><span className="truncate">{m.label}</span><Tip id={m.id} label={m.label} tip={m.tip} reason={m.reason} /></div>
+              <div className="flex items-center gap-1.5 text-xs text-muted"><span className="min-w-0 leading-snug">{m.label}</span><Tip id={m.id} label={m.label} tip={m.tip} reason={m.reason} /></div>
               <div className="tnum mt-1.5 text-xl font-bold" style={{ color: m.color }}><span dir="ltr">{m.value}</span></div>
               {m.bar != null && (
                 <div className="mt-2 h-1 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }}>

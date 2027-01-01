@@ -44,7 +44,7 @@ const WEEK_KEYS = ["weekOrd1", "weekOrd2", "weekOrd3", "weekOrd4", "weekOrd5", "
 
 // Hide the data-source prefix ("FX:", "TVC:"): only the traded instrument matters.
 const instrument = (s: string) => s.replace(/^[^:]+:/, "");
-const when = (s: string | null) => (s ? s.replace("T", " ") : "—");
+const when = (s: string | null) => (s ? s.replace("T", " ").replace(/(?:\.\d+)?Z$/, "") : "—");
 const tone = (n: number | null) => (n == null || n === 0 ? "text-muted" : n > 0 ? GREEN : RED);
 const signed = (n: number, d = 2) => `${n > 0 ? "+" : ""}${fmt(n, d)}`;
 

@@ -183,12 +183,12 @@ export const CalendarDayCell = forwardRef<HTMLButtonElement, CalendarDayCellProp
               {hideValues ? (
                 <span>•••</span>
               ) : (
-                <>
+                <bdi dir="ltr" className="flex min-w-0 items-baseline">
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {net > 0 ? "+" : ""}{Math.round(net)}
                   </span>
                   <span style={{ fontSize: "0.75em", fontWeight: 500, flexShrink: 0 }}>$</span>
-                </>
+                </bdi>
               )}
             </div>
           )}
@@ -232,12 +232,12 @@ export const CalendarDayCell = forwardRef<HTMLButtonElement, CalendarDayCellProp
               {hideValues ? (
                 <span>•••</span>
               ) : (
-                <>
+                <bdi dir="ltr" className="flex min-w-0 items-baseline">
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {net > 0 ? "+" : ""}{Math.round(net)}
                   </span>
                   <span style={{ fontSize: "0.75em", fontWeight: 500, flexShrink: 0 }}>$</span>
-                </>
+                </bdi>
               )}
             </Private>
           </div>

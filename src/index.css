@@ -204,6 +204,12 @@ h6 {
   letter-spacing: -0.02em;
 }
 
+/* A number written left to right inside an Arabic page keeps the side of the text around it, under its own label. */
+:where(.tnum[dir="ltr"]) {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+}
+
 *:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
@@ -302,6 +308,26 @@ h6 {
 
 .field:focus {
   border-color: var(--icon);
+}
+
+/* One arrow for every list, at the same distance from the edge in both writing directions. */
+select.field {
+  appearance: none;
+  padding-inline-end: 34px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238b93a1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+}
+[dir="rtl"] select.field {
+  background-position: left 11px center;
+}
+
+/* A page that scrolls inside the window fades out at its foot instead of being cut. */
+@media (min-width: 1024px) {
+  .mz-soft-end {
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 32px), transparent);
+  }
 }
 
 /* Sidebar motion */
@@ -1313,6 +1339,8 @@ h6 {
 .lb-ring-arc { stroke-dashoffset: var(--len); animation: lb-ring-fill 1.4s cubic-bezier(.2,.8,.2,1) forwards, lb-ring-breathe 2.8s ease-in-out 1.4s infinite; }
 @keyframes lb-ring-fill { to { stroke-dashoffset: var(--off); } }
 @keyframes lb-ring-breathe { 0%, 100% { filter: drop-shadow(0 0 2px #4ade80); } 50% { filter: drop-shadow(0 0 9px #e879f9); } }
+.lb-ring-disc { fill: var(--bg); fill-opacity: .72; }
+[data-theme="light"] .lb-hero-elf .lb-ring-disc { fill: #0b0904; }
 .lb-ring-orb { transform-origin: 60px 60px; animation: lb-orbit 3.2s linear infinite; filter: drop-shadow(0 0 4px #e879f9); }
 @keyframes lb-orbit { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
@@ -1353,6 +1381,9 @@ h6 {
 .lb-fan-bar { background: linear-gradient(90deg, #8b5cf6, #ec4899); transition: width .7s .25s; }
 .lb-hero-img { transition: opacity .3s, filter .3s; }
 .lb-fan-open .lb-hero-img { opacity: .35; filter: blur(1px); }
+/* a podium card squeezed by the side drawer: the picture steps back so the name and figures stay readable */
+.lb-pod { container-type: inline-size; }
+@container (max-width: 320px) { .lb-pod .lb-hero-img { opacity: .3; } .lb-pod .lb-hero-text { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .lb-fan-chip, .lb-fan-bar, .lb-diamond, .lb-hero-img { transition: none; } }
 /* ivory cards: the silver medal, the "no move" dash and NEW need more contrast on the light background */
 [data-theme="light"] .lb-hero:not(.lb-hero-elf) .lb-badge-2 { filter: brightness(.48) contrast(1.5) drop-shadow(0 1px 1px rgba(40,40,60,.5)); }
@@ -1411,6 +1442,8 @@ h6 {
 /* podium: the trader's country flag in the top corner, the city under the name */
 .lb-flag { box-shadow: 0 0 0 1px rgba(255,255,255,.35), 0 3px 8px rgba(0,0,0,.6); }
 .lb-city { color: color-mix(in srgb, var(--text) 70%, transparent); }
+[data-theme="light"] .lb-hero-elf .lb-city { color: rgba(255,255,255,.78); } /* the elf keeps a dark card on ivory */
+[data-theme="light"] .lb-hero-elf .lb-up, [data-theme="light"] .lb-hero-elf .lb-up + bdi { color: #86efac; }
 
 /* table zone lines: gold under the Top 10, red over the relegation zone */
 .lb-zone { display: flex; align-items: center; gap: 10px; margin: 6px 0; list-style: none; }

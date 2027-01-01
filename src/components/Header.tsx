@@ -155,7 +155,7 @@ export function AccountTools({ lang, t, onLang, onNews, onCalendar, onCharts, in
 /** The view tools on the dashboard, beside the privacy eye and Customize: theme and full screen. */
 export function ViewTools({ lang, t, onTheme }: Pick<Props, "lang" | "t" | "onTheme">) {
   const appSettings = useSettings();
-  const activeId = useActiveTheme();
+  const activeId = useActiveTheme() || document.documentElement.dataset.theme || "dark"; // before any choice, the theme on screen is the chosen one
   const customs = appSettings.customThemes ?? [];
   const [full, setFull] = useState(!!document.fullscreenElement);
   useEffect(() => {

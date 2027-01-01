@@ -12,6 +12,7 @@ import { CriterionRow } from "./GloriaCharacterDetail";
 import { CHARACTER_DESC, GloriaPortrait, TIER_STYLE } from "./gloriaCharacterUi";
 import { fmtDate, fmtMonth, fmtNum, heroIntro, heroT, KIND_TEXT, STAT_SHORT } from "./gloriaHeroText";
 import { CHARACTER_INFO, LEVEL_TEXT } from "./gloriaText";
+import { colon } from "../../i18n";
 
 const HISTORY_PREVIEW = 5;
 
@@ -107,7 +108,7 @@ export function HeroSection({ hero, lang }: { hero: GloriaHero; lang: Lang }) {
               {snap.secondary && (
                 <p className="mt-2.5 flex items-center gap-2 text-xs text-stone-400">
                   <GloriaPortrait id={snap.secondary} level={CHARACTER_INFO[snap.secondary].level} size={22} />
-                  {t("runnerUp")}: <span className="font-semibold text-stone-200">{CHARACTER_INFO[snap.secondary].name[lang]}</span>
+                  {t("runnerUp")}{colon(lang)} <span className="font-semibold text-stone-200">{CHARACTER_INFO[snap.secondary].name[lang]}</span>
                 </p>
               )}
             </>

@@ -1,11 +1,12 @@
 // The pieces every calculator screen is built from: the inputs card (sections, number fields, the journal's gold
 // fields, segmented choices) and the result card (big number, status pill, a sentence, detail rows).
+import { arCounts } from "../../lib/arabicCount";
 import { Fragment, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { BookOpen, Check, NotebookPen, TriangleAlert } from "lucide-react";
 import type { Account, BalancePoint, Lang, Trade } from "../../types";
 import type { CashFlow } from "../../lib/cashflow";
 import { numberLocale } from "../../lib/numberFormat";
-import { fmtMoney } from "../../lib/money";
+import { fmtMoney, ltrNumbers } from "../../lib/money";
 import { SYMBOLS } from "../../lib/symbols";
 import type { DistUnit } from "../../lib/calcCore";
 import type { Fv } from "../../lib/calcExamples";
@@ -37,7 +38,7 @@ export interface Ctx {
 }
 
 export const useL = (lang: Lang) => (x: L3) => x[lang];
-export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+export const fill = (s: string, v: Record<string, string | number>) => arCounts(s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")));
 
 // ---------- numbers ----------
 
@@ -251,7 +252,7 @@ export function Row({ label, value, color, words }: { label: ReactNode; value: R
   const style = color ? { color } : undefined;
   return (
     <div className="flex items-center justify-between gap-3 py-2 text-sm">
-      <span className="min-w-0 text-muted">{label}</span>
+      <span className="min-w-0 text-muted">{typeof label === "string" && /[\u0600-\u06FF]/.test(label) ? ltrNumbers(label) : label}</span>
       {words ? <span className="shrink-0 text-end font-medium" style={style}>{value}</span> : <bdi dir="ltr" className="tnum shrink-0 text-end font-medium" style={style}>{value}</bdi>}
     </div>
   );

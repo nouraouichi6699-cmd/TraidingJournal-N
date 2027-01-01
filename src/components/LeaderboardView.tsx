@@ -6,6 +6,8 @@ import LeaderboardShare from "./LeaderboardShare";
 const EntryScene = lazy(() => import("./EntryScene")); // the arena the board is entered through
 import FireBorder from "./FireBorder";
 import { SymbolDot } from "./SymbolIcon";
+import { fmtMoney } from "../lib/money";
+import { arCounts } from "../lib/arabicCount";
 import StormBorder from "./StormBorder";
 import { analyzeMonth } from "../services/gloriaCharacterService";
 import type { Account, Lang, Trade } from "../types";
@@ -13,6 +15,7 @@ import type { CashFlow } from "../lib/cashflow";
 
 type L = [string, string, string]; // en, ar, fr
 const X = (en: string, ar: string, fr: string): L => [en, ar, fr];
+const COLON = X(":", ":", "\u00a0:"); // French puts a no-break space before it
 const TXT = {
   title: X("Leaderboard", "الترتيب", "Classement"),
   enter: X("Enter", "ادخل", "Entrer"),
@@ -156,7 +159,7 @@ const PLACES = 26, BOTTOM = 3;
 const MEDAL: Record<1 | 2 | 3, string> = { 1: "#e6b84a", 2: "#c3cad4", 3: "#cd8a4b" };
 const tierColor = (t: Tier) => (t === "master" ? MEDAL[1] : t === "top3" ? MEDAL[2] : t === "top10" ? "var(--primary)" : "var(--muted)");
 
-const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? ""));
+const fill = (s: string, v: Record<string, string | number>) => arCounts(s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? "")));
 const pct = (n: number, sign = true) => `${sign && n > 0 ? "+" : ""}${n.toFixed(2)}%`;
 const store = (k: string, d: boolean) => { try { const v = localStorage.getItem(k); return v == null ? d : v === "1"; } catch { return d; } };
 const keep = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? "1" : "0"); } catch { /* private mode */ } };
@@ -466,7 +469,7 @@ export default function LeaderboardView({ lang, accounts, trades, name, flows }:
 
   const money = (e: Entry) => e.profit == null
     ? <span className="inline-flex items-center gap-1 text-xs text-muted"><Lock size={12} />{T(TXT.hidden)}</span>
-    : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi>;
+    : <bdi dir="ltr" className="font-semibold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}>{fmtMoney(e.profit, { sign: true, cents: true, currency: "USD" })}</bdi>;
 
   // The way in: the GLORIA arena (its trailer full screen the first time, then in the page); the seal opens the board.
   if (!entered) return (
@@ -797,8 +800,8 @@ function RulesPage({ T, narrow }: { T: (l: L) => string; narrow?: boolean }) {
             <h3 className="flex items-start gap-2 text-base font-bold text-text">
               <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#e6b84a]/15 text-xs text-[#e6b84a]">{i + 1}</span>{title}
             </h3>
-            <p className="text-sm text-muted"><span className="font-semibold text-text">{T(TXT.why)}: </span>{T(why)}</p>
-            <p className="mt-auto rounded-xl bg-[color-mix(in_srgb,var(--text)_5%,transparent)] px-3 py-2 text-sm text-text"><span className="font-semibold text-[#e6b84a]">{T(TXT.example)}: </span>{T(ex)}</p>
+            <p className="text-sm text-muted"><span className="font-semibold text-text">{T(TXT.why)}{T(COLON)} </span>{T(why)}</p>
+            <p className="mt-auto rounded-xl bg-[color-mix(in_srgb,var(--text)_5%,transparent)] px-3 py-2 text-sm text-text"><span className="font-semibold text-[#e6b84a]">{T(TXT.example)}{T(COLON)} </span>{T(ex)}</p>
           </article>
         ))}
       </section>
@@ -876,7 +879,7 @@ function JumpTicket({ place, color, T }: { place: number; color: string; T: (l: 
   };
   return (
     <button type="button" onClick={go} aria-label={`${T(TXT.myPlace)} #${place}`} aria-hidden={!away} tabIndex={away ? 0 : -1}
-      className={`lb-ticket fixed bottom-6 end-6 z-30 flex h-11 items-stretch ${away ? "lb-ticket-on" : ""}`} style={{ ["--tk" as string]: color }}>
+      className={`lb-ticket fixed bottom-6 end-6 z-30 flex h-11 rtl:bottom-[72px] items-stretch ${away ? "lb-ticket-on" : ""}`} style={{ ["--tk" as string]: color }}>
       <span className="lb-ticket-a grid place-items-center px-3 text-base font-black tnum" dir="ltr">#{place}</span>
       <span className="lb-ticket-b flex items-center gap-1.5 px-3 text-sm font-bold">{T(TXT.myPlace)}<span className="lb-ticket-ar">↓</span></span>
     </button>
@@ -946,7 +949,7 @@ function TraderProfile({ e, place, of, division, history, T, lang, onBack }: {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div><p className="text-xs text-muted">{T(TXT.pRank)}</p><p className="text-3xl font-black tnum" style={{ color: "#e6b84a" }}>{place ? <bdi dir="ltr">#{place} <span className="text-base text-muted">/ {of}</span></bdi> : <span className="text-lg">{T(TXT.pNot)}</span>}</p></div>
               <div className="text-end"><p className="text-xs text-muted">{T(TXT.pReturn)}</p><p className="text-3xl font-black tnum" style={{ color: e.returnPct >= 0 ? "var(--profit)" : "var(--loss)" }}><bdi dir="ltr">{pct(e.returnPct)}</bdi></p>
-                {e.profit != null && <p className="text-sm font-bold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}><bdi dir="ltr">{e.profit >= 0 ? "+" : "-"}${Math.abs(e.profit).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</bdi></p>}</div>
+                {e.profit != null && <p className="text-sm font-bold tnum" style={{ color: e.profit >= 0 ? "var(--profit)" : "var(--loss)" }}><bdi dir="ltr">{fmtMoney(e.profit, { sign: true, cents: true, currency: "USD" })}</bdi></p>}</div>
             </div>
             <div className="lb-win"><span className="lb-ticker block rounded-lg p-2"><GlowCurve pts={e.curve} w={1000} h={140} fluid /></span></div>
           </div>
@@ -1158,6 +1161,7 @@ function ReturnRing({ value, size = 100, T }: { value: number; size?: number; T:
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" className="lb-ring shrink-0" role="img" aria-label={pct(value)}>
       <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset="0.5" stopColor="#4ade80" /><stop offset="1" stopColor="#e879f9" /></linearGradient></defs>
+      <circle className="lb-ring-disc" cx="60" cy="60" r={r + 4.5} />
       <circle className="lb-ring-track" cx="60" cy="60" r={r} stroke="currentColor" strokeOpacity="0.12" strokeWidth="9" fill="none" />
       <circle className="lb-ring-arc" cx="60" cy="60" r={r} stroke={`url(#${id})`} strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={len}
         transform="rotate(-90 60 60)" style={{ ["--len" as string]: len, ["--off" as string]: len * (1 - part) }} />
@@ -1302,7 +1306,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0, onOpen }: { e: Ranke
     return () => { removeEventListener("keydown", key); removeEventListener("pointerdown", down); };
   }, [fan]);
   return (
-    <div className={`lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[356px]" : "h-[336px]"} ${fan ? "lb-fan-open" : ""}`}
+    <div className={`lb-pod lb-hero lb-hero-${e.hero} relative overflow-hidden rounded-3xl border-2 ${first ? "h-[356px]" : "h-[336px]"} ${fan ? "lb-fan-open" : ""}`}
       style={{ borderColor: `color-mix(in srgb, ${c} 70%, transparent)`, boxShadow: first ? `0 0 28px -6px ${c}` : undefined }}>
       {e.country && <img src={`https://flagcdn.com/w80/${e.country}.png`} alt={e.country.toUpperCase()} title={e.city ? `${e.city} · ${e.country.toUpperCase()}` : e.country.toUpperCase()}
         width={30} height={22} loading="lazy" className="lb-flag absolute end-3 top-3 z-20 h-[22px] w-[30px] rounded object-cover" />}
@@ -1335,7 +1339,7 @@ function Podium({ e, T, money, move, lang = "en", best = 0, onOpen }: { e: Ranke
           {e.profit == null
             ? <span className="flex h-7 items-center gap-1.5 text-sm font-bold opacity-75"><Lock size={14} />{T(TXT.hidden)}</span>
             : (() => {
-                const txt = `${e.profit >= 0 ? "+" : "-"}$${Math.abs(e.profit).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+                const txt = fmtMoney(e.profit, { sign: true, currency: "USD" });
                 return (
                   <span className={`lb-win flex h-7 items-center gap-1.5 whitespace-nowrap ${e.profit < 0 ? "lb-win-loss" : ""}`}>
                     <span className="lb-coin grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full text-[10px] font-black">$</span>

@@ -49,7 +49,7 @@ export default function TradeOutcomesTab({ lang, o, recent, trades = [], onImpor
           case "pct": value = `${fmt(v)}%`; if (BAR.has(k)) bar = v; break;
           case "ratio": value = fmt(v); break;
           case "z": value = `${v > 0 ? "+" : ""}${fmt(v)}`; break;
-          case "pts": value = `${v > 0 ? "+" : ""}${fmt(v)} ${T("pts")}`; break;
+          case "pts": { const s = `${v > 0 ? "+" : ""}${fmt(v)}`; value = lang === "ar" ? `\u2067\u2066${s}\u2069 ${T("pts")}\u2069` : `${s} ${T("pts")}`; break; }
           default: value = String(Math.round(v));
         }
       }
@@ -72,7 +72,7 @@ export default function TradeOutcomesTab({ lang, o, recent, trades = [], onImpor
   const total = o.totalTrades as number, seg = [["wins", o.winningTrades, GREEN], ["losses", o.losingTrades, RED], ["be", o.breakevenTrades, "var(--breakeven)"]] as const;
   const proportion = (
     <div>
-      <div dir="ltr" className="flex h-3 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }} role="img" aria-label={seg.map(([k, n]) => `${T(k)} ${n}`).join(", ")}>
+      <div className="flex h-3 overflow-hidden rounded-full" style={{ background: "var(--gauge-track)" }} role="img" aria-label={seg.map(([k, n]) => `${T(k)} ${n}`).join(", ")}>
         {seg.map(([k, n, c]) => (n ?? 0) > 0 && <div key={k} title={`${T(k)}: ${n}`} style={{ width: `${((n as number) / total) * 100}%`, background: c }} />)}
       </div>
       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
